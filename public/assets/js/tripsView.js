@@ -10,10 +10,7 @@
 import { trips, arrivalOf, isPast } from './trips.js';
 import { LiveTracker } from './live.js';
 import { trainLabel } from './map.js';
-import { modelOf } from './data/trains.js';
-import { formatPrice } from './scoring.js';
-import { wantsInbound, inboundFor, inboundText } from './inbound.js';
-import { renderJourneyLegs } from './render.js';
+import { renderJourneyCard } from './render.js';
 import { createSyncPanel } from './syncView.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
@@ -69,12 +66,6 @@ const el = (tag, className, text) => {
   if (className) n.className = className;
   if (text != null) n.textContent = text;
   return n;
-};
-
-const hhmm = (iso) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '--:--'
-    : d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 };
 
 /** "Heute", "Morgen", sonst "Fr., 24. Okt." */
@@ -142,11 +133,8 @@ export function initTrips(root, actions) {
       // unter "Vergangen" gehört.
       const an = LiveTracker.stopTime(runs[runs.length - 1], legs[legs.length - 1].to, 'arrival');
       if (an?.live) trips.noteArrival(t.key, new Date(an.at).toISOString());
-      // Beginnt der Zug am Einstieg und hat dort keine Ist-Zeit, sagt nur
-      // der einfahrende Zug etwas - siehe inbound.js.
-      const zubringer = wantsInbound(leg, res.train) ? await inboundFor(leg) : null;
+      // Den einfahrenden Zug fragt die Karte selbst (readyLine in render.js).
       live.set(t.key, {
-        inbound: zubringer,
         at: Date.now(),
         delay: res.train?.hasRealtime ? LiveTracker.liveDelay(entry) : null,
         cancelled: LiveTracker.isCancelled(entry),
@@ -165,42 +153,37 @@ export function initTrips(root, actions) {
     // deshalb am Index, nicht am Objekt.
     const runs = new Map(LiveTracker.trackableLegs(t.journey).map((l, i) => [l, s?.runs?.[i]]));
     const j = withRuns(t.journey, runs);
+    // Ist-Zeiten des ersten und letzten Zuges in den Kopf der Karte, wie in
+    // der Trefferliste: Plan durchgestrichen, Ist daneben.
+    const zuege = j.legs.filter((l) => l.mode !== 'walk');
+    if (zuege.length && j.legs[0] === zuege[0] && zuege[0].departureReal) j.departureReal = zuege[0].departureReal;
+    const letzter = zuege[zuege.length - 1];
+    if (letzter && j.legs[j.legs.length - 1] === letzter && letzter.arrivalReal) j.arrivalReal = letzter.arrivalReal;
     const li = el('li', 'trip');
     const vorbei = isPast(t);
     if (vorbei) li.classList.add('is-past');
 
-    const kopf = el('div', 'trip__head');
-    const zeit = el('span', 'trip__time', `${hhmm(j.departure)} → ${hhmm(j.arrival)}`);
-    // Kommt sie später an als geplant, steht die erwartete Ankunft daneben.
-    const spaet = Math.round((arrivalOf(t) - Date.parse(j.arrival)) / 60000);
-    if (spaet > 0) {
-      const z = el('span', 'trip__late' + (spaet >= 5 ? ' is-bad' : ''), ` ${hhmm(new Date(arrivalOf(t)).toISOString())}`);
-      z.title = `Ankunft voraussichtlich ${spaet} min später`;
-      zeit.append(z);
-    }
-    kopf.append(zeit);
-    const von = t.from?.name || j.legs[0]?.from?.name || '?';
-    const nach = t.to?.name || j.legs[j.legs.length - 1]?.to?.name || '?';
-    kopf.append(el('span', 'trip__route', `${von} → ${nach}`));
-    li.append(kopf);
-
-    // Mit Fahrzeug, wenn bekannt: "ICE 618 (ICE 4)" wie am Chip der Trefferliste.
-    const zuege = j.legs.filter((l) => l.mode !== 'walk').map((l) => {
-      const m = l.mode === 'train' ? modelOf(l).model : null;
-      return m ? `${trainLabel(l)} (${m.label})` : trainLabel(l);
+    // Aufgeklappt bleibt aufgeklappt, auch wenn die Echtzeit neu zeichnet.
+    j._detailsOpen = offen.has(t.key);
+    const karte = renderJourneyCard(j, actions.state, {
+      ...actions,
+      trackable: (x) => !vorbei && LiveTracker.trackableLegs(x).length > 0,
+      isTracking: actions.isTracking,
+      toggle: (x) => { actions.track(x); render(); },
+      isSaved: () => true,
+      toggleSave: () => { trips.remove(t.key); return false; },
     });
-    const info = [
-      zuege.join(' · '),
-      j.changes ? `${j.changes} Umstieg${j.changes === 1 ? '' : 'e'}` : 'direkt',
-      j.price ? formatPrice(j.price) : null,
-    ].filter(Boolean);
-    li.append(el('p', 'trip__info', info.join(' · ')));
+    karte.classList.add('trip__card');
+    karte.querySelector('.journey__details')?.addEventListener('toggle', (e) => {
+      if (e.target.open) offen.add(t.key); else offen.delete(t.key);
+    });
 
     // Echtzeit des ersten Zuges, wenn die Reise bald losgeht - und solange
     // sie noch laufen könnte, auch wenn sie nach Fahrplan schon vorbei ist.
     const ab = Date.parse(j.departure);
     const laufend = ab - Date.now() < LIVE_WINDOW_MS && arrivalOf(t) + RECHECK_AFTER_MS > Date.now();
     if (laufend && (!s || Date.now() - s.at > LIVE_TTL_MS)) ladeEchtzeit(t);
+    const knoepfe = karte.querySelector('.card-actions') || el('div', 'card-actions');
     if (!vorbei && ab - Date.now() < LIVE_WINDOW_MS) {
       let text = 'Echtzeit wird geladen …';
       let cls = 'is-unknown';
@@ -209,51 +192,20 @@ export function initTrips(root, actions) {
       else if (s && !s.loading && s.delay == null) { text = 'Noch keine Echtzeit — Fahrplan'; }
       else if (s?.delay > 0) { text = `${s.label}: +${s.delay} min`; cls = s.delay >= 5 ? 'is-bad' : 'is-warn'; }
       else if (s && !s.loading) { text = `${s.label}: pünktlich`; cls = 'is-good'; }
-      li.append(el('p', `trip__live ${cls}`, text));
-      if (s?.inbound) {
-        const z = inboundText(s.inbound);
-        const p = el('p', 'trip__inbound' + (z.late ? ' is-late' : ''), z.text);
-        p.title = z.title;
-        li.append(p);
-      }
+      // Der einfahrende Zug steht schon auf der Karte (readyLine).
+      const zeilen = [el('p', `trip__live ${cls}`, text)];
+      if (knoepfe.parentNode) knoepfe.before(...zeilen);
+      else karte.querySelector('.chain')?.after(...zeilen);
     }
 
-    // Streckenverlauf wie in der Trefferliste: Züge, Gleise, Zwischenhalte.
-    const det = el('details', 'journey__details trip__details');
-    det.open = offen.has(t.key);
-    det.append(el('summary', null, 'Streckenverlauf'));
-    det.addEventListener('toggle', () => {
-      if (det.open) {
-        offen.add(t.key);
-        if (det.children.length === 1) det.append(renderJourneyLegs(j, actions.state, actions));
-      } else {
-        offen.delete(t.key);
-      }
-    });
-    // Erst beim Aufklappen bauen - die Liste wird bei jeder Echtzeit neu gezeichnet.
-    if (det.open) det.append(renderJourneyLegs(j, actions.state, actions));
-    li.append(det);
-
-    const knoepfe = el('div', 'trip__actions');
-    if (!vorbei) {
-      const verfolgt = actions.isTracking(j);
-      const b = el('button', 'live-btn' + (verfolgt ? ' is-on' : ''), verfolgt ? 'Verfolgung beenden' : 'Live verfolgen');
-      b.type = 'button';
-      b.addEventListener('click', () => { actions.track(j); render(); });
-      knoepfe.append(b);
-    }
     const neu = el('button', 'live-btn', vorbei ? 'Wieder suchen' : 'Neu suchen');
     neu.type = 'button';
     neu.title = 'Dieselbe Strecke zur selben Zeit suchen - mit aktuellen Preisen und Alternativen.';
-    neu.addEventListener('click', () => actions.search(t));
+    neu.addEventListener('click', (e) => { e.stopPropagation(); actions.search(t); });
     knoepfe.append(neu);
-    const weg = el('button', 'live-btn trip__remove', '✕');
-    weg.type = 'button';
-    weg.title = 'Reise entfernen';
-    weg.setAttribute('aria-label', 'Reise entfernen');
-    weg.addEventListener('click', () => trips.remove(t.key));
-    knoepfe.append(weg);
-    li.append(knoepfe);
+    if (!knoepfe.parentNode) karte.querySelector('.chain')?.after(knoepfe);
+
+    li.append(karte);
     return li;
   }
 
