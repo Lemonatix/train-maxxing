@@ -1027,6 +1027,7 @@ function drawTripTabs() {
     tracked: () => live.journey,
     loadPlatforms,
     loadOffers,
+    loadSwissFare,
     loadSequence,
     canRun,
     loadRun,
@@ -1900,6 +1901,7 @@ function draw() {
     undoAlternative,
     loadPlatforms,
     loadOffers,
+    loadSwissFare,
     loadSequence,
     canRun,
     loadRun,
@@ -2458,6 +2460,24 @@ function returnTrip(entry) {
  * werden.
  */
 const offersCache = new Map();
+
+/** Schweizer Echtpreise je Abschnitt und Halbtax - eine Abfrage je Aufklappen. */
+const swissFareCache = new Map();
+
+function loadSwissFare(teil) {
+  const halbtax = state.discounts.includes('halbtax');
+  const key = [teil.from, teil.to, teil.dep, halbtax].join('|');
+  if (!swissFareCache.has(key)) {
+    swissFareCache.set(key, api.swissFare({ ...teil, halbtax }).then((res) => {
+      if (!(res?.fares?.length)) swissFareCache.delete(key);
+      return res;
+    }).catch((err) => {
+      swissFareCache.delete(key);
+      throw err;
+    }));
+  }
+  return swissFareCache.get(key);
+}
 
 function loadOffers(journey) {
   const key = [journey.dbRecon, state.travelClass, state.discounts.join('+')].join('|');
