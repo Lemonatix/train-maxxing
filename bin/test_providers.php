@@ -49,6 +49,7 @@ require $lib . '/Punctuality.php';
 require $lib . '/DbDelayArchive.php';
 require_once $lib . '/Fleet.php';
 require $lib . '/FleetLearner.php';
+require $lib . '/DelfiData.php';
 require_once $lib . '/Providers/SwissFare.php';
 require_once $lib . '/Providers/Weather.php';
 require $lib . '/Providers/SwissSiriSx.php';
@@ -1322,6 +1323,25 @@ $wx = Weather::parse(
 pruefe('Wetter: Temperatur, Station, Regen', [$wx['temperature'], $wx['station'], $wx['precipitationProbability']], [-0.4, 'Augsburg', 80]);
 pruefe('Wetter: nur Warnungen zur Reisezeit, Schnee bahnrelevant, Frost nicht',
     array_map(static fn($a) => [$a['event'], $a['rail']], $wx['alerts']), [['FROST', false], ['SCHNEEFALL', true]]);
+
+// ---------------------------------------------------------------------
+echo "\nDELFI (Wegenetz der Bahnhöfe, Gleise je Zug)\n";
+
+$delfiDir = sys_get_temp_dir() . '/tm-delfi-' . getmypid();
+@mkdir("$delfiDir/walks", 0777, true);
+@mkdir("$delfiDir/platforms", 0777, true);
+file_put_contents("$delfiDir/walks/index.json", json_encode(['de_09162_100' => [48.14081, 11.55987, 'München Hbf']]));
+file_put_contents("$delfiDir/walks/de_09162_100.json", json_encode(['name' => 'München Hbf', 't' => ['12' => ['26' => 264]]]));
+file_put_contents("$delfiDir/platforms/" . (9590 % DelfiData::BUCKETS) . '.json', json_encode(['9590' => [[481408, 115599, '3'], [484000, 110000, '7']]]));
+DelfiData::reset();
+$delfi = new DelfiData($delfiDir);
+pruefe('DELFI: Gleis 12 A-C -> 26 am Hbf, 300 m daneben', $delfi->walk(48.1430, 11.5620, '12 A-C', '26')['seconds'] ?? null, 264);
+pruefe('DELFI: anderer Bahnhof, unbekanntes Paar: nichts',
+    [$delfi->walk(48.40, 11.00, '12', '26'), $delfi->walk(48.1408, 11.5599, '26', '12'), $delfi->walk(48.1408, 11.5599, '5', '5')], [null, null, null]);
+pruefe('DELFI: Gleis je Zug am nächsten Halt, führende Nullen egal',
+    [$delfi->platform('09590', 48.1409, 11.5600), $delfi->platform('9590', 48.30, 11.30), $delfi->platform('ICE', 48.14, 11.56)], ['3', null, null]);
+array_map('unlink', glob("$delfiDir/*/*.json"));
+DelfiData::reset();
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
