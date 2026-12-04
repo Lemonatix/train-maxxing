@@ -146,6 +146,7 @@ require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
+require __DIR__ . '/lib/Providers/SwissFare.php';
 require __DIR__ . '/lib/Providers/SwissSiriSx.php';
 require __DIR__ . '/lib/Providers/SwissFormation.php';
 require __DIR__ . '/lib/Providers/DbApi.php';
@@ -332,6 +333,9 @@ try {
         case 'offers':
             handleOffers($http, $config, $cache);
             break;
+        case 'chfare':
+            handleSwissFare($http, $config, $cache);
+            break;
         case 'departures':
             handleDepartures($http, $config, $cache);
             break;
@@ -378,7 +382,7 @@ try {
             handleSync($config);
             break;
         default:
-            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
+            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, chfare, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
     }
 } catch (Throwable $e) {
     // Details bleiben im Log, der Client bekommt nur eine generische Meldung.
@@ -1525,6 +1529,42 @@ function handleOffers(Http $http, array $config, Cache $cache): void
         $cache->set($key, $res['data']);
     }
     ok($res['data'] + ['cached' => false]);
+}
+
+/**
+ * Schweizer Echtpreis für den Schweizer Teil einer Verbindung (OJP Fare).
+ *
+ *   ?action=chfare&from=8503000&to=8507000&dep=2026-12-07T09:02:00+01:00&halbtax=1
+ *
+ * Erst beim Aufklappen gefragt, sechs Stunden gemerkt (auch "gibt es
+ * nicht", eine Stunde). Siehe Providers/SwissFare.php.
+ */
+function handleSwissFare(Http $http, array $config, Cache $cache): void
+{
+    $from = preg_replace('/\D/', '', (string) ($_GET['from'] ?? '')) ?? '';
+    $to   = preg_replace('/\D/', '', (string) ($_GET['to'] ?? '')) ?? '';
+    $dep  = (string) ($_GET['dep'] ?? '');
+    if (!str_starts_with($from, '85') || !str_starts_with($to, '85') || $from === $to || strtotime($dep) === false) {
+        fail('Parameter "from", "to" (Schweizer Bahnhöfe) und "dep" sind erforderlich.', 400);
+    }
+    $halbtax = ((string) ($_GET['halbtax'] ?? '')) === '1';
+    $sf = new SwissFare($http, $config['providers']['swiss'] ?? []);
+    if (!$sf->isConfigured()) {
+        ok(['fares' => [], 'note' => 'Schweizer Preise sind auf diesem Server nicht eingerichtet.']);
+    }
+    $key = 'chfare:' . sha1("$from|$to|" . date('c', (int) strtotime($dep)) . '|' . ($halbtax ? 'hta' : '-'));
+    $hit = $cache->get($key, 6 * 3600);
+    if (is_array($hit) && ($hit['fares'] ?? []) !== []) {
+        ok($hit + ['cached' => true]);
+    }
+    if (is_array($hit) && $cache->get($key, 3600) !== null) {
+        ok($hit + ['cached' => true]);
+    }
+    $res = $sf->price($from, $to, $dep, $halbtax);
+    $data = $res['ok'] ? $res['data'] : ['fares' => [], 'error' => $res['error']];
+    $data['halbtax'] = $halbtax;
+    $cache->set($key, $data);
+    ok($data + ['cached' => false]);
 }
 
 /**
