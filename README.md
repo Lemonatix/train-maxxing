@@ -466,11 +466,13 @@ misst der Server selbst (`lib/DelayWatch.php`):
   eine Liste (`cache/delaywatch.json`, höchstens 1500 Züge). Busse, Trams und
   U-Bahnen nicht.
 - **Messen:** Im Minutentakt (`push_worker.php`, neben dem Lernen der
-  Baureihen) fragt der Server für höchstens drei fällige Züge die ÖBB-Auskunft
+  Baureihen) fragt der Server für höchstens fünf fällige Züge die ÖBB-Auskunft
   nach dem heutigen Lauf und legt die Verspätung am Ziel in `Punctuality` ab,
   wie beim Ansehen eines Zuglaufs (`recordRunDelay()`).
 - **Wann:** Die Auskunft vergisst die Ist-Zeiten bald nach der Ankunft. ICE
-  690 hatte zwei Stunden danach an keinem Halt mehr eine. Gefragt wird
+  690 hatte zwei Stunden danach an keinem Halt mehr eine, ICE 599 schon nach
+  20 Minuten nicht mehr (14 Minuten danach noch). Die jüngsten fälligen Züge
+  kommen deshalb zuerst dran. Gefragt wird
   deshalb ab der geplanten Ankunft am Halt der Verbindung. Fährt der Zug noch,
   folgt der nächste Versuch zwei Minuten nach seiner erwarteten Ankunft am
   Ziel.
