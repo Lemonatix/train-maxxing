@@ -927,10 +927,22 @@ console.log('\nGleis von U-Bahn und S-Bahn');
 {
   const { platformText } = await import('../public/assets/js/render.js');
   const zug = (category, line) => ({ mode: 'train', category, line, name: line });
-  pruefe('U-Bahn 1U, S-Bahn 1S, ICE ohne Zusatz, kein doppeltes U',
-    [platformText(zug('U', 'U5'), '1'), platformText(zug('S', 'S3'), '1'), platformText(zug('ICE', 'ICE 618'), '14'),
-      platformText(zug('', 'U6'), '2'), platformText(zug('U', 'U5'), '1U')],
+  const hbf = { name: 'München Hbf', lat: 48.14, lon: 11.56 };
+  const marien = { name: 'Marienplatz', lat: 48.137, lon: 11.575 };
+  pruefe('München Hbf und Marienplatz: U-Bahn 1U, S-Bahn 1S, ICE ohne Zusatz, kein doppeltes U',
+    [platformText(zug('U', 'U5'), '1', hbf), platformText(zug('S', 'S3'), '1', marien), platformText(zug('ICE', 'ICE 618'), '14', hbf),
+      platformText(zug('', 'U6'), '2', marien), platformText(zug('U', 'U5'), '1U', hbf)],
     ['1U', '1S', '14', '2U', '1U']);
+  pruefe('Schaffhausen: S-Bahn ohne Zusatz (vorher "4CDS")',
+    [platformText(zug('S', 'S64'), '4CD', { name: 'Schaffhausen', lat: 47.698, lon: 8.633 }),
+      platformText(zug('S', 'S64'), '3', { name: 'Schaffhausen', lat: 47.698, lon: 8.633 })], ['4CD', '3']);
+  pruefe('nur an Bahnhöfen mit U- und S-Bahn: Pasing und Stuttgart Hbf ohne',
+    [platformText(zug('S', 'S3'), '8', { name: 'München-Pasing', lat: 48.15, lon: 11.46 }),
+      platformText(zug('S', 'S1'), '101', { name: 'Stuttgart Hbf (tief)', lat: 48.78, lon: 9.18 }),
+      platformText(zug('S', 'S1'), '1', { name: 'Stuttgart Hbf', lat: 48.78, lon: 9.18 })], ['8', '101', '1']);
+  pruefe('München Ost und Neuperlach Süd: mit Zusatz',
+    [platformText(zug('U', 'U5'), '2', { name: 'Ostbahnhof', lat: 48.127, lon: 11.605 }),
+      platformText(zug('S', 'S7'), '1', { name: 'Neuperlach Süd', lat: 48.089, lon: 11.645 })], ['2U', '1S']);
 }
 
 // ---------------------------------------------------------------------
