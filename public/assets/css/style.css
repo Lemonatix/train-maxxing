@@ -4024,6 +4024,13 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .bp__day-name { font-size: 0.72rem; }
 .bp__day-price { font-family: var(--font-mono); font-size: 0.86rem; font-weight: 600; }
 
+/* Wetter am Ziel, Warnungen an Ziel und Umstiegen (Bright Sky / DWD). */
+.wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
+.wx__line { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-dim); font-size: 0.86rem; }
+.wx__icon { font-size: 1rem; }
+.wx__alert { margin: 0; font-size: 0.84rem; color: var(--amber); }
+.wx__alert.is-severe { color: var(--rose); font-weight: 600; }
+
 .estimate-note {
   margin: 0.3rem 0 0;
   padding: 0.55rem 0.7rem;
