@@ -1248,8 +1248,11 @@ console.log('\nLive — Ankunftszeile bei geplatztem Anschluss');
   pruefe('ohne Alternative: Anschluss weg', /Anschluss .*weg/.test(ohne), true);
   t.options = [{ departure: h(90), arrival: h(173) }, { departure: h(80), arrival: h(163) }];
   t.optionsFor = t.risk.key;
-  const mit = text(t.renderEta());
+  const mitBox = t.renderEta();
+  const mit = text(mitBox);
   pruefe('mit Alternative: früheste Ankunft und Verspätung', /nächsten Verbindung .*\+30 min/.test(mit), true);
+  pruefe('mit Alternative: Plan durchgestrichen vor der neuen Zeit',
+    mitBox.kids.slice(1, 3).map((k) => k.tag).join(' '), 's strong');
   const ok = tracker([anschluss]);
   ok.risk = null;
   pruefe('ohne Störung: Echtzeit des letzten Zuges', /voraussichtlich .*pünktlich/.test(text(ok.renderEta())), true);
