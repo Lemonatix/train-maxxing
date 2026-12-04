@@ -328,6 +328,19 @@ function renderGroupHead(group) {
  * Gleis als Text. U-Bahn-Gleise bekommen ein "U": am München Hbf heißen
  * S-Bahn und U-Bahn beide "Gleis 1" - zwei Bahnsteige, eine Nummer.
  */
+/**
+ * Gleis-Pille. Kommt das Gleis aus dem Fahrplan der letzten Tage (DB-Archiv,
+ * weil die Auskunft keines nannte), steht es gedämpft da und sagt das.
+ */
+function platformPill(leg, ort) {
+  const pill = el('span', 'leg__platform', `Gl. ${platformText(leg, ort.platform)}`);
+  if (ort.platformSource === 'archiv') {
+    pill.classList.add('is-planned');
+    pill.title = 'Gleis laut Fahrplan der letzten Tage - die Auskunft nennt gerade keines. Vor Ort prüfen.';
+  }
+  return pill;
+}
+
 export function platformText(leg, gleis) {
   if (!gleis) return '';
   const u = typeOf(leg)?.label === 'U-Bahn' || /^U\s*\d/i.test(String(leg?.line || leg?.name || ''));
@@ -2618,7 +2631,7 @@ function renderLegs(journey, entry, state, actions) {
     const line1 = el('div', 'leg__line');
     appendLegTime(line1, leg.departure, leg.departureReal, journey.departure);
     line1.append(el('span', 'leg__station', leg.from?.name || '?'));
-    if (leg.from?.platform) line1.append(el('span', 'leg__platform', `Gl. ${platformText(leg, leg.from.platform)}`));
+    if (leg.from?.platform) line1.append(platformPill(leg, leg.from));
     row.append(line1);
     row.append(...zugang(leg, 'from'));
 
@@ -2696,7 +2709,7 @@ function renderLegs(journey, entry, state, actions) {
     const line2 = el('div', 'leg__line');
     appendLegTime(line2, leg.arrival, leg.arrivalReal, journey.departure);
     line2.append(el('span', 'leg__station', leg.to?.name || '?'));
-    if (leg.to?.platform) line2.append(el('span', 'leg__platform', `Gl. ${platformText(leg, leg.to.platform)}`));
+    if (leg.to?.platform) line2.append(platformPill(leg, leg.to));
     row.append(line2);
     row.append(...zugang(leg, 'to'));
 
