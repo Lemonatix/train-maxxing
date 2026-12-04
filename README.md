@@ -444,6 +444,42 @@ Archiv nur alle sechs Stunden abfragt, ist bei späten Ankünften der Wert die
 letzte Prognose davor. Eigene Messungen (`Punctuality`) füllen Lücken und
 bringen Gründe mit.
 
+Die Dateien des Archivs liegen im Ordner des Tages, an dem sie hochgeladen
+wurden, nicht des Tages, den sie abdecken. Das Skript sammelt sie deshalb nach
+ihrem Namen (`date_2026-11-30_hour_21_22_23`) aus den Nachbarordnern ein.
+Jede Tagesdatei merkt sich, woraus sie gerechnet wurde (`files`). Liefert das
+Archiv nach, rechnet die Action die letzten acht Tage neu, und die Website
+merkt sich diese Tage nur sechs Stunden.
+
+**Lücken im Archiv.** Seit Ende November fragt das Archiv die DB nur noch
+lückenhaft ab: Am 1.12. fehlen 9–21 Uhr, am 2.12. 10–23 Uhr. Wer an solchen
+Tagen nachmittags fährt, steht gar nicht drin (15.000 statt 38.000 Züge).
+Nachholen lässt sich das nicht, denn für vergangene Tage kennt die Auskunft
+nur noch den Fahrplan.
+
+#### Eigene Ankunftsmessung für gesuchte Züge
+
+Damit trotzdem jeder Zug, der jemanden interessiert, seine sieben Tage hat,
+misst der Server selbst (`lib/DelayWatch.php`):
+
+- **Aufnehmen:** Jeder Zug aus einer Verbindungssuche kommt für 14 Tage auf
+  eine Liste (`cache/delaywatch.json`, höchstens 1500 Züge). Busse, Trams und
+  U-Bahnen nicht.
+- **Messen:** Im Minutentakt (`push_worker.php`, neben dem Lernen der
+  Baureihen) fragt der Server für höchstens drei fällige Züge die ÖBB-Auskunft
+  nach dem heutigen Lauf und legt die Verspätung am Ziel in `Punctuality` ab,
+  wie beim Ansehen eines Zuglaufs (`recordRunDelay()`).
+- **Wann:** Die Auskunft vergisst die Ist-Zeiten bald nach der Ankunft. ICE
+  690 hatte zwei Stunden danach an keinem Halt mehr eine. Gefragt wird
+  deshalb ab der geplanten Ankunft am Halt der Verbindung. Fährt der Zug noch,
+  folgt der nächste Versuch zwei Minuten nach seiner erwarteten Ankunft am
+  Ziel.
+- **Fehler:** Antwortet die Auskunft nicht, kommt in zehn Minuten ein neuer
+  Versuch. Fuhr der Zug nicht oder hat keine Echtzeit, ist der Tag erledigt.
+- **Grenzen:** Gemessen wird ab dem Tag, an dem jemand den Zug gesucht hat.
+  Volle sieben Tage hat ein Zug also nach einer Woche. Der Minutentakt muss
+  laufen, sonst misst der Server nichts.
+
 #### Treppen, Rolltreppen und Aufzüge je Ebene
 
 Zwischen „nur die Lage" und „ein berechneter Weg, den es so nicht gibt" liegt
