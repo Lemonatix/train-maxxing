@@ -16,3 +16,6 @@ public/downloads/
 # Firebase (Push in der App): Konfiguration und Dienstkonto nicht ins Repo
 app/android/app/google-services.json
 public/api/fcm-service-account.json
+
+# DELFI-Auszug: erzeugt von bin/delfi_import.py, groß, wird direkt hochgeladen
+public/api/data/delfi/
