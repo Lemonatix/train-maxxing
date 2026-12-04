@@ -2253,6 +2253,15 @@ welche Quelle die Zahl gerade trägt.
 
 ### Münchner Nahverkehr über die MVG-API
 
+**Gleise der U-Bahn.** Die DB nennt für U-Bahn-Abschnitte kein Gleis. Für die
+nächsten drei Stunden holt `withMvgPlatforms()` es von der MVG-Abfahrtstafel
+der nächsten Haltestelle *mit U-Bahn* (am Hbf `de:09162:6`, nicht die
+S-Bahn-Tafel `de:09162:100`): am Einstieg über Linie, Richtung und
+Planminute, am Ausstieg über dieselbe Fahrtnummer. Angezeigt als „1U“, die
+S-Bahn als „1S“ – am Hbf und am Marienplatz gibt es beide Gleis 1. Reine
+Stadtfahrten (U, S, Tram, Bus) zeigen keine Ticketshops: dafür gilt ein
+Verbundticket oder das Deutschlandticket.
+
 Für München gibt es **zwei Lücken**, die die MVG-Web-API schließt:
 
 1. **Reine U-Bahn-Halte** (Odeonsplatz, Sendlinger Tor …) haben keine
