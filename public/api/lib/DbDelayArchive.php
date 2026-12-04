@@ -64,6 +64,92 @@ final class DbDelayArchive
         return $out;
     }
 
+    /** Wie bin/db_daily_delays.py: so viele Fächer je Tag für die Halte. */
+    public const STOP_BUCKETS = 32;
+
+    /** Das Fach eines Zuges: Nummer modulo STOP_BUCKETS, sonst Bytesumme. */
+    public static function bucket(string $number): int
+    {
+        $number = trim($number);
+        if (ctype_digit($number)) {
+            return (int) ((int) $number % self::STOP_BUCKETS);
+        }
+        return array_sum(array_map('ord', str_split($number))) % self::STOP_BUCKETS;
+    }
+
+    /**
+     * Die Ankunftsverspätung von Zügen an bestimmten Halten, je Tag der
+     * letzten $n Tage (ohne heute) - für "hätte der Umstieg gereicht?".
+     *
+     * Die Verspätung am Ziel taugt dafür wenig: Ein ICE, der in Augsburg
+     * zwölf Minuten zu spät ist, kann in Hamburg pünktlich sein. Darum legt
+     * die Action je Tag die Verspätung an JEDEM Halt ab, in 32 Fächer nach
+     * Zugnummer geteilt. Hier werden die nötigen Fächer parallel geholt und
+     * 21 Tage gemerkt (eine fertige Datei ändert sich nicht mehr).
+     *
+     * @param array<int,array{0:string,1:string,2:string}> $wuensche [Gattung, Nummer, EVA]
+     * @return array<string,array<string,array<int,array{d:string,v:int}>>>
+     *         "Gattung Nummer" => EVA => [{d, v}] - Tage ohne den Zug fehlen
+     */
+    public function stopDays(array $wuensche, int $n = 14, ?string $heute = null): array
+    {
+        $heute ??= date('Y-m-d');
+        $tage = [];
+        for ($i = $n; $i >= 1; $i--) {
+            $tage[] = date('Y-m-d', strtotime("$heute -$i days"));
+        }
+        // Welche Fächer an welchen Tagen?
+        $faecher = [];
+        foreach ($wuensche as [$cat, $num, $eva]) {
+            if (trim($num) !== '' && trim($eva) !== '') {
+                $faecher[self::bucket($num)] = true;
+            }
+        }
+        $daten = [];
+        $holen = [];
+        foreach ($tage as $tag) {
+            foreach (array_keys($faecher) as $f) {
+                $key = "dbstop:$tag:$f";
+                $hit = $this->cache->get($key, 21 * 86400);
+                if (is_array($hit)) {
+                    $daten[$key] = $hit;
+                } elseif ($this->cache->get("dbstop-miss:$tag:$f", 3600) === null) {
+                    $holen[$key] = $this->base . "stops/$tag/$f.json";
+                }
+            }
+        }
+        foreach ($this->http->getJsonAll($holen, ['User-Agent' => 'train-maxxing']) as $key => $res) {
+            $json = $res['ok'] ? ($res['json'] ?? null) : null;
+            if (!is_array($json)) {
+                $this->cache->set(str_replace('dbstop:', 'dbstop-miss:', (string) $key), 1);
+                continue;
+            }
+            $this->cache->set((string) $key, $json);
+            $daten[$key] = $json;
+        }
+
+        $out = [];
+        foreach ($wuensche as [$cat, $num, $eva]) {
+            $eva = ltrim(trim($eva), '0');
+            if (trim($num) === '' || $eva === '') {
+                continue;
+            }
+            $f = self::bucket($num);
+            $reihe = [];
+            foreach ($tage as $tag) {
+                $halte = self::lookup($daten["dbstop:$tag:$f"] ?? [], $cat, trim($num));
+                if ($halte === null) {
+                    continue; // fuhr an dem Tag nicht (oder nicht im Archiv)
+                }
+                $reihe[] = ['d' => $tag, 'v' => (int) ($halte[$eva] ?? 0)];
+            }
+            if ($reihe !== []) {
+                $out[trim($cat) . ' ' . trim($num)][$eva] = $reihe;
+            }
+        }
+        return $out;
+    }
+
     /**
      * Den Wert eines Zuges finden. Die DB schreibt "RB 17178", HAFAS als
      * Gattung oft "DRB" - also erst genau, dann über die Nummer, wenn die
