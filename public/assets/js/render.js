@@ -900,6 +900,84 @@ export function weatherPoints(journey, jetzt = Date.now()) {
 }
 
 /**
+ * Die Orte für den Reiter "Wetter" eines Zuges: Einstieg, Halte unterwegs
+ * und Ausstieg, je zu der Zeit, zu der der Zug dort ist. Höchstens sechs
+ * (so viele fragt der Server auf einmal) - bei langen Läufen gleichmäßig
+ * verteilt, Ein- und Ausstieg immer dabei.
+ *
+ * @returns {Array<{name: string, lat: number, lon: number, time: number, iso: string}>}
+ */
+export function legWeatherPoints(leg, jetzt = Date.now()) {
+  const halte = [
+    { ...leg?.from, departure: leg?.departure, departureReal: leg?.departureReal },
+    ...(leg?.stops || []),
+    { ...leg?.to, arrival: leg?.arrival, arrivalReal: leg?.arrivalReal },
+  ];
+  const punkte = [];
+  halte.forEach((s, i) => {
+    const iso = i === halte.length - 1
+      ? s.arrivalReal || s.arrival
+      : s.departureReal || s.departure || s.arrivalReal || s.arrival;
+    const t = Date.parse(iso || '');
+    if (typeof s?.lat !== 'number' || typeof s?.lon !== 'number' || !Number.isFinite(t)) return;
+    if (t < jetzt - 3600_000 || t > jetzt + 10 * 86400_000) return;
+    // Doppelte (der Lauf enthält Ein- und Ausstieg oft selbst) und Halte im
+    // selben Ort nur einmal.
+    const letzter = punkte[punkte.length - 1];
+    if (letzter && Math.abs(letzter.lat - s.lat) < 0.02 && Math.abs(letzter.lon - s.lon) < 0.02) {
+      if (i === halte.length - 1) punkte[punkte.length - 1] = { name: s.name || '', lat: s.lat, lon: s.lon, time: Math.floor(t / 1000), iso };
+      return;
+    }
+    punkte.push({ name: s.name || '', lat: s.lat, lon: s.lon, time: Math.floor(t / 1000), iso });
+  });
+  if (punkte.length <= 6) return punkte;
+  const out = [];
+  for (let k = 0; k < 6; k++) out.push(punkte[Math.round((k * (punkte.length - 1)) / 5)]);
+  return out;
+}
+
+/** Reiter "Wetter": wie es unterwegs aussieht, Halt für Halt. */
+function weatherInto(body, leg, actions) {
+  const punkte = legWeatherPoints(leg);
+  body.replaceChildren(el('p', 'fahrt__muted', 'Lade Wetter …'));
+  actions.loadWeather(punkte).then((res) => {
+    const werte = res?.points || [];
+    const zeilen = [];
+    punkte.forEach((p, i) => {
+      const w = werte[i];
+      if (!w || typeof w.temperature !== 'number') return;
+      const zeile = el('div', 'wx__row');
+      const regen = (w.precipitationProbability ?? 0) >= 30 ? `Regen ${w.precipitationProbability} %` : null;
+      const boeen = (w.gust ?? 0) >= 50 ? `Böen ${Math.round(w.gust)} km/h` : null;
+      zeile.append(
+        el('span', 'wx__time', formatTime(p.iso)),
+        el('span', 'wx__icon', WX_ICON[w.icon] || '🌡️'),
+        el('span', 'wx__temp', `${Math.round(w.temperature)} °C`),
+        el('span', 'wx__place', p.name),
+        el('span', 'wx__what', [WX_TEXT[w.icon], regen, boeen].filter(Boolean).join(' · ')),
+      );
+      zeile.title = `Vorhersage des DWD${w.station ? ` (Station ${w.station})` : ''}, über Bright Sky.`;
+      zeilen.push(zeile);
+      for (const a of (w.alerts || []).filter((x) => x.rail)) {
+        zeilen.push(el('p', 'wx__alert' + (a.severity === 'severe' || a.severity === 'extreme' ? ' is-severe' : ''),
+          `⚠ ${a.headline || a.event} – kann den Bahnverkehr stören`));
+      }
+    });
+    if (!zeilen.length) {
+      body.replaceChildren(el('p', 'fahrt__muted', 'Für diese Fahrt gibt es gerade keine Vorhersage.'));
+      return;
+    }
+    const liste = el('div', 'wx wx--tab');
+    liste.append(...zeilen);
+    body.replaceChildren(liste, el('p', 'fahrt__muted',
+      'Vorhersage des Deutschen Wetterdienstes (MOSMIX, über Bright Sky) zur Uhrzeit, zu der der Zug dort ist. '
+      + 'Warnungen gibt es nur für Deutschland.'));
+  }).catch(() => {
+    body.replaceChildren(el('p', 'fahrt__muted', 'Das Wetter ist gerade nicht abrufbar.'));
+  });
+}
+
+/**
  * "Wetter in Bern bei Ankunft: 3 °C, Regen (70 %)" und amtliche Warnungen,
  * die den Bahnverkehr stören können (Sturm, Schnee, Glätte, Gewitter) - am
  * Ziel und an den Umstiegen. Geladen, wenn die Details aufgehen.
@@ -2248,6 +2326,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   if (actions?.loadRun && actions.canRun?.(leg)) reiter.push(['lauf', 'Zuglauf']);
   reiter.push(['zug', 'Zug']);
   if (historyOf(journey, leg)) reiter.push(['puenktlich', 'Pünktlichkeit']);
+  if (actions?.loadWeather && legWeatherPoints(leg).length) reiter.push(['wetter', 'Wetter']);
 
   const key = halteKey(leg);
   const panel = el('div', 'fahrt');
@@ -2257,7 +2336,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
 
   const zeichne = () => {
     const offen = offeneInfo.get(key);
-    button.textContent = offen ? 'Fahrtinfo ▴' : 'Fahrtinfo ▾';
+    button.textContent = offen ? 'Infos ▴' : 'Infos ▾';
     button.setAttribute('aria-expanded', String(Boolean(offen)));
     panel.hidden = !offen;
     if (!offen) {
@@ -2285,6 +2364,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
     if (aktiv === 'reihung') sequenceInto(body, leg, actions);
     else if (aktiv === 'lauf') runInto(body, leg, state, actions);
     else if (aktiv === 'puenktlich') body.append(...punctualityFacts(journey, leg));
+    else if (aktiv === 'wetter') weatherInto(body, leg, actions);
     else body.append(...trainFacts(journey, leg, comfortEntry, state));
   };
 
