@@ -906,6 +906,17 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nGleis von U-Bahn und S-Bahn');
+{
+  const { platformText } = await import('../public/assets/js/render.js');
+  const zug = (category, line) => ({ mode: 'train', category, line, name: line });
+  pruefe('U-Bahn 1U, S-Bahn 1S, ICE ohne Zusatz, kein doppeltes U',
+    [platformText(zug('U', 'U5'), '1'), platformText(zug('S', 'S3'), '1'), platformText(zug('ICE', 'ICE 618'), '14'),
+      platformText(zug('', 'U6'), '2'), platformText(zug('U', 'U5'), '1U')],
+    ['1U', '1S', '14', '2U', '1U']);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nSchweizer Teil einer Verbindung');
 {
   const { swissPart } = await import('../public/assets/js/render.js');
