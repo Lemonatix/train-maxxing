@@ -2256,6 +2256,13 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .live__title { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
 .live__title strong { color: var(--accent); font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .live__route { font-size: 0.88rem; color: var(--text-dim); }
+/* Erwartete Ankunft am Ziel - groß, unter der Kopfzeile der Verfolgung. */
+.live__eta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.55rem; margin: 0.5rem 0 0.2rem; font-size: 0.9rem; color: var(--text-dim); }
+.live__eta-time { font-size: 1.35rem; font-variant-numeric: tabular-nums; color: var(--text); }
+.live__eta-diff { font-size: 0.82rem; font-weight: 600; }
+.live__eta-diff.is-ok, .live__eta-diff.is-early { color: var(--green); }
+.live__eta-diff.is-slow { color: var(--amber); }
+.live__eta-diff.is-late { color: var(--rose); }
 
 .live__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
@@ -4055,6 +4062,13 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .wx__icon { font-size: 1rem; }
 .wx__alert { margin: 0; font-size: 0.84rem; color: var(--amber); }
 .wx__alert.is-severe { color: var(--rose); font-weight: 600; }
+/* Reiter "Wetter": Zeit, Symbol, Temperatur, Ort, Beschreibung je Zeile. */
+.wx--tab { margin-top: 0; gap: 0.35rem; }
+.wx__row { display: grid; grid-template-columns: 3.2rem 1.4rem 3.4rem minmax(0, 1fr); align-items: baseline; column-gap: 0.4rem; font-size: 0.84rem; color: var(--text-dim); }
+.wx__time { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.wx__temp { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
+.wx__place { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx__what { grid-column: 4; font-size: 0.78rem; color: var(--text-muted); }
 
 .estimate-note {
   margin: 0.3rem 0 0;
