@@ -1561,6 +1561,12 @@ es vier Wege, in dieser Reihenfolge:
    aktiviert; siehe „Der direkte DB-Weg" und „Wagenreihung".
 2. **Derselbe Zug fuhr zuletzt mit dieser Baureihe.** Was die Wagenreihung je
    geliefert hat, merkt sich `Fleet.php` unter der Zugnummer.
+   Damit das nicht von Suchen abhängt, lernt `FleetLearner.php` im
+   minütlichen Push-Tick nebenbei: reihum die Abfahrtstafel eines großen
+   Knotens (OpenBoards), daraus ICE/IC/EC ohne frische Baureihe, höchstens
+   vier Wagenreihungen je Minute, nachts Pause. Nach einigen Tagen ist für
+   fast jeden Fernzug das Modell auch Tage im Voraus bekannt. Abschalten:
+   `providers.wagenreihung.learn = false`.
 3. **Auf dieser Strecke verkehrt nur dieses Fahrzeug.** Zürich–München ist ein
    ETR 610, die Gattung ECE gibt es nur für den Giruno — siehe `FLEET_RULES`.
 4. **Die Gattung lässt nur ein Fahrzeug zu.** railjet, Nightjet, WESTbahn und
