@@ -2450,7 +2450,6 @@ export class RouteMap {
     // Bauarbeiten ganz unten: sie sind Hintergrundinformation und dürfen
     // Routen und Züge nicht verdecken.
     if (this.showWorks) this.renderWorks(svg, w, h, toPx);
-    this.renderSaved(svg, toPx);
 
     // Die verfolgte Route zuletzt vor den Zügen: sie soll über den
     // Suchergebnissen liegen, aber unter den Positionsmarkern.
@@ -2589,51 +2588,6 @@ export class RouteMap {
       hit.append(title);
     });
 
-    svg.append(g);
-  }
-
-  /**
-   * Die gemerkten Reisen als eigene Ebene (Knopf in "Reisen"). null blendet
-   * sie wieder aus. Beim Einblenden passt der Ausschnitt auf alle.
-   */
-  setSavedTrips(journeys) {
-    this.saved = journeys?.length ? journeys : null;
-    if (this.saved) {
-      const pts = this.saved.flatMap((j) => pointsOf(j));
-      if (pts.length >= 2) this.fitPoints(pts);
-    }
-    if (this.built) this.render();
-    this.onSavedChange?.(Boolean(this.saved));
-  }
-
-  renderSaved(svg, toPx) {
-    if (!this.saved) return;
-    const g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'map__saved');
-    for (const j of this.saved) {
-      for (const part of geometryOf(j)) {
-        if (part.length < 2) continue;
-        const p = document.createElementNS(NS, 'path');
-        p.setAttribute('d', part.map((pt, k) => `${k === 0 ? 'M' : 'L'}${toPx(pt).map((v) => v.toFixed(1)).join(' ')}`).join(' '));
-        p.setAttribute('class', 'map__saved-line');
-        const t = document.createElementNS(NS, 'title');
-        const ab = (j.departure || '').slice(11, 16);
-        const zuege = (j.legs || []).filter((l) => l.mode === 'train').map((l) => trainLabel(l)).join(' → ');
-        t.textContent = `Gemerkt: ${ab} ${zuege}`;
-        p.append(t);
-        g.append(p);
-      }
-      const stops = stopsOf(j);
-      for (const s of [stops[0], stops[stops.length - 1]].filter(Boolean)) {
-        const [x, y] = toPx([s.lat, s.lon]);
-        const c = document.createElementNS(NS, 'circle');
-        c.setAttribute('cx', x.toFixed(1));
-        c.setAttribute('cy', y.toFixed(1));
-        c.setAttribute('r', '4');
-        c.setAttribute('class', 'map__saved-end');
-        g.append(c);
-      }
-    }
     svg.append(g);
   }
 
