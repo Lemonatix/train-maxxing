@@ -1239,6 +1239,22 @@ $stops = (new DbDelayArchive($stopHttp, $stopCache, ['base' => 'https://x/']))
 pruefe('Verspätung am Umstiegsbahnhof: Wert, pünktlich, fehlender Tag',
     $stops, ['ICE 618' => ['8000013' => [['d' => '2026-11-20', 'v' => 0], ['d' => '2026-11-21', 'v' => 9]]]]);
 pruefe('Halte-Fächer aus dem richtigen Ordner', $stopHttp->gefragt[0] ?? '', 'https://x/stops/2026-11-19/10.json');
+$gleisHttp = new class extends Http {
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    {
+        $out = [];
+        foreach ($urls as $k => $u) {
+            $json = str_contains($u, 'platforms/2026-11-21/') ? ['ICE 618' => ['8000261' => '16']]
+                : (str_contains($u, 'platforms/2026-11-20/') ? ['ICE 618' => ['8000261' => '12'], 'RE 4001' => ['8000261' => '19']] : null);
+            $out[$k] = ['ok' => $json !== null, 'status' => $json ? 200 : 404, 'body' => '', 'error' => null, 'json' => $json];
+        }
+        return $out;
+    }
+};
+$gleisCache = new Cache(sys_get_temp_dir() . '/tm-test-gleise-' . getmypid());
+pruefe('Gleis-Rückfall: jüngster Tag gewinnt, ältere füllen Lücken',
+    (new DbDelayArchive($gleisHttp, $gleisCache, ['base' => 'https://x/']))->platforms([['ICE', '618'], ['RE', '4001'], ['IC', '1']], '2026-11-22'),
+    ['ICE 618' => ['8000261' => '16'], 'RE 4001' => ['8000261' => '19']]);
 
 // ---------------------------------------------------------------------
 echo "\nBaureihen im Hintergrund lernen\n";
