@@ -323,27 +323,37 @@ function renderGroupHead(group) {
  * die Reise mit einem Fußweg, steht die Uhrzeit des Zuges dabei, denn die
  * Zeit oben ist dann die, zu der man zu Hause losgeht.
  */
+/**
+ * Gleis als Text. U-Bahn-Gleise bekommen ein "U": am München Hbf heißen
+ * S-Bahn und U-Bahn beide "Gleis 1" - zwei Bahnsteige, eine Nummer.
+ */
+export function platformText(leg, gleis) {
+  if (!gleis) return '';
+  const u = typeOf(leg)?.label === 'U-Bahn' || /^U\s*\d/i.test(String(leg?.line || leg?.name || ''));
+  return u ? `${gleis} U` : String(gleis);
+}
+
 export function stationsLine(j) {
   const zuege = (j.legs || []).filter((l) => l.mode === 'train');
   if (zuege.length === 0) return null;
   const a = zuege[0];
   const b = zuege[zuege.length - 1];
   const zeile = el('div', 'journey__stations');
-  const halt = (richtung, ort, gleis, zeit, zeigeZeit) => {
+  const halt = (richtung, ort, gleis, zeit, zeigeZeit, leg) => {
     const s = el('span', 'journey__station');
     s.append(el('span', 'journey__station-dir', richtung));
     s.append(document.createTextNode(` ${ort?.name || '?'}`));
     if (zeigeZeit && zeit) s.append(el('span', 'journey__station-time', ` ${formatTime(zeit)}`));
-    if (gleis) s.append(el('span', 'journey__platform', `Gl. ${gleis}`));
+    if (gleis) s.append(el('span', 'journey__platform', `Gl. ${platformText(leg, gleis)}`));
     return s;
   };
   const anders = (x, y) => Boolean(x && y) && formatTime(x) !== formatTime(y);
   zeile.append(
     halt('ab', a.from, a.from?.platformReal || a.from?.platform, a.departureReal || a.departure,
-      anders(a.departureReal || a.departure, j.departureReal || j.departure)),
+      anders(a.departureReal || a.departure, j.departureReal || j.departure), a),
     el('span', 'journey__arrow', '→'),
     halt('an', b.to, b.to?.platformReal || b.to?.platform, b.arrivalReal || b.arrival,
-      anders(b.arrivalReal || b.arrival, j.arrivalReal || j.arrival)),
+      anders(b.arrivalReal || b.arrival, j.arrivalReal || j.arrival), b),
   );
   return zeile;
 }
@@ -382,7 +392,9 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
       return;
     }
     times.append(el('span', 'journey__time journey__time--planned', p));
-    times.append(el('span', 'journey__time journey__time--real', r));
+    // Früher als geplant ist keine Verspätung: grün statt rot.
+    const frueh = Date.parse(real) < Date.parse(plan);
+    times.append(el('span', 'journey__time journey__time--real' + (frueh ? ' is-early' : ''), r));
   };
   timePair(j.departure, j.departureReal);
   times.append(el('span', 'journey__arrow', '→'));
@@ -839,6 +851,8 @@ function renderFares(journey, state, actions) {
     try {
       const res = await actions.loadOffers(journey);
       body.replaceChildren(...faresBody(res, state, journey));
+      // Leer: beim nächsten Aufklappen neu fragen.
+      if (!(res?.fares?.length)) geladen = false;
     } catch (err) {
       geladen = false; // beim nächsten Aufklappen neu versuchen
       body.replaceChildren(el('p', 'fares__note',
@@ -861,8 +875,9 @@ function faresBody(res, state, journey) {
   const fares = res?.fares || [];
 
   if (fares.length === 0) {
-    out.push(el('p', 'fares__note', 'Für diese Verbindung nennt die DB keine Tarife — '
-      + 'sie verkauft sie vermutlich nicht.'));
+    out.push(el('p', 'fares__note', 'Die DB nennt für diese Verbindung gerade keine Tarife. '
+      + 'Oft ist das nur eine leere Antwort – zuklappen und wieder aufklappen fragt neu. '
+      + 'Bleibt es leer, verkauft die DB diese Verbindung wohl nicht selbst.'));
     return out;
   }
 
@@ -1182,8 +1197,6 @@ function renderTransferPlan(journey, leg, actions) {
   // Station zeigt und nichts davon sagt.
   if ([prev, leg].some((l) => typeOf(l).label === 'Bus')) return null;
 
-  const from = prev.to?.platform || '';
-  const to = leg.from?.platform || '';
   const lat = leg.from?.lat;
   const lon = leg.from?.lon;
   if (lat == null || lon == null || !actions?.loadPlatforms) return null;
@@ -1192,6 +1205,11 @@ function renderTransferPlan(journey, leg, actions) {
   // Fahrt - beim Ankommen der vorige, und der Server nimmt dann den
   // Bahnsteig in die Gegenrichtung (dorthin fährt die U-Bahn weiter).
   const ubahn = (l) => typeOf(l).label === 'U-Bahn' || /^U\s*\d/i.test(String(l.line || l.name || ''));
+  // Das Gleis einer U-Bahn ist kein DB-Gleis: "1" hieße am Hbf das
+  // oberirdische Gleis 1. Den Bahnsteig sucht der Server über Linie und
+  // Richtung (StationWalks::trackFor).
+  const from = ubahn(prev) ? '' : prev.to?.platform || '';
+  const to = ubahn(leg) ? '' : leg.from?.platform || '';
   const punkt = (s) => (s && s.lat != null && s.lon != null ? `${Number(s.lat).toFixed(5)},${Number(s.lon).toFixed(5)}` : '');
   const linie = (l) => String(l.line || l.name || '').replace(/\s+/g, '').toUpperCase();
   const extra = {};
@@ -1752,7 +1770,8 @@ function appendLegTime(line, plan, real, base) {
     line.append(el('span', 'leg__time', p));
   } else {
     line.append(el('span', 'leg__time leg__time--planned', p));
-    line.append(el('span', 'leg__time leg__time--real', r));
+    const frueh = Date.parse(real) < Date.parse(plan);
+    line.append(el('span', 'leg__time leg__time--real' + (frueh ? ' is-early' : ''), r));
   }
   appendDayShift(line, base, real || plan, 'leg__day');
 }
@@ -2418,7 +2437,7 @@ function renderLegs(journey, entry, state, actions) {
     const line1 = el('div', 'leg__line');
     appendLegTime(line1, leg.departure, leg.departureReal, journey.departure);
     line1.append(el('span', 'leg__station', leg.from?.name || '?'));
-    if (leg.from?.platform) line1.append(el('span', 'leg__platform', `Gl. ${leg.from.platform}`));
+    if (leg.from?.platform) line1.append(el('span', 'leg__platform', `Gl. ${platformText(leg, leg.from.platform)}`));
     row.append(line1);
     row.append(...zugang(leg, 'from'));
 
@@ -2496,7 +2515,7 @@ function renderLegs(journey, entry, state, actions) {
     const line2 = el('div', 'leg__line');
     appendLegTime(line2, leg.arrival, leg.arrivalReal, journey.departure);
     line2.append(el('span', 'leg__station', leg.to?.name || '?'));
-    if (leg.to?.platform) line2.append(el('span', 'leg__platform', `Gl. ${leg.to.platform}`));
+    if (leg.to?.platform) line2.append(el('span', 'leg__platform', `Gl. ${platformText(leg, leg.to.platform)}`));
     row.append(line2);
     row.append(...zugang(leg, 'to'));
 
