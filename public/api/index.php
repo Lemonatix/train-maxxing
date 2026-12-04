@@ -854,6 +854,46 @@ function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, s
 }
 
 /**
+ * Zugbezogene Angaben zwischen Abschnitten desselben Zuges teilen.
+ *
+ * Ob das Deutschlandticket in einem IC gilt (IC 87 Stuttgart-Singen, IC 17
+ * Rostock-Warnemünde ...), steht nur in den Verbindungen von bahn.de. Kam
+ * derselbe Zug von der ÖBB, fehlte es - und die Schätzung verlangte Geld.
+ * Gemerkt wird es je Zug 30 Tage, damit auch die nächste Suche es weiß.
+ */
+function shareTrainFacts(array $journeys, Cache $cache): array
+{
+    $schluessel = static function (array $l): ?string {
+        $cat = strtoupper(trim((string) ($l['category'] ?? '')));
+        $num = trim((string) ($l['trainNumber'] ?? ''));
+        return $cat !== '' && preg_match('/^\d{1,6}$/', $num) ? $cat . ' ' . $num : null;
+    };
+    $wissen = [];
+    foreach ($journeys as $j) {
+        foreach ($j['legs'] ?? [] as $l) {
+            $k = ($l['mode'] ?? '') === 'train' ? $schluessel($l) : null;
+            if ($k !== null && !empty($l['dTicket'])) {
+                $wissen[$k] = (string) $l['dTicket'];
+                $cache->set('dtk:' . $k, (string) $l['dTicket']);
+            }
+        }
+    }
+    foreach ($journeys as $ji => $j) {
+        foreach ($j['legs'] ?? [] as $li => $l) {
+            $k = ($l['mode'] ?? '') === 'train' ? $schluessel($l) : null;
+            if ($k === null || !empty($l['dTicket'])) {
+                continue;
+            }
+            $wert = $wissen[$k] ?? $cache->get('dtk:' . $k, 30 * 86400);
+            if (is_string($wert) && $wert !== '') {
+                $journeys[$ji]['legs'][$li]['dTicket'] = $wert;
+            }
+        }
+    }
+    return $journeys;
+}
+
+/**
  * Bestpreise über den Tag - beantwortet, ob sich eine andere Abfahrtszeit lohnt.
  */
 function handleBestPrices(Http $http, array $config, Cache $cache): void
@@ -1418,7 +1458,11 @@ function handleOffers(Http $http, array $config, Cache $cache): void
         fail($res['error'] ?? 'Tarife nicht verfügbar.', 502);
     }
 
-    $cache->set($key, $res['data']);
+    // Leer nicht merken: die DB liefert gelegentlich eine Antwort ohne
+    // Angebote, die eine Minute später voll ist.
+    if (($res['data']['fares'] ?? []) !== []) {
+        $cache->set($key, $res['data']);
+    }
     ok($res['data'] + ['cached' => false]);
 }
 
@@ -2760,6 +2804,11 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
                 . ' Minuten Umsteigezeit — es werden die knapperen gezeigt.';
         }
     }
+
+    // Was die DB über einen Zug weiß (gilt das Deutschlandticket?), auf
+    // denselben Zug aus anderer Quelle übertragen - sonst kostete der IC 87
+    // Stuttgart-Singen einmal etwas und einmal nicht.
+    $journeys = shareTrainFacts($journeys, $cache);
 
     // --- 5. Abos anwenden bzw. schätzen ------------------------------
     foreach ($journeys as $i => $j) {
