@@ -2,7 +2,8 @@
 # - für das Tagesdiagramm in train-maxxing, wie bei delaybahn.
 #
 # Läuft jede Nacht, rechnet die Tage, die im Zweig `db-delays` noch fehlen
-# (höchstens die letzten vierzehn), und legt dort <Tag>.json,
+# (höchstens die letzten vierzehn) oder für die das Archiv inzwischen mehr
+# Dateien hat (die letzten acht), und legt dort <Tag>.json,
 # stops/<Tag>/ (Verspätung je Halt, für Umstiege) und platforms/<Tag>/
 # (planmäßige Gleise, als Rückfall) ab. Die Website holt
 # sich die Dateien von raw.githubusercontent.com (lib/DbDelayArchive.php) -
@@ -58,7 +59,10 @@ jobs:
           for i in $(seq 1 14); do
             tag=$(date -u -d "-$i day" +%F)
             # Gleise nur für die letzten drei Tage nachholen - älter braucht sie niemand.
-            if [ ! -f "daten/$tag.json" ] || [ ! -d "daten/stops/$tag" ] || { [ "$i" -le 3 ] && [ ! -d "daten/platforms/$tag" ]; }; then
+            # Die letzten acht Tage auch dann neu, wenn das Archiv inzwischen
+            # andere Dateien für sie hat (nachgeliefert) - siehe stale().
+            if [ ! -f "daten/$tag.json" ] || [ ! -d "daten/stops/$tag" ] || { [ "$i" -le 3 ] && [ ! -d "daten/platforms/$tag" ]; } \
+               || { [ "$i" -le 8 ] && python3 code/bin/db_daily_delays.py --stale "$tag" daten; }; then
               python3 code/bin/db_daily_delays.py "$tag" daten || echo "$tag: noch nicht im Archiv"
             fi
           done
