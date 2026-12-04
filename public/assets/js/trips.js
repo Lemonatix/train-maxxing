@@ -36,7 +36,10 @@ const LEG_KEYS = ['mode', 'kind', 'jid', 'dbJourneyId', 'category', 'categoryNam
   'arrivalReal', 'durationMin', 'cancelled', 'transferMin', 'distance',
   // Fußwege: ohne changesPlace blendete die Anzeige sie bei gemerkten Reisen
   // aus, ohne die beiden "ca."-Merker stand die Schätzung als genaue Angabe da.
-  'changesPlace', 'durationEstimated', 'distanceEstimated'];
+  'changesPlace', 'durationEstimated', 'distanceEstimated',
+  // Baureihe (Wagenreihung oder gelernt): ohne sie fehlte in den Reisen
+  // das "ICE 4" am Zug, das die Trefferliste zeigte.
+  'series', 'seriesName', 'seriesLearned'];
 
 // `private`: Koordinaten einer Person, siehe hereLocation() in app.js.
 const LOC_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'country', 'private'];
@@ -214,6 +217,31 @@ export const trips = {
     });
     write(list.slice(-MAX_TRIPS));
     return true;
+  },
+
+  /**
+   * Fehlende Angaben aus einer neuen Suche nachtragen: Taucht eine gemerkte
+   * Reise wieder auf, übernimmt sie die Baureihe ihrer Züge. Reisen, die
+   * vor diesem Feld gemerkt wurden, zeigen so auch "ICE 4".
+   */
+  fillFrom(journeys) {
+    const list = read();
+    if (!list.length || !journeys?.length) return;
+    const nachKey = new Map(journeys.map((j) => [tripKey(j), j]));
+    let geaendert = false;
+    for (const t of list) {
+      const neu = nachKey.get(t.key);
+      if (!neu) continue;
+      const zuege = (neu.legs || []).filter((l) => l.mode === 'train');
+      for (const leg of (t.journey.legs || []).filter((l) => l.mode === 'train')) {
+        if (leg.series) continue;
+        const gleich = zuege.find((z) => z.trainNumber === leg.trainNumber && z.category === leg.category);
+        if (!gleich?.series) continue;
+        for (const f of ['series', 'seriesName', 'seriesLearned']) if (gleich[f] !== undefined) leg[f] = gleich[f];
+        geaendert = true;
+      }
+    }
+    if (geaendert) write(list);
   },
 
   /**
