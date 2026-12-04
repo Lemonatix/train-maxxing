@@ -1223,5 +1223,39 @@ console.log('\nPendelstrecken - nächster Pendeltag und Lage der Verbindung');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nLive — Ankunftszeile bei geplatztem Anschluss');
+{
+  // Ein Element, das seinen Text behält - für renderEta().
+  const echt = document.createElement;
+  document.createElement = (tag) => {
+    const n = { tag, kids: [], textContent: '', className: '', title: '',
+      classList: { add(c) { n.className += ' ' + c; } }, setAttribute() {} };
+    n.append = (...k) => n.kids.push(...k);
+    return n;
+  };
+  const text = (n) => (n ? [n.textContent, ...n.kids.map(text)].join(' ').replace(/\s+/g, ' ').trim() : null);
+  const h = (min) => new Date(Date.UTC(2099, 0, 1, 18, min)).toISOString();
+  // IC 2381 kommt 19:10 statt 18:50 an, der Anschluss fährt 19:00.
+  const zubringer = { leg: zug({ category: 'IC', trainNumber: '2381', from: { name: 'A' }, to: { name: 'Ulm Hbf', id: '8000170' },
+    departure: h(0), arrival: h(50), arrivalReal: h(70) }), data: null };
+  const anschluss = { leg: zug({ category: 'RE', trainNumber: '5', from: { name: 'Ulm Hbf', id: '8000170' }, to: { name: 'Ziel', id: '9' },
+    departure: h(60), departureReal: h(60), arrival: h(133), arrivalReal: h(133) }), data: null };
+  const t = tracker([zubringer, anschluss]);
+  t.risk = t.assessRisk();
+  pruefe('verpasster Anschluss wird erkannt', t.risk?.status, 'missed');
+  const ohne = text(t.renderEta());
+  pruefe('ohne Alternative kein "pünktlich"', /pünktlich/.test(ohne), false);
+  pruefe('ohne Alternative: Anschluss weg', /Anschluss .*weg/.test(ohne), true);
+  t.options = [{ departure: h(90), arrival: h(173) }, { departure: h(80), arrival: h(163) }];
+  t.optionsFor = t.risk.key;
+  const mit = text(t.renderEta());
+  pruefe('mit Alternative: früheste Ankunft und Verspätung', /nächsten Verbindung .*\+30 min/.test(mit), true);
+  const ok = tracker([anschluss]);
+  ok.risk = null;
+  pruefe('ohne Störung: Echtzeit des letzten Zuges', /voraussichtlich .*pünktlich/.test(text(ok.renderEta())), true);
+  document.createElement = echt;
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
