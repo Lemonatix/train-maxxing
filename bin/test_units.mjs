@@ -906,6 +906,23 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nWetter je Zug: Ein-, Ausstieg und Halte');
+{
+  const { legWeatherPoints } = await import('../public/assets/js/render.js');
+  const jetzt = Date.parse('2026-12-05T08:00:00+01:00');
+  const h = (name, lat, an, ab) => ({ name, lat, lon: 10, arrival: an, departure: ab });
+  const leg = { mode: 'train', departure: '2026-12-05T09:02:00+01:00', arrival: '2026-12-05T11:10:00+01:00',
+    from: { name: 'A', lat: 48.0, lon: 10 }, to: { name: 'Z', lat: 49.0, lon: 10 },
+    stops: [h('A', 48.0, null, '2026-12-05T09:02:00+01:00'),
+      ...[1, 2, 3, 4, 5, 6, 7].map((k) => h(`H${k}`, 48 + k / 10, `2026-12-05T09:${10 + k * 5}:00+01:00`, `2026-12-05T09:${11 + k * 5}:00+01:00`)),
+      h('Z', 49.0, '2026-12-05T11:10:00+01:00', null)] };
+  const p = legWeatherPoints(leg, jetzt);
+  pruefe('höchstens sechs, Ein- und Ausstieg dabei, Ausstieg zur Ankunft',
+    [p.length, p[0].name, p[5].name, p[5].iso], [6, 'A', 'Z', '2026-12-05T11:10:00+01:00']);
+  pruefe('in elf Tagen: keine Vorhersage', legWeatherPoints(leg, jetzt - 11 * 86400_000).length, 0);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nGleis von U-Bahn und S-Bahn');
 {
   const { platformText } = await import('../public/assets/js/render.js');
