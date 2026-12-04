@@ -39,6 +39,29 @@ export const RISK_HIGH = 0.5;
  */
 const MIN_CHANGE_MIN = 2;
 
+/** Gehtempo aus den Einstellungen als Faktor auf Gehzeiten (render.setWalkPace). */
+let paceFactor = 1;
+export function setTransferPace(f) {
+  paceFactor = Number.isFinite(f) && f > 0 ? f : 1;
+}
+
+/**
+ * DELFI rechnet mittlere Wege: von der Zugmitte zum Bahnsteigkopf, in
+ * normalem Tempo (München Hbf 14 -> S-Bahn tief: 512 s). Wer knapp
+ * umsteigt, eilt - darum hier ein Fünftel weniger.
+ */
+const RUSH = 0.8;
+
+/**
+ * Minuten für den Weg beim Umsteigen: aus dem Wegenetz des Bahnhofs
+ * (DELFI, `transferWalkSec`, nach Gehtempo), sonst pauschal zwei.
+ */
+export function transferWalkMin(leg) {
+  return typeof leg?.transferWalkSec === 'number'
+    ? Math.max(1, Math.ceil(leg.transferWalkSec * paceFactor * RUSH / 60))
+    : MIN_CHANGE_MIN;
+}
+
 /** Der Zug vor diesem Abschnitt, Fußwege übersprungen. */
 export function feederOf(journey, leg) {
   const legs = journey?.legs || [];
@@ -77,12 +100,13 @@ export function missChance(journey, leg) {
   const feeder = feederOf(journey, leg);
   if (!feeder) return null;
   const gap = typeof leg.transferMinLive === 'number' ? leg.transferMinLive : leg.transferMin;
-  const base = { feeder, gap };
+  const base = { feeder, gap, walkMin: transferWalkMin(leg), walkFromNet: typeof leg.transferWalkSec === 'number' };
   if (gap < 0) return { ...base, chance: 1, rate: null, avg: null, source: 'live' };
   const h = journey?.history?.[`${String(feeder.category || '').trim()} ${String(feeder.trainNumber || '').trim()}`];
   if (!h || typeof h.rate !== 'number') return null;
   const spaet = Math.min(0.95, Math.max(0.01, 1 - h.rate));
-  const puffer = Math.max(0.5, gap - MIN_CHANGE_MIN);
+  const weg = transferWalkMin(leg);
+  const puffer = Math.max(0.5, gap - weg);
   const modell = Math.pow(spaet, puffer / 6);
   // MIT TAGESWERTEN (eigene Messungen und DB-Archiv, je Tag die Verspätung
   // am Ziel des Zubringers): wie oft hätte der Puffer gereicht? Das Modell
