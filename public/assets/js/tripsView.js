@@ -267,6 +267,15 @@ export function initTrips(root, actions) {
         + (out.length ? '' : ' Eine Strecke, die du regelmäßig fährst, merkt „Pendelstrecke“ über der Trefferliste.')));
     }
 
+    // Alle kommenden Reisen auf der Karte zeigen - als eigene Ebene.
+    if (kommend.length && actions.showOnMap) {
+      const an = actions.savedOnMap?.();
+      const knopf = el('button', 'btn btn--ghost trips__map', an ? 'Reisen auf der Karte ausblenden' : '🗺 Auf der Karte zeigen');
+      knopf.type = 'button';
+      knopf.addEventListener('click', () => actions.showOnMap(an ? null : kommend.map((t) => t.journey)));
+      out.push(knopf);
+    }
+
     let tag = null;
     let liste = null;
     for (const t of kommend) {
