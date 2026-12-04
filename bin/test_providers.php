@@ -50,6 +50,7 @@ require $lib . '/DbDelayArchive.php';
 require_once $lib . '/Fleet.php';
 require $lib . '/FleetLearner.php';
 require_once $lib . '/Providers/SwissFare.php';
+require_once $lib . '/Providers/Weather.php';
 require $lib . '/Providers/SwissSiriSx.php';
 require $lib . '/MvgRail.php';
 require $lib . '/Providers/DbApi.php';
@@ -1284,6 +1285,27 @@ $tripAntwort = '<OJP><Trip><Id>a</Id><Leg><TimedLeg><LegBoard><ServiceDeparture>
 $gewaehlt = SwissFare::pickTrip($tripAntwort, strtotime('2026-12-07T09:02:00+01:00'));
 pruefe('OJP Fare: die Fahrt zur Abfahrt, nicht die frühere', [str_contains($gewaehlt['xml'] ?? '', '<Id>b</Id>'), $gewaehlt['legs'] ?? null], [true, 1]);
 pruefe('OJP Fare: ohne Abo ein leeres EntitlementProducts (sonst 500)', str_contains(SwissFare::fareRequest('<Trip/>', false), '<EntitlementProducts/>'), true);
+
+// ---------------------------------------------------------------------
+echo "\nWetter (Bright Sky / DWD)\n";
+
+$wxZeit = strtotime('2026-12-05T14:00:00+01:00');
+$wx = Weather::parse(
+    ['weather' => [['source_id' => 1, 'temperature' => -0.4, 'icon' => 'snow', 'precipitation_probability' => 80, 'wind_gust_speed' => 20.4]],
+     'sources' => [['id' => 1, 'station_name' => 'AUGSBURG']]],
+    ['alerts' => [
+        ['event_code' => 22, 'event_de' => 'FROST', 'headline_de' => 'Amtliche WARNUNG vor FROST', 'severity' => 'minor',
+         'onset' => '2026-12-05T10:00:00+00:00', 'expires' => '2026-12-05T20:00:00+00:00'],
+        ['event_code' => 71, 'event_de' => 'SCHNEEFALL', 'headline_de' => 'Amtliche WARNUNG vor SCHNEEFALL', 'severity' => 'moderate',
+         'onset' => '2026-12-05T12:00:00+00:00', 'expires' => '2026-12-05T18:00:00+00:00'],
+        ['event_code' => 52, 'event_de' => 'STURMBÖEN', 'headline_de' => 'Amtliche WARNUNG vor STURMBÖEN', 'severity' => 'moderate',
+         'onset' => '2026-12-06T12:00:00+00:00', 'expires' => '2026-12-06T18:00:00+00:00'],
+    ]],
+    $wxZeit
+);
+pruefe('Wetter: Temperatur, Station, Regen', [$wx['temperature'], $wx['station'], $wx['precipitationProbability']], [-0.4, 'Augsburg', 80]);
+pruefe('Wetter: nur Warnungen zur Reisezeit, Schnee bahnrelevant, Frost nicht',
+    array_map(static fn($a) => [$a['event'], $a['rail']], $wx['alerts']), [['FROST', false], ['SCHNEEFALL', true]]);
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
