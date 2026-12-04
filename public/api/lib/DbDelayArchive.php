@@ -184,7 +184,7 @@ final class DbDelayArchive
         foreach ($tage as $tag) {
             foreach ($faecher as $f) {
                 $key = "$art:$tag:$f";
-                $hit = $this->cache->get("db$key", $ttl);
+                $hit = $this->cache->get("db$key", self::ttl($tag, $ttl));
                 if (is_array($hit)) {
                     $daten[$key] = $hit;
                 } elseif ($this->cache->get("dbmiss:$key", 3600) === null) {
@@ -233,10 +233,22 @@ final class DbDelayArchive
      *
      * @return array<string,array>
      */
+    /**
+     * Wie lange ein Tag gemerkt wird. Die letzten Tage rechnet die Action
+     * neu, sobald das Archiv nachliefert (bin/db_daily_delays.py, stale()) -
+     * die sollen hier nach Stunden ankommen, nicht erst nach Wochen. Ältere
+     * Tage ändern sich nicht mehr.
+     */
+    private static function ttl(string $tag, int $lang): int
+    {
+        $alter = (time() - (int) strtotime($tag)) / 86400;
+        return $alter < 9 ? min($lang, 6 * 3600) : $lang;
+    }
+
     private function day(string $tag): array
     {
         $key = 'dbdelay:' . $tag;
-        $hit = $this->cache->get($key, 40 * 86400);
+        $hit = $this->cache->get($key, self::ttl($tag, 40 * 86400));
         if (is_array($hit)) {
             return $hit;
         }
