@@ -2264,6 +2264,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .live__eta-diff.is-slow { color: var(--amber); }
 .live__eta-diff.is-late { color: var(--rose); }
 .live__eta s.live__eta-time { color: var(--text-muted); font-weight: 400; }
+.live__eta-plan { font-size: 1rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 .live__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
