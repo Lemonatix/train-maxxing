@@ -863,6 +863,55 @@ function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, s
 }
 
 /**
+ * Gleise, die keine Quelle nennt, aus dem Fahrplan der letzten Tage
+ * (DB-Archiv, siehe DbDelayArchive::platforms). Markiert mit
+ * platformSource = 'archiv', damit die Anzeige "laut Fahrplan" sagen kann.
+ * Nur deutsche Halte; fragt nur, wenn wirklich eines fehlt.
+ */
+function withArchivePlatforms(Http $http, array $config, Cache $cache, array $journeys): array
+{
+    if (($config['providers']['delayarchive']['enabled'] ?? true) !== true) {
+        return $journeys;
+    }
+    $offen = [];
+    $stellen = [];
+    foreach ($journeys as $i => $j) {
+        foreach ($j['legs'] ?? [] as $k => $l) {
+            if (($l['mode'] ?? '') !== 'train') {
+                continue;
+            }
+            $cat = trim((string) ($l['category'] ?? ''));
+            $num = trim((string) ($l['trainNumber'] ?? ''));
+            foreach (['from', 'to'] as $seite) {
+                $eva = ltrim((string) ($l[$seite]['id'] ?? ''), '0');
+                if ($cat !== '' && ctype_digit($num) && str_starts_with($eva, '80')
+                    && trim((string) ($l[$seite]['platform'] ?? '')) === '') {
+                    $offen["$cat $num"] = [$cat, $num];
+                    $stellen[] = [$i, $k, $seite, "$cat $num", $eva];
+                }
+            }
+        }
+    }
+    if ($offen === []) {
+        return $journeys;
+    }
+    try {
+        $gleise = (new DbDelayArchive($http, $cache, $config['providers']['delayarchive'] ?? []))
+            ->platforms(array_values($offen));
+    } catch (Throwable) {
+        return $journeys;
+    }
+    foreach ($stellen as [$i, $k, $seite, $zug, $eva]) {
+        $gl = $gleise[$zug][$eva] ?? null;
+        if ($gl !== null && $gl !== '') {
+            $journeys[$i]['legs'][$k][$seite]['platform'] = $gl;
+            $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'archiv';
+        }
+    }
+    return $journeys;
+}
+
+/**
  * Für jeden Zubringer die Verspätung AM UMSTIEGSBAHNHOF an den letzten 14
  * Tagen (DB-Archiv, nur deutsche Halte) - als history[Zug].stops[EVA].
  * Die App rechnet damit, wie oft der Umstieg gereicht hätte; ohne diese
@@ -2946,6 +2995,9 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     // denselben Zug aus anderer Quelle übertragen - sonst kostete der IC 87
     // Stuttgart-Singen einmal etwas und einmal nicht.
     $journeys = shareTrainFacts($journeys, $cache);
+
+    // Fehlt ein Gleis, das planmäßige der letzten Tage aus dem DB-Archiv.
+    $journeys = withArchivePlatforms($http, $config, $cache, $journeys);
 
     // --- 5. Abos anwenden bzw. schätzen ------------------------------
     foreach ($journeys as $i => $j) {
