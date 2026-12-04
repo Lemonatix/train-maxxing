@@ -838,6 +838,79 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
  * erst beim Aufklappen: die DB-Antwort ist groß, und die meisten schauen es
  * sich für die meisten Verbindungen nie an.
  */
+const WX_ICON = {
+  'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️',
+  cloudy: '☁️', fog: '🌫️', wind: '💨', rain: '🌧️', sleet: '🌨️', snow: '❄️', hail: '🌨️', thunderstorm: '⛈️',
+};
+const WX_TEXT = {
+  'clear-day': 'klar', 'clear-night': 'klar', 'partly-cloudy-day': 'teils bewölkt', 'partly-cloudy-night': 'teils bewölkt',
+  cloudy: 'bewölkt', fog: 'Nebel', wind: 'windig', rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee',
+  hail: 'Hagel', thunderstorm: 'Gewitter',
+};
+
+/**
+ * Die Orte für das Wetter: das Ziel bei Ankunft und die Umstiege. Nur bis
+ * zehn Tage voraus (weiter reicht die Vorhersage nicht) und nicht für
+ * Reisen, die schon vorbei sind.
+ *
+ * @returns {Array<{name: string, lat: number, lon: number, time: number, ziel: boolean}>}
+ */
+export function weatherPoints(journey, jetzt = Date.now()) {
+  const out = [];
+  const legs = (journey?.legs || []).filter((l) => l.mode !== 'walk');
+  legs.forEach((l, i) => {
+    const o = l.to;
+    const t = Date.parse(l.arrivalReal || l.arrival || '');
+    if (typeof o?.lat !== 'number' || typeof o?.lon !== 'number' || !Number.isFinite(t)) return;
+    if (t < jetzt - 3600_000 || t > jetzt + 10 * 86400_000) return;
+    out.push({ name: o.name || '', lat: o.lat, lon: o.lon, time: Math.floor(t / 1000), ziel: i === legs.length - 1 });
+  });
+  return out.slice(-6);
+}
+
+/**
+ * "Wetter in Bern bei Ankunft: 3 °C, Regen (70 %)" und amtliche Warnungen,
+ * die den Bahnverkehr stören können (Sturm, Schnee, Glätte, Gewitter) - am
+ * Ziel und an den Umstiegen. Geladen, wenn die Details aufgehen.
+ */
+function renderWeather(journey, actions) {
+  if (!actions?.loadWeather) return null;
+  const punkte = weatherPoints(journey);
+  if (!punkte.some((p) => p.ziel)) return null;
+  const box = el('div', 'wx');
+  box.hidden = true;
+  actions.loadWeather(punkte).then((res) => {
+    const werte = res?.points || [];
+    const teile = [];
+    punkte.forEach((p, i) => {
+      const w = werte[i];
+      if (!w) return;
+      if (p.ziel && typeof w.temperature === 'number') {
+        const zeile = el('p', 'wx__line');
+        const regen = (w.precipitationProbability ?? 0) >= 30 ? ` · Regen ${w.precipitationProbability} %` : '';
+        const boeen = (w.gust ?? 0) >= 60 ? ` · Böen ${Math.round(w.gust)} km/h` : '';
+        zeile.append(
+          el('span', 'wx__icon', WX_ICON[w.icon] || '🌡️'),
+          el('span', null, `${p.name} bei Ankunft: ${Math.round(w.temperature)} °C, ${WX_TEXT[w.icon] || '–'}${regen}${boeen}`),
+        );
+        zeile.title = `Vorhersage des DWD${w.station ? ` (Station ${w.station})` : ''}, über Bright Sky.`;
+        teile.push(zeile);
+      }
+      for (const a of (w.alerts || []).filter((x) => x.rail)) {
+        const warn = el('p', 'wx__alert' + (a.severity === 'severe' || a.severity === 'extreme' ? ' is-severe' : ''),
+          `⚠ ${a.headline || a.event} in ${p.name} – kann den Bahnverkehr stören`);
+        warn.title = 'Amtliche Warnung des Deutschen Wetterdienstes';
+        teile.push(warn);
+      }
+    });
+    if (teile.length) {
+      box.replaceChildren(...teile);
+      box.hidden = false;
+    }
+  }).catch(() => { /* Wetter ist Beiwerk */ });
+  return box;
+}
+
 /**
  * Der Schweizer Teil einer Verbindung: vom ersten bis zum letzten Halt in
  * der Schweiz, auch mitten in einem Zug (EC München-Zürich: ab
@@ -2629,6 +2702,10 @@ function renderLegs(journey, entry, state, actions) {
 
     wrap.append(row);
   }
+
+  // Wetter am Ziel, Warnungen an Ziel und Umstiegen.
+  const wetter = renderWeather(journey, actions);
+  if (wetter) wrap.append(wetter);
 
   // ERKLÄRUNGEN IM INFO-FENSTER statt als Absatz in jeder Karte: hier nur
   // ein Link, das Fenster zeigt die Zahlen dieser Verbindung obenauf.
