@@ -1159,7 +1159,7 @@ pruefe('Auskunft weg: neuer Versuch in zehn Minuten', [$dw->read()['RE 4247']['n
 $r = $dw->tick($t2 + 700, fn () => null, function () {});
 pruefe('kein Lauf: heute erledigt', $dw->read()['RE 4247']['done'] ?? null, '2026-12-04');
 $morgen = strtotime('2026-12-05T20:00:00+01:00');
-pruefe('am nächsten Tag wieder fällig', array_column(DelayWatch::due($dw->read(), $morgen), 0), ['ICE 562', 'RE 4247']);
+pruefe('am nächsten Tag wieder fällig, der jüngste zuerst', array_column(DelayWatch::due($dw->read(), $morgen), 0), ['RE 4247', 'ICE 562']);
 pruefe('nach zwei Wochen nicht mehr', DelayWatch::due($dw->read(), strtotime('2026-12-19T20:00:00+01:00')), []);
 @unlink("$dwDir/delaywatch.json");
 @rmdir($dwDir);
