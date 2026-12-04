@@ -49,6 +49,7 @@ require $lib . '/Punctuality.php';
 require $lib . '/DbDelayArchive.php';
 require_once $lib . '/Fleet.php';
 require $lib . '/FleetLearner.php';
+require $lib . '/DelayWatch.php';
 require $lib . '/DelfiData.php';
 require_once $lib . '/Providers/SwissFare.php';
 require_once $lib . '/Providers/Weather.php';
@@ -1082,6 +1083,86 @@ pruefe('gekürzt erst nach dem Sortieren',
     $nummern(OebbHafas::rankTrains($re3, 48.40, 9.98, 1)), ['32689']);
 pruefe('Koordinaten gehen nicht hinaus',
     array_key_exists('pts', OebbHafas::rankTrains($re3, null, null)[0]), false);
+
+// ---------------------------------------------------------------------
+echo "\nHAFAS-Verbindung - Plan und Ist getrennt\n";
+
+// Singen -> Erzingen, 4.12.2026: IC 281 geplant 18:32, ist 18:41; S64 in
+// Schaffhausen um 18:49. Bisher stand 18:41 als Planzeit des IC da.
+$verb = privat(new OebbHafas($http, ['endpoint' => 'x', 'auth' => [], 'client' => [], 'ver' => '1', 'lang' => 'de']), 'mapConnection', [
+    'date' => '20261204',
+    'dep' => ['locX' => 0, 'dTimeS' => '183200', 'dTimeR' => '184100', 'dTZOffset' => 60],
+    'arr' => ['locX' => 2, 'aTimeS' => '190800', 'aTZOffset' => 60],
+    'secL' => [
+        ['type' => 'JNY', 'dep' => ['locX' => 0, 'dTimeS' => '183200', 'dTimeR' => '184100', 'dTZOffset' => 60],
+         'arr' => ['locX' => 1, 'aTimeS' => '184500', 'aTZOffset' => 60],
+         'jny' => ['jid' => 'a', 'prodX' => 0, 'stopL' => [
+             ['locX' => 0, 'dTimeS' => '183200', 'dTimeR' => '184100', 'dTZOffset' => 60],
+             ['locX' => 1, 'aTimeS' => '184500', 'aTZOffset' => 60]]]],
+        ['type' => 'JNY', 'dep' => ['locX' => 1, 'dTimeS' => '184900', 'dTZOffset' => 60],
+         'arr' => ['locX' => 2, 'aTimeS' => '190800', 'aTZOffset' => 60],
+         'jny' => ['jid' => 'b', 'prodX' => 1, 'stopL' => []]],
+    ],
+], [
+    'locL' => [['name' => 'Singen(Hohentwiel)', 'extId' => '8000073'], ['name' => 'Schaffhausen', 'extId' => '8503424'],
+               ['name' => 'Erzingen(Baden)', 'extId' => '8001865']],
+    'prodL' => [['name' => 'IC 281', 'prodCtx' => ['catOut' => 'IC', 'num' => '281']],
+                ['name' => 'S64', 'prodCtx' => ['catOut' => 'S', 'line' => 'S64', 'num' => '87976']]],
+]);
+$ic = $verb['legs'][0];
+pruefe('IC 281: Plan 18:32, Ist 18:41, +9',
+    [substr($ic['departure'], 11, 5), substr($ic['departureReal'] ?? '', 11, 5), $ic['delay'] ?? null], ['18:32', '18:41', 9]);
+pruefe('Zwischenhalt: Plan und Ist getrennt',
+    [substr($ic['stops'][0]['departure'], 11, 5), substr($ic['stops'][0]['departureReal'] ?? '', 11, 5)], ['18:32', '18:41']);
+pruefe('ohne Ist-Zeit fehlt das Feld', array_key_exists('departureReal', $verb['legs'][1]), false);
+pruefe('Verbindung beginnt zur Planzeit des Zuges', substr($verb['departure'], 11, 5), substr($ic['departure'], 11, 5));
+
+// ---------------------------------------------------------------------
+echo "\nEigene Ankunftsmessung - DelayWatch\n";
+
+$dwDir = sys_get_temp_dir() . '/tm-dw-' . getmypid();
+@mkdir($dwDir);
+@unlink("$dwDir/delaywatch.json");
+$dw = new DelayWatch($dwDir);
+// 4.12.2026 18:00 Ortszeit
+$t0 = (new DateTimeImmutable('2026-12-04 18:00', new DateTimeZone('Europe/Berlin')))->getTimestamp();
+$n = $dw->addJourneys([['legs' => [
+    ['mode' => 'train', 'category' => 'ICE', 'trainNumber' => '562', 'arrival' => '2026-12-04T17:10:00+01:00'],
+    ['mode' => 'walk'],
+    ['mode' => 'train', 'category' => 'Bus', 'trainNumber' => '181', 'arrival' => '2026-12-04T17:30:00+01:00'],
+    ['mode' => 'train', 'category' => 'RE', 'trainNumber' => '4247', 'arrival' => '2026-12-04T19:55:00+01:00'],
+]]], $t0);
+pruefe('Züge aufgenommen, Bus nicht', [$n, array_keys($dw->read())], [2, ['ICE 562', 'RE 4247']]);
+pruefe('zwei Wochen beobachtet', $dw->read()['ICE 562']['until'], '2026-12-18');
+pruefe('fällig ist nur, wer schon angekommen sein sollte', DelayWatch::due($dw->read(), $t0), [['ICE 562', '2026-12-04']]);
+
+$fragen = 0;
+$gemessen = [];
+$lauf = static fn (string $ist, bool $rt = true) => ['hasRealtime' => $rt, 'category' => 'ICE', 'trainNumber' => '562',
+    'stops' => [['arrival' => null], ['arrival' => '2026-12-04T19:17:00+01:00', 'arrivalReal' => $ist]]];
+// Noch unterwegs (Ziel Saarbrücken 19:17, erwartet 19:25): später wieder fragen.
+$r = $dw->tick($t0, function () use (&$fragen, $lauf) { $fragen++; return $lauf('2026-12-04T19:25:00+01:00'); },
+    function ($l) use (&$gemessen) { $gemessen[] = $l; });
+pruefe('unterwegs: nicht gemessen, neuer Versuch kurz nach der Ankunft am Ziel',
+    [$r['recorded'], $dw->read()['ICE 562']['next'] - strtotime('2026-12-04T19:25:00+01:00')], [0, 120]);
+pruefe('vor dem nächsten Versuch nicht fällig', DelayWatch::due($dw->read(), $t0 + 600), []);
+// Angekommen: gemessen und für heute erledigt.
+$t1 = strtotime('2026-12-04T19:28:00+01:00');
+$r = $dw->tick($t1, fn () => $lauf('2026-12-04T19:25:00+01:00'), function ($l) use (&$gemessen) { $gemessen[] = $l; });
+pruefe('angekommen: gemessen und für heute erledigt', [$r['recorded'], $dw->read()['ICE 562']['done'] ?? null], [1, '2026-12-04']);
+pruefe('erledigt heißt: heute nicht mehr fällig (RE 4247 schon)', array_column(DelayWatch::due($dw->read(), $t1 + 3600), 0), ['RE 4247']);
+// Auskunft nicht erreichbar: nicht aufgeben.
+$t2 = strtotime('2026-12-04T20:30:00+01:00');
+$r = $dw->tick($t2, function () { throw new RuntimeException('Zeitüberschreitung'); }, function () {});
+pruefe('Auskunft weg: neuer Versuch in zehn Minuten', [$dw->read()['RE 4247']['next'] ?? null, $dw->read()['RE 4247']['done'] ?? null], [$t2 + 600, null]);
+// Fuhr nicht (kein Lauf): für heute erledigt, morgen wieder.
+$r = $dw->tick($t2 + 700, fn () => null, function () {});
+pruefe('kein Lauf: heute erledigt', $dw->read()['RE 4247']['done'] ?? null, '2026-12-04');
+$morgen = strtotime('2026-12-05T20:00:00+01:00');
+pruefe('am nächsten Tag wieder fällig', array_column(DelayWatch::due($dw->read(), $morgen), 0), ['ICE 562', 'RE 4247']);
+pruefe('nach zwei Wochen nicht mehr', DelayWatch::due($dw->read(), strtotime('2026-12-19T20:00:00+01:00')), []);
+@unlink("$dwDir/delaywatch.json");
+@rmdir($dwDir);
 
 // ---------------------------------------------------------------------
 echo "\nWegenetz - U-Bahn und S-Bahn am Münchner Hbf\n";
