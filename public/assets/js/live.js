@@ -1911,6 +1911,8 @@ ${url.href}`);
     this.gezeigteMeldungen = new Set();
 
     p.append(this.renderHead());
+    const eta = this.renderEta();
+    if (eta) p.append(eta);
 
     if (this.error) {
       p.append(el('p', 'live__error', this.error));
@@ -1955,6 +1957,36 @@ ${url.href}`);
       mehr.append(...mvg.slice(2));
       p.append(mehr);
     }
+  }
+
+  /**
+   * "Ankunft Stuttgart Hbf voraussichtlich 17:10 (+8 min)" - groß oben, die
+   * Frage, wegen der man unterwegs hinschaut. Nur mit Echtzeit: nach
+   * Fahrplan steht die Zeit schon in der Verbindung.
+   */
+  renderEta() {
+    const ziel = this.legs[this.legs.length - 1];
+    const an = ziel ? LiveTracker.legTime(ziel, 'arrival') : null;
+    if (!an?.live) return null;
+    const plan = Date.parse(ziel.leg.arrival || '');
+    const diff = Number.isFinite(plan) ? Math.round((an.at - plan) / 60000) : null;
+    const name = ziel.leg.to?.name || 'am Ziel';
+    const zeit = fmtTime(new Date(an.at).toISOString());
+    const vorbei = an.at < Date.now();
+    const box = el('p', 'live__eta');
+    box.append(
+      el('span', 'live__eta-label', vorbei ? `Angekommen in ${name}` : `Ankunft ${name} voraussichtlich`),
+      el('strong', 'live__eta-time', zeit),
+    );
+    if (diff != null && diff !== 0) {
+      const d = el('span', 'live__eta-diff' + (diff < 0 ? ' is-early' : diff >= 5 ? ' is-late' : ' is-slow'),
+        diff > 0 ? `+${diff} min` : `${diff} min`);
+      d.title = `geplant ${fmtTime(ziel.leg.arrival)}`;
+      box.append(d);
+    } else if (diff === 0) {
+      box.append(el('span', 'live__eta-diff is-ok', 'pünktlich'));
+    }
+    return box;
   }
 
   renderHead() {
