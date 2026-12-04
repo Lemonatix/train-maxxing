@@ -31,7 +31,7 @@ const ABSCHNITTE = [
     'Die Live-Verfolgung zeigt „jetzt“ und „Ziel“, wenn beide auseinandergehen: Ein Zug kann gerade eine Stunde zu spät sein und bis zum Ziel aufholen.',
   ]],
   ['komfort', 'Komfort', [
-    'Der Komfortwert kommt vom Fahrzeug: aus der Wagenreihung, wenn es eine gibt, sonst aus dem Fahrzeug, mit dem der Zug zuletzt fuhr, oder aus der Strecke. Im Nerd-Modus steht dabei, woher er kommt.',
+    'Der Komfortwert kommt vom Fahrzeug: aus der Wagenreihung, wenn es eine gibt, sonst aus dem Fahrzeug, mit dem der Zug zuletzt fuhr, oder aus der Strecke. Die Baureihen der Fernzüge lernt der Server laufend im Hintergrund aus der Wagenreihung – so steht „ICE 4“ auch Tage vor der Fahrt da. Im Nerd-Modus steht dabei, woher er kommt.',
   ]],
   ['wege', 'Umstiegswege', [
     'Die Lagepläne zeigen Bahnsteige aus OpenStreetMap. An großen Bahnhöfen gibt es ein eigenes, geprüftes Wegenetz mit Metern und Minuten; „Probe“ heißt, dass ein Weg neu ist und noch beobachtet wird.',
