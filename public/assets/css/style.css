@@ -236,6 +236,15 @@ body::before {
 
 .page-head__title { min-width: 0; }
 
+/* Desktop: Normal/Nerd oben rechts neben Info und Hell/Dunkel, statt unter
+   dem Titel. Der Titel nimmt den Rest der Zeile und bricht selbst um. Auf
+   dem Telefon (unten) bleiben die Modi in voller Breite darunter. */
+@media (min-width: 641px) {
+  .page-head { flex-wrap: nowrap; }
+  .page-head__title { flex: 1 1 auto; }
+  .page-head__ctl { flex: 0 0 auto; flex-wrap: nowrap; }
+}
+
 .back {
   display: inline-flex;
   align-items: center;
