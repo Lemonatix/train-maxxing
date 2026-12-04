@@ -1981,9 +1981,12 @@ ${url.href}`);
     const name = ziel.leg.to?.name || 'am Ziel';
     const box = el('p', 'live__eta');
     const zeile = (label, at, ca) => {
-      box.append(el('span', 'live__eta-label', label),
-        el('strong', 'live__eta-time', (ca ? 'ca. ' : '') + fmtTime(new Date(at).toISOString())));
       const diff = Number.isFinite(plan) ? Math.round((at - plan) / 60000) : null;
+      box.append(el('span', 'live__eta-label', label));
+      // Weicht sie ab, steht die geplante Ankunft durchgestrichen davor -
+      // wie in der Trefferliste: Plan und neue Zeit auf einen Blick.
+      if (diff) box.append(el('s', 'live__eta-plan', fmtTime(ziel.leg.arrival)));
+      box.append(el('strong', 'live__eta-time', (ca ? 'ca. ' : '') + fmtTime(new Date(at).toISOString())));
       if (diff == null) return;
       if (diff === 0) {
         box.append(el('span', 'live__eta-diff is-ok', 'pünktlich'));
