@@ -3020,6 +3020,8 @@ details.live__msg .live__msg-text {
 
 .journey__time--real { color: var(--rose); }
 .leg__time--real { color: var(--rose); font-variant-numeric: tabular-nums; }
+/* Früher als geplant (U-Bahn, die eine Minute vor dem Plan kommt): grün. */
+.journey__time--real.is-early, .leg__time--real.is-early { color: var(--green); }
 
 .badge--ontime { background: var(--green-soft); color: var(--green); }
 
