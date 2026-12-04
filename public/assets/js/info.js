@@ -23,7 +23,7 @@ const ABSCHNITTE = [
   ['umstieg', 'Klappt der Umstieg?', [
     'Die Umsteigezeit minus zwei Minuten für den Weg ist der Puffer. Mit Tageswerten zählt, an wie vielen der letzten Tage der ankommende Zug weniger als diesen Puffer zu spät war.',
     'Ohne Tageswerte: Verspätungen fallen grob exponentiell ab – aus der Pünktlichkeitsquote folgt, wie oft der Puffer nicht reicht.',
-    'Die Tageswerte sind die Verspätung am Ziel des Zuges, nicht am Umstiegsbahnhof. Eine Schätzung, keine Vorhersage.',
+    'An deutschen Bahnhöfen zählt die Ankunftsverspätung des Zuges an genau diesem Bahnhof an den letzten 14 Tagen (DB-Archiv) – ein Zug kann unterwegs aufholen. Sonst die Verspätung an seinem Ziel. Eine Schätzung, keine Vorhersage.',
   ]],
   ['echtzeit', 'Echtzeit und Verspätung', [
     'In Deutschland erzeugt die DB die Echtzeit, in Österreich die ÖBB, in der Schweiz die SBB. Widersprechen sich die Quellen, gelten außerhalb von Österreich und der Schweiz die Zeiten der DB.',
