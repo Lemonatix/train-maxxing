@@ -1734,6 +1734,9 @@ async function runSearch() {
     );
 
     state.lastPayload = payload;
+    // Gemerkte Reisen, die hier wieder auftauchen, bekommen nach, was
+    // ihnen fehlt (Baureihe aus der Wagenreihung, z. B. "ICE 4").
+    trips.fillFrom(payload.journeys || []);
     state.scrollCtx = payload.scroll || null;
     state.scrollBackCtx = payload.scrollBack || null;
     const n = payload.journeys.length;
