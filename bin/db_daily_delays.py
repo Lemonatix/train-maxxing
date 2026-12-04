@@ -24,6 +24,15 @@ AUSGABE: <Ausgabeordner>/<Tag>.json, klein (je Zug zwei Zahlen):
   {"date": "2026-11-22", "source": "...", "trains": {"ICE 618": [11, 36], ...}}
   [Minuten] oder [Minuten, Grund-Code]; ausgefallen: ["x"].
 
+  Dazu je Halt: <Ausgabeordner>/stops/<Tag>/<Fach>.json, aufgeteilt nach
+  Zugnummer modulo STOP_BUCKETS, damit die Website für einen Zug nur ein
+  kleines Stück holen muss:
+  {"ICE 618": {"8000261": 3, "8000013": 7}, "RB 17178": {}, ...}
+  Ankunftsverspätung in Minuten je EVA-Nummer; fehlende Halte waren
+  pünktlich (0), ein leeres Objekt heißt: überall pünktlich. Daraus rechnet
+  die App, wie oft ein Umstieg AN DIESEM BAHNHOF gereicht hätte - die
+  Verspätung am Ziel sagt dafür wenig, wenn der Zug unterwegs aufholt.
+
 Läuft nachts als GitHub Action (.github/workflows/db-delays.yml) und legt
 die Dateien in den Zweig `db-delays`. Die Website holt sie sich von dort.
 """
@@ -35,6 +44,7 @@ import pyarrow.parquet as pq
 
 HF = 'https://huggingface.co'
 REPO = 'datasets/piebro/deutsche-bahn-data'
+STOP_BUCKETS = 32  # wie DbDelayArchive::STOP_BUCKETS
 UA = {'User-Agent': 'train-maxxing (+https://github.com/Lemonatix/train-maxxing)'}
 
 
@@ -68,11 +78,11 @@ def ts(t: str | None) -> datetime | None:
 
 
 def parse(dateien: list[str]):
-    plan = {}    # id -> (zug, soll_ankunft, endet)
+    plan = {}    # id -> (zug, soll_ankunft, endet, eva)
     aend = {}    # id -> (snapshot, ist_ankunft, ausgefallen, [gruende])
     for datei in dateien:
         tab = pq.ParquetFile(datei)
-        for batch in tab.iter_batches(columns=['api_name', 'status_code', 'response_data', 'timestamp'], batch_size=2000):
+        for batch in tab.iter_batches(columns=['api_name', 'status_code', 'response_data', 'timestamp', 'url'], batch_size=2000):
             for row in batch.to_pylist():
                 api = row['api_name']
                 if row['status_code'] != '200' or api not in ('timetables/v1/plan', 'timetables/v1/fchg'):
@@ -82,6 +92,9 @@ def parse(dateien: list[str]):
                 except ET.ParseError:
                     continue
                 snap = row['timestamp']
+                # Die EVA-Nummer steht nur in der Abfrage: .../plan/08004760/...
+                m = re.search(r'/(?:plan|fchg)/0*(\d+)', row.get('url') or '')
+                eva = m.group(1) if m else ''
                 for s in doc.iter('s'):
                     sid = s.get('id')
                     if not sid:
@@ -92,7 +105,7 @@ def parse(dateien: list[str]):
                         if tl is None or ar is None:
                             continue
                         zug = f"{tl.get('c', '').strip()} {tl.get('n', '').strip()}".strip()
-                        plan[sid] = (zug, ar.get('pt'), s.find('dp') is None)
+                        plan[sid] = (zug, ar.get('pt'), s.find('dp') is None, eva)
                     elif ar is not None:
                         alt = aend.get(sid)
                         if alt is not None and alt[0] > snap:
@@ -108,7 +121,7 @@ def compute(tag: date, plan: dict, aend: dict) -> dict:
     # endet der Zug im Ausland (RJ, EC) oder fehlt die Stunde mit seiner
     # Ankunft - der letzte deutsche Halt davor. Sonst fehlten solche Tage.
     letzter = {}
-    for sid, (zug, soll, endet) in plan.items():
+    for sid, (zug, soll, endet, _eva) in plan.items():
         teile = sid.rsplit('-', 2)
         if not zug or len(teile) != 3 or not teile[1].startswith(kennung) or not teile[2].isdigit():
             continue
@@ -118,7 +131,7 @@ def compute(tag: date, plan: dict, aend: dict) -> dict:
             letzter[fahrt] = (int(teile[2]), endet, sid)
     zuege = {}
     for _, _, sid in letzter.values():
-        zug, soll, endet = plan[sid]
+        zug, soll, endet, _eva = plan[sid]
         a = aend.get(sid)
         if a is not None and a[2]:
             wert = ['x']
@@ -139,6 +152,34 @@ def compute(tag: date, plan: dict, aend: dict) -> dict:
     return zuege
 
 
+def bucket(zug: str) -> int:
+    """Das Fach eines Zuges: Nummer modulo STOP_BUCKETS (PHP rechnet gleich)."""
+    nummer = zug.rsplit(' ', 1)[-1]
+    return int(nummer) % STOP_BUCKETS if nummer.isdigit() else sum(nummer.encode()) % STOP_BUCKETS
+
+
+def compute_stops(tag: date, plan: dict, aend: dict) -> dict:
+    """Je Zug die Ankunftsverspätung an jedem Halt mit Verspätung."""
+    kennung = tag.strftime('%y%m%d')
+    zuege: dict[str, dict[str, int]] = {}
+    for sid, (zug, soll, _endet, eva) in plan.items():
+        teile = sid.rsplit('-', 2)
+        if not zug or not eva or len(teile) != 3 or not teile[1].startswith(kennung):
+            continue
+        halte = zuege.setdefault(zug, {})
+        a = aend.get(sid)
+        if a is None or a[2] or not a[1]:
+            continue  # pünktlich, oder Halt ausgefallen (zählt nicht)
+        p, i = ts(soll), ts(a[1])
+        if p is None or i is None:
+            continue
+        minuten = int(round((i - p).total_seconds() / 60))
+        if minuten > 0:
+            # Dieselbe Nummer zweimal am Tag: die größere Verspätung.
+            halte[eva] = max(minuten, halte.get(eva, 0))
+    return zuege
+
+
 def main() -> None:
     tag = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date.today() - timedelta(days=1)
     ausgabe = sys.argv[2] if len(sys.argv) > 2 else 'out'
@@ -154,6 +195,14 @@ def main() -> None:
             dateien.append(ziel)
         plan, aend = parse(dateien)
     zuege = compute(tag, plan, aend)
+    faecher: dict[int, dict] = {}
+    for zug, halte in compute_stops(tag, plan, aend).items():
+        faecher.setdefault(bucket(zug), {})[zug] = halte
+    ordner = os.path.join(ausgabe, 'stops', tag.isoformat())
+    os.makedirs(ordner, exist_ok=True)
+    for fach in range(STOP_BUCKETS):
+        with open(os.path.join(ordner, f'{fach}.json'), 'w', encoding='utf8') as f:
+            json.dump(faecher.get(fach, {}), f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(ausgabe, f'{tag.isoformat()}.json'), 'w', encoding='utf8') as f:
         json.dump({'date': tag.isoformat(), 'trains': zuege,
                    'source': 'Deutsche Bahn (CC BY 4.0) via piebro/deutsche-bahn-data'},
