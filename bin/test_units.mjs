@@ -912,6 +912,22 @@ console.log('\nSchweizer Teil einer Verbindung');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nWetter - Ziel und Umstiege');
+{
+  const { weatherPoints } = await import('../public/assets/js/render.js');
+  const jetzt = Date.parse('2026-12-04T12:00:00+01:00');
+  const reise = (ankunft) => ({ legs: [
+    { mode: 'train', to: { name: 'Augsburg Hbf', lat: 48.365, lon: 10.886 }, arrival: '2026-12-05T10:30:00+01:00' },
+    { mode: 'walk', to: { name: 'x', lat: 1, lon: 1 }, arrival: '2026-12-05T10:35:00+01:00' },
+    { mode: 'train', to: { name: 'Ulm Hbf', lat: 48.399, lon: 9.983 }, arrival: ankunft },
+  ] });
+  pruefe('Umstieg und Ziel, Fußweg nicht',
+    weatherPoints(reise('2026-12-05T11:20:00+01:00'), jetzt).map((p) => [p.name, p.ziel]), [['Augsburg Hbf', false], ['Ulm Hbf', true]]);
+  pruefe('mehr als zehn Tage voraus: nur, was in Reichweite ist',
+    weatherPoints(reise('2026-12-20T11:20:00+01:00'), jetzt).map((p) => p.name), ['Augsburg Hbf']);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nReisen merken - dieselbe Fahrt wiedererkennen');
 {
   const { tripKey } = await import('../public/assets/js/trips.js');
