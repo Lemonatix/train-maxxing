@@ -16,7 +16,7 @@
  * jemanden interessiert, nach einer Woche seine sieben Tage, egal was im
  * Archiv steht.
  *
- * KOSTEN: höchstens BUDGET Züge je Minute, je Zug und Tag eine Messung
+ * KOSTEN: höchstens BUDGET (5) Züge je Minute, je Zug und Tag eine Messung
  * (zwei Abfragen bei der ÖBB-Auskunft). Die Liste ist auf MAX_TRAINS
  * begrenzt; fliegt etwas heraus, dann der Zug, der am längsten niemanden
  * mehr interessiert hat.
@@ -36,7 +36,7 @@
 final class DelayWatch
 {
     /** So viele Züge je Minutentakt. */
-    private const BUDGET = 3;
+    private const BUDGET = 5;
     /** So viele Züge höchstens auf der Liste. */
     private const MAX_TRAINS = 1500;
     /** So lange nach dem letzten Interesse wird gemessen (Tage). */
@@ -173,7 +173,10 @@ final class DelayWatch
     /**
      * Welche Züge sind jetzt dran? Heute, wenn die geplante Ankunft plus
      * AFTER_MIN vorbei ist; kurz nach Mitternacht auch noch gestern - für
-     * Züge, die spät ankommen. Die am längsten überfälligen zuerst.
+     * Züge, die spät ankommen. DIE JÜNGSTEN ZUERST: Die Auskunft hält die
+     * Ist-Zeiten nur etwa eine Viertelstunde nach der Ankunft (ICE 599 kam
+     * 19:18 an - um 19:32 noch da, um 19:38 weg). Staut es sich, ist ein
+     * frisch fälliger Zug noch zu retten, ein lange überfälliger kaum.
      *
      * @return array<int,array{0:string,1:string}> [Zug, Tag]
      */
@@ -201,7 +204,7 @@ final class DelayWatch
                 }
             }
         }
-        usort($dran, static fn($a, $b) => $a[0] <=> $b[0]);
+        usort($dran, static fn($a, $b) => $b[0] <=> $a[0]);
         return array_map(static fn($x) => [$x[1], $x[2]], $dran);
     }
 
