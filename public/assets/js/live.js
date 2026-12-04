@@ -1964,28 +1964,69 @@ ${url.href}`);
    * Frage, wegen der man unterwegs hinschaut. Nur mit Echtzeit: nach
    * Fahrplan steht die Zeit schon in der Verbindung.
    */
+  /**
+   * Die voraussichtliche Ankunft am Ziel, wenn es Echtzeit gibt.
+   *
+   * ERST DER ANSCHLUSS. Ist ein Umstieg geplatzt oder fällt ein Zug aus,
+   * sagt die Echtzeit des letzten Zuges nichts mehr - der fährt pünktlich
+   * ohne einen ab. Dann gilt die nächste Fahrt derselben Linie (Takt) oder
+   * die früheste gefundene Ersatzverbindung, und solange keine feststeht,
+   * nur: so nicht mehr zu schaffen.
+   */
   renderEta() {
     const ziel = this.legs[this.legs.length - 1];
-    const an = ziel ? LiveTracker.legTime(ziel, 'arrival') : null;
-    if (!an?.live) return null;
+    if (!ziel) return null;
+    const an = LiveTracker.legTime(ziel, 'arrival');
     const plan = Date.parse(ziel.leg.arrival || '');
-    const diff = Number.isFinite(plan) ? Math.round((an.at - plan) / 60000) : null;
     const name = ziel.leg.to?.name || 'am Ziel';
-    const zeit = fmtTime(new Date(an.at).toISOString());
-    const vorbei = an.at < Date.now();
     const box = el('p', 'live__eta');
-    box.append(
-      el('span', 'live__eta-label', vorbei ? `Angekommen in ${name}` : `Ankunft ${name} voraussichtlich`),
-      el('strong', 'live__eta-time', zeit),
-    );
-    if (diff != null && diff !== 0) {
+    const zeile = (label, at, ca) => {
+      box.append(el('span', 'live__eta-label', label),
+        el('strong', 'live__eta-time', (ca ? 'ca. ' : '') + fmtTime(new Date(at).toISOString())));
+      const diff = Number.isFinite(plan) ? Math.round((at - plan) / 60000) : null;
+      if (diff == null) return;
+      if (diff === 0) {
+        box.append(el('span', 'live__eta-diff is-ok', 'pünktlich'));
+        return;
+      }
       const d = el('span', 'live__eta-diff' + (diff < 0 ? ' is-early' : diff >= 5 ? ' is-late' : ' is-slow'),
         diff > 0 ? `+${diff} min` : `${diff} min`);
       d.title = `geplant ${fmtTime(ziel.leg.arrival)}`;
       box.append(d);
-    } else if (diff === 0) {
-      box.append(el('span', 'live__eta-diff is-ok', 'pünktlich'));
+    };
+
+    const r = this.risk;
+    if (r && (r.status === 'missed' || r.status === 'cancelled')) {
+      // Takt: dieselbe Linie eine Fahrt später - die Ankunft verschiebt sich
+      // um ungefähr so viel, wie die nächste Fahrt später abfährt.
+      const n = this.taktFor === r.key ? this.taktNext : null;
+      const leg = this.legs[r.legIndex];
+      const ab = leg ? LiveTracker.legTime(leg, 'departure') : null;
+      if (n && ab && an && r.status === 'missed') {
+        const spaeter = r.arrivalAt + n.laterMin * 60000 - ab.at;
+        zeile(`Ankunft ${name} mit der nächsten Fahrt`, an.at + Math.max(0, spaeter), true);
+        return box;
+      }
+      const opts = this.optionsFor === r.key ? (this.options || []) : [];
+      const frueh = opts
+        .map((o) => Date.parse(o.arrivalReal || o.arrival || ''))
+        .filter(Number.isFinite)
+        .sort((x, y) => x - y)[0];
+      if (frueh) {
+        zeile(`Ankunft ${name} mit der nächsten Verbindung`, frueh, false);
+        return box;
+      }
+      box.classList.add('is-broken');
+      box.append(el('span', 'live__eta-label',
+        r.status === 'cancelled' ? `${r.train} fällt aus — Ankunft ${name}` : `Anschluss ${r.train} weg — Ankunft ${name}`));
+      if (Number.isFinite(plan)) box.append(el('s', 'live__eta-time', fmtTime(ziel.leg.arrival)));
+      box.append(el('span', 'live__eta-diff is-late',
+        this.optionsLoading ? 'suche Alternative …' : 'so nicht zu schaffen'));
+      return box;
     }
+
+    if (!an?.live) return null;
+    zeile(an.at < Date.now() ? `Angekommen in ${name}` : `Ankunft ${name} voraussichtlich`, an.at, false);
     return box;
   }
 
