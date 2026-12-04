@@ -105,28 +105,7 @@ final class DbDelayArchive
                 $faecher[self::bucket($num)] = true;
             }
         }
-        $daten = [];
-        $holen = [];
-        foreach ($tage as $tag) {
-            foreach (array_keys($faecher) as $f) {
-                $key = "dbstop:$tag:$f";
-                $hit = $this->cache->get($key, 21 * 86400);
-                if (is_array($hit)) {
-                    $daten[$key] = $hit;
-                } elseif ($this->cache->get("dbstop-miss:$tag:$f", 3600) === null) {
-                    $holen[$key] = $this->base . "stops/$tag/$f.json";
-                }
-            }
-        }
-        foreach ($this->http->getJsonAll($holen, ['User-Agent' => 'train-maxxing']) as $key => $res) {
-            $json = $res['ok'] ? ($res['json'] ?? null) : null;
-            if (!is_array($json)) {
-                $this->cache->set(str_replace('dbstop:', 'dbstop-miss:', (string) $key), 1);
-                continue;
-            }
-            $this->cache->set((string) $key, $json);
-            $daten[$key] = $json;
-        }
+        $daten = $this->shards('stops', $tage, array_keys($faecher), 21 * 86400);
 
         $out = [];
         foreach ($wuensche as [$cat, $num, $eva]) {
@@ -137,7 +116,7 @@ final class DbDelayArchive
             $f = self::bucket($num);
             $reihe = [];
             foreach ($tage as $tag) {
-                $halte = self::lookup($daten["dbstop:$tag:$f"] ?? [], $cat, trim($num));
+                $halte = self::lookup($daten["stops:$tag:$f"] ?? [], $cat, trim($num));
                 if ($halte === null) {
                     continue; // fuhr an dem Tag nicht (oder nicht im Archiv)
                 }
@@ -148,6 +127,81 @@ final class DbDelayArchive
             }
         }
         return $out;
+    }
+
+    /**
+     * Das planmäßige Gleis von Zügen an ihren Halten, wie es an einem der
+     * letzten drei Tage im Fahrplan stand - der jüngste Tag gewinnt.
+     *
+     * RÜCKFALL, keine Hauptquelle: HAFAS und bahn.de nennen das Gleis
+     * meist selbst. Fehlt es (S-Bahn-Halte, Abschnitte aus anderer Quelle),
+     * hilft das von gestern - Gleise wechseln selten von Tag zu Tag.
+     *
+     * @param array<int,array{0:string,1:string}> $zuege [Gattung, Nummer]
+     * @return array<string,array<string,string>> "Gattung Nummer" => EVA => Gleis
+     */
+    public function platforms(array $zuege, ?string $heute = null): array
+    {
+        $heute ??= date('Y-m-d');
+        $tage = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $tage[] = date('Y-m-d', strtotime("$heute -$i days"));
+        }
+        $faecher = [];
+        foreach ($zuege as [$cat, $num]) {
+            if (trim($num) !== '') {
+                $faecher[self::bucket($num)] = true;
+            }
+        }
+        $daten = $this->shards('platforms', $tage, array_keys($faecher), 3 * 86400);
+        $out = [];
+        foreach ($zuege as [$cat, $num]) {
+            $num = trim($num);
+            if ($num === '') {
+                continue;
+            }
+            foreach ($tage as $tag) { // jüngster zuerst
+                $halte = self::lookup($daten["platforms:$tag:" . self::bucket($num)] ?? [], $cat, $num);
+                if (is_array($halte) && $halte !== []) {
+                    $out[trim($cat) . ' ' . $num] = array_map('strval', $halte);
+                    break;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Fächer einer Art (stops, platforms) für Tage holen: erst der Cache,
+     * der Rest parallel. Fehlt eine Datei, wird eine Stunde nicht gefragt.
+     *
+     * @return array<string,array> "art:tag:fach" => Inhalt
+     */
+    private function shards(string $art, array $tage, array $faecher, int $ttl): array
+    {
+        $daten = [];
+        $holen = [];
+        foreach ($tage as $tag) {
+            foreach ($faecher as $f) {
+                $key = "$art:$tag:$f";
+                $hit = $this->cache->get("db$key", $ttl);
+                if (is_array($hit)) {
+                    $daten[$key] = $hit;
+                } elseif ($this->cache->get("dbmiss:$key", 3600) === null) {
+                    $holen[$key] = $this->base . "$art/$tag/$f.json";
+                }
+            }
+        }
+        foreach ($this->http->getJsonAll($holen, ['User-Agent' => 'train-maxxing']) as $key => $res) {
+            $json = $res['ok'] ? ($res['json'] ?? null) : null;
+            if (!is_array($json)) {
+                $this->cache->set("dbmiss:$key", 1);
+                continue;
+            }
+            $this->cache->set("db$key", $json);
+            $daten[$key] = $json;
+        }
+        return $daten;
     }
 
     /**
