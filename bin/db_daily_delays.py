@@ -33,6 +33,10 @@ AUSGABE: <Ausgabeordner>/<Tag>.json, klein (je Zug zwei Zahlen):
   die App, wie oft ein Umstieg AN DIESEM BAHNHOF gereicht hätte - die
   Verspätung am Ziel sagt dafür wenig, wenn der Zug unterwegs aufholt.
 
+  Und das planmäßige Gleis: <Ausgabeordner>/platforms/<Tag>/<Fach>.json,
+  {"ICE 618": {"8000261": "16", ...}} - als Rückfall, wenn eine Quelle
+  kein Gleis nennt. Gleise wechseln selten von Tag zu Tag.
+
 Läuft nachts als GitHub Action (.github/workflows/db-delays.yml) und legt
 die Dateien in den Zweig `db-delays`. Die Website holt sie sich von dort.
 """
@@ -80,6 +84,7 @@ def ts(t: str | None) -> datetime | None:
 def parse(dateien: list[str]):
     plan = {}    # id -> (zug, soll_ankunft, endet, eva)
     aend = {}    # id -> (snapshot, ist_ankunft, ausgefallen, [gruende])
+    gleise = {}  # zug -> eva -> geplantes Gleis (auch Start- und Endhalt)
     for datei in dateien:
         tab = pq.ParquetFile(datei)
         for batch in tab.iter_batches(columns=['api_name', 'status_code', 'response_data', 'timestamp', 'url'], batch_size=2000):
@@ -102,6 +107,11 @@ def parse(dateien: list[str]):
                     ar = s.find('ar')
                     if api == 'timetables/v1/plan':
                         tl = s.find('tl')
+                        halt = s.find('dp') if s.find('dp') is not None else ar
+                        if tl is not None and halt is not None and halt.get('pp') and eva:
+                            nr = f"{tl.get('c', '').strip()} {tl.get('n', '').strip()}".strip()
+                            gleise.setdefault(sid.rsplit('-', 2)[1][:6] if sid.count('-') >= 2 else '', {}) \
+                                .setdefault(nr, {})[eva] = halt.get('pp').split()[0]  # "8 D-F" -> "8"
                         if tl is None or ar is None:
                             continue
                         zug = f"{tl.get('c', '').strip()} {tl.get('n', '').strip()}".strip()
@@ -112,7 +122,7 @@ def parse(dateien: list[str]):
                             continue
                         gruende = [m.get('c') for m in ar.iter('m') if m.get('t') == 'd' and m.get('c')]
                         aend[sid] = (snap, ar.get('ct'), ar.get('cs') == 'c', gruende)
-    return plan, aend
+    return plan, aend, gleise
 
 
 def compute(tag: date, plan: dict, aend: dict) -> dict:
@@ -193,7 +203,7 @@ def main() -> None:
             ziel = os.path.join(tmp, os.path.basename(p))
             download(p, ziel)
             dateien.append(ziel)
-        plan, aend = parse(dateien)
+        plan, aend, gleise = parse(dateien)
     zuege = compute(tag, plan, aend)
     faecher: dict[int, dict] = {}
     for zug, halte in compute_stops(tag, plan, aend).items():
@@ -207,6 +217,15 @@ def main() -> None:
         json.dump({'date': tag.isoformat(), 'trains': zuege,
                    'source': 'Deutsche Bahn (CC BY 4.0) via piebro/deutsche-bahn-data'},
                   f, ensure_ascii=False, separators=(',', ':'))
+    # Gleise der Züge, die an diesem Tag starten (Kennung JJMMTT).
+    gfaecher: dict[int, dict] = {}
+    for zug, halte in gleise.get(tag.strftime('%y%m%d'), {}).items():
+        gfaecher.setdefault(bucket(zug), {})[zug] = halte
+    ordner = os.path.join(ausgabe, 'platforms', tag.isoformat())
+    os.makedirs(ordner, exist_ok=True)
+    for fach in range(STOP_BUCKETS):
+        with open(os.path.join(ordner, f'{fach}.json'), 'w', encoding='utf8') as f:
+            json.dump(gfaecher.get(fach, {}), f, ensure_ascii=False, separators=(',', ':'))
     print(f'{tag}: {len(zuege)} Züge aus {len(pfade)} Dateien')
 
 
