@@ -887,6 +887,17 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
     [mc(mitHalt({ 8000013: haltSchlecht })).days, mc(mitHalt({})).days],
     [{ n: 4, ok: 1, atStop: true }, { n: 4, ok: 4, atStop: false }]);
 
+  // Weg laut Wegenetz des Bahnhofs (DELFI) statt pauschal zwei Minuten.
+  const { setTransferPace } = await import('../public/assets/js/prefetch.js');
+  const weit = ir(8, { transferWalkSec: 375 }); // 5 min, wenn man eilt
+  const nah = ir(8);
+  pruefe('5 min Weg laut Wegenetz machen 8 min wackeliger als 2 min pauschal',
+    [missChance(reise(weit, 0.8), weit).walkMin, missChance(reise(nah, 0.8), nah).walkMin,
+      p(reise(weit, 0.8), weit) > p(reise(nah, 0.8), nah)], [5, 2, true]);
+  setTransferPace(1.6);
+  pruefe('langsames Gehtempo verlängert den Weg', missChance(reise(weit, 0.8), weit).walkMin, 8); // 375 × 1,6 × 0,8 s
+  setTransferPace(1);
+
   const r = reise(ir(8), 0.6);
   pruefe('wackelige 8 Minuten laden die nächsten Möglichkeiten nach',
     pendingLoads([{ journey: r }], 1).map((j) => j.kind), ['nextConnection']);
