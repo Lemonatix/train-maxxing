@@ -887,6 +887,13 @@ export class RouteMap {
         }
       }
 
+      const bau = hit.closest?.('.map__work-hit');
+      if (bau && this.works[Number(bau.dataset.work)]) {
+        const r = (this.viewport || this.el).getBoundingClientRect();
+        this.showWorkPopup(this.works[Number(bau.dataset.work)], e.clientX - r.left, e.clientY - r.top);
+        return;
+      }
+
       const g = hit.closest?.('.map__route');
       if (g && this.onSelect) {
         const idx = Number(g.dataset.index);
@@ -2443,6 +2450,7 @@ export class RouteMap {
     // Bauarbeiten ganz unten: sie sind Hintergrundinformation und dürfen
     // Routen und Züge nicht verdecken.
     if (this.showWorks) this.renderWorks(svg, w, h, toPx);
+    this.renderSaved(svg, toPx);
 
     // Die verfolgte Route zuletzt vor den Zügen: sie soll über den
     // Suchergebnissen liegen, aber unter den Positionsmarkern.
@@ -2528,15 +2536,15 @@ export class RouteMap {
     g.setAttribute('class', 'map__works');
     const off = (x, y) => x < -200 || y < -200 || x > w + 200 || y > h + 200;
 
-    for (const item of this.works) {
+    this.works.forEach((item, idx) => {
       const a = item.from, b = item.to;
-      if (a?.lat == null || b?.lat == null) continue;
+      if (a?.lat == null || b?.lat == null) return;
 
       const [x1, y1] = toPx([a.lat, a.lon]);
       const [x2, y2] = toPx([b.lat, b.lon]);
       // Außerhalb des Ausschnitts nichts zeichnen - bei hundert Abschnitten
       // spart das spürbar Arbeit.
-      if (off(x1, y1) && off(x2, y2)) continue;
+      if (off(x1, y1) && off(x2, y2)) return;
 
       const verlauf = item.geometry?.length > 1 ? item.geometry : null;
       let shape;
@@ -2557,6 +2565,13 @@ export class RouteMap {
       }
       g.append(shape);
 
+      // ANTIPPBAR: eine breite, unsichtbare Linie darüber - die sichtbare
+      // ist auf dem Telefon kaum zu treffen. Der Tipp öffnet die Details.
+      const hit = shape.cloneNode();
+      hit.setAttribute('class', 'map__work-hit');
+      hit.dataset.work = String(idx);
+      g.append(hit);
+
       // Ohne Verlauf als RINGE: die beiden Enden sind bekannt, der Weg
       // dazwischen nicht - siehe .map__work-line im Stylesheet.
       for (const [x, y] of [[x1, y1], [x2, y2]]) {
@@ -2571,10 +2586,107 @@ export class RouteMap {
       const title = document.createElementNS(NS, 'title');
       title.textContent = `${a.name} – ${b.name}: ${item.title}`
         + (item.end ? ` (bis ${item.end})` : '');
-      shape.append(title);
-    }
+      hit.append(title);
+    });
 
     svg.append(g);
+  }
+
+  /**
+   * Die gemerkten Reisen als eigene Ebene (Knopf in "Reisen"). null blendet
+   * sie wieder aus. Beim Einblenden passt der Ausschnitt auf alle.
+   */
+  setSavedTrips(journeys) {
+    this.saved = journeys?.length ? journeys : null;
+    if (this.saved) {
+      const pts = this.saved.flatMap((j) => pointsOf(j));
+      if (pts.length >= 2) this.fitPoints(pts);
+    }
+    if (this.built) this.render();
+    this.onSavedChange?.(Boolean(this.saved));
+  }
+
+  renderSaved(svg, toPx) {
+    if (!this.saved) return;
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'map__saved');
+    for (const j of this.saved) {
+      for (const part of geometryOf(j)) {
+        if (part.length < 2) continue;
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', part.map((pt, k) => `${k === 0 ? 'M' : 'L'}${toPx(pt).map((v) => v.toFixed(1)).join(' ')}`).join(' '));
+        p.setAttribute('class', 'map__saved-line');
+        const t = document.createElementNS(NS, 'title');
+        const ab = (j.departure || '').slice(11, 16);
+        const zuege = (j.legs || []).filter((l) => l.mode === 'train').map((l) => trainLabel(l)).join(' → ');
+        t.textContent = `Gemerkt: ${ab} ${zuege}`;
+        p.append(t);
+        g.append(p);
+      }
+      const stops = stopsOf(j);
+      for (const s of [stops[0], stops[stops.length - 1]].filter(Boolean)) {
+        const [x, y] = toPx([s.lat, s.lon]);
+        const c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', x.toFixed(1));
+        c.setAttribute('cy', y.toFixed(1));
+        c.setAttribute('r', '4');
+        c.setAttribute('class', 'map__saved-end');
+        g.append(c);
+      }
+    }
+    svg.append(g);
+  }
+
+  /** Fenster zu einer angetippten Baustelle - wie bei den Routen. */
+  showWorkPopup(item, x, y) {
+    this.hideRoutePopup();
+    const datum = (v) => {
+      const d = v ? new Date(v) : null;
+      return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : null;
+    };
+    const box = document.createElement('div');
+    box.className = 'map__pop map__pop--work';
+    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    box.addEventListener('click', (e) => e.stopPropagation());
+    const kopf = document.createElement('div');
+    kopf.className = 'map__pop-head';
+    const t = document.createElement('strong');
+    t.textContent = `${item.from?.name || '?'} – ${item.to?.name || '?'}`;
+    const zu = document.createElement('button');
+    zu.type = 'button';
+    zu.className = 'map__pop-close';
+    zu.textContent = '×';
+    zu.setAttribute('aria-label', 'Schließen');
+    zu.addEventListener('click', () => this.hideRoutePopup());
+    kopf.append(t, zu);
+    box.append(kopf);
+    const titel = document.createElement('p');
+    titel.className = 'map__pop-time';
+    titel.textContent = item.title || 'Bauarbeiten';
+    box.append(titel);
+    if (item.text && item.text !== item.title) {
+      const text = document.createElement('p');
+      text.className = 'map__pop-text';
+      text.textContent = item.text;
+      box.append(text);
+    }
+    const von = datum(item.start), bis = datum(item.end);
+    const meta = [von && bis ? `${von} – ${bis}` : bis ? `bis ${bis}` : von ? `ab ${von}` : null,
+      item.lines?.length ? `Strecke ${item.lines.slice(0, 4).join(', ')}` : null].filter(Boolean);
+    if (meta.length) {
+      const m = document.createElement('p');
+      m.className = 'map__pop-trains';
+      m.textContent = meta.join(' · ');
+      box.append(m);
+    }
+    const flaeche = this.viewport || this.el;
+    flaeche.append(box);
+    this.popupIndex = null;
+    const { width: bw, height: bh } = box.getBoundingClientRect();
+    const W = flaeche.clientWidth, H = flaeche.clientHeight;
+    box.style.left = `${Math.max(8, Math.min(x + 12, W - bw - 58))}px`;
+    box.style.top = `${Math.max(8, Math.min(y + 12, H - bh - 8))}px`;
+    this.routePopup = box;
   }
 
   /**
