@@ -1064,6 +1064,25 @@ pruefe('"RB 65": nur RB65, nach Abfahrt', $nummern(OebbHafas::exactTrains($treff
 pruefe('"ice690": nur der ICE', $nummern(OebbHafas::exactTrains($treffer, 'ice690')), ['690']);
 pruefe('"690": Züge mit der Nummer, nicht die Buslinie', $nummern(OebbHafas::exactTrains($treffer, '690')), ['690', '690']);
 
+// "RE 3": Züge vor Ersatzbussen, in der Nähe der Karte zuerst, dann nach Abfahrt.
+$lauf = static fn (string $cat, string $num, string $dep, array $pts) =>
+    ['category' => $cat, 'line' => 'RE3', 'trainNumber' => $num, 'name' => $cat === 'Bus' ? 'Bus RE3' : 'RE3',
+     'departure' => $dep, 'pts' => $pts];
+$re3 = [
+    $lauf('Bus', '3171', '2026-12-04T15:00', [[51.22, 6.79], [51.52, 7.46]]),     // Düsseldorf-Dortmund
+    $lauf('RE', '3317', '2026-12-04T15:10', [[54.31, 13.09], [51.87, 12.65]]),    // Stralsund-Wittenberg
+    $lauf('RE', '4247', '2026-12-04T18:19', [[48.40, 9.98], [47.55, 9.70]]),      // Ulm-Lindau
+    $lauf('RE', '32689', '2026-12-04T15:19', [[48.40, 9.98], [47.55, 9.70]]),
+];
+pruefe('ohne Ort: Züge nach Abfahrt, der Bus zuletzt',
+    $nummern(OebbHafas::rankTrains($re3, null, null)), ['3317', '32689', '4247', '3171']);
+pruefe('Karte bei Ulm: der RE 3 Ulm-Lindau zuerst',
+    $nummern(OebbHafas::rankTrains($re3, 48.40, 9.98)), ['32689', '4247', '3317', '3171']);
+pruefe('gekürzt erst nach dem Sortieren',
+    $nummern(OebbHafas::rankTrains($re3, 48.40, 9.98, 1)), ['32689']);
+pruefe('Koordinaten gehen nicht hinaus',
+    array_key_exists('pts', OebbHafas::rankTrains($re3, null, null)[0]), false);
+
 // ---------------------------------------------------------------------
 echo "\nWegenetz - U-Bahn und S-Bahn am Münchner Hbf\n";
 
