@@ -84,6 +84,31 @@ Gewitter (ab Stufe „moderate“) auch für die Umstiege. `?action=weather`,
 bis zu sechs Orte je Aufruf, je Ort und Stunde 30 Minuten gemerkt.
 Abschalten: `providers.weather.enabled = false`.
 
+### DELFI: Wege im Bahnhof und Gleise nach Jahresfahrplan
+
+Der bundesweite Sollfahrplan von DELFI e.V. (opendata-oepnv.de, kostenloses
+Konto, CC BY 4.0) bringt zwei Dinge, die sonst keine Quelle liefert:
+
+- **Gehzeit von Gleis zu Gleis** aus dem offiziellen Wegenetz der Bahnhöfe
+  (GTFS `pathways`, rund 3000 Bahnhöfe). München Hbf Gleis 12 → 26: 264 s.
+  Die Umstiegschance rechnet damit statt pauschal zwei Minuten
+  (`leg.transferWalkSec`, nach Gehtempo), der Umstiegsplan nennt die
+  Minuten, wenn OpenStreetMap keinen Weg zeichnen kann (`delfiWalk`).
+- **Planmäßiges Gleis je Zugnummer und Halt** bis zum Ende der
+  Fahrplanperiode – Rückfall nach dem DB-Archiv (`platformSource = 'delfi'`,
+  gestrichelt angezeigt).
+
+Die ZIP (600 MB, entpackt 5 GB) passt nicht auf den Webspace und braucht eine
+Anmeldung, also lokal umwandeln und nur das Ergebnis hochladen:
+
+```bash
+python3 bin/delfi_import.py ~/Downloads/<Datum>_fahrplaene_gesamtdeutschland_gtfs.zip
+```
+
+Das schreibt `public/api/data/delfi/` (`walks/`, `platforms/`, `meta.json`
+mit Gültigkeit). Bei jedem neuen DELFI-Stand wiederholen, spätestens zum Ende
+der Gültigkeit. Fehlt der Ordner, tut `DelfiData` nichts.
+
 ### Warum ÖBB HAFAS den Fahrplan liefert und die DB nur die Preise
 
 Nachgemessen für fünf Relationen, jeweils dieselbe Abfrage an beide Quellen:
