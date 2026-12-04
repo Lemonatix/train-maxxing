@@ -797,6 +797,10 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   const fares = renderFares(j, state, liveCtl);
   if (fares) card.append(fares);
 
+  // --- Schweizer Teil: Preis der SBB-Preisauskunft ---
+  const chFares = renderSwissFare(j, state, liveCtl);
+  if (chFares) card.append(chFares);
+
   // --- Buchen: Shops der berührten Länder, Startland zuerst ---
   const shops = j.shops || [];
   if (shops.length > 0) {
@@ -834,6 +838,105 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
  * erst beim Aufklappen: die DB-Antwort ist groß, und die meisten schauen es
  * sich für die meisten Verbindungen nie an.
  */
+/**
+ * Der Schweizer Teil einer Verbindung: vom ersten bis zum letzten Halt in
+ * der Schweiz, auch mitten in einem Zug (EC München-Zürich: ab
+ * St. Margrethen). Null, wenn die Verbindung die Schweiz nicht berührt
+ * oder nur einen Halt dort hat.
+ *
+ * @returns {?{from: string, to: string, dep: string, fromName: string, toName: string, whole: boolean}}
+ */
+export function swissPart(journey) {
+  const punkte = [];
+  const ch = (o) => o?.country === 'ch' || String(o?.id || '').startsWith('85');
+  for (const leg of journey?.legs || []) {
+    if (leg.mode !== 'train') continue;
+    punkte.push({ ...leg.from, departure: leg.departure });
+    for (const st of leg.stops || []) punkte.push(st);
+    punkte.push({ ...leg.to, departure: null });
+  }
+  const erster = punkte.findIndex((p) => ch(p) && p.departure);
+  let letzter = -1;
+  for (let i = punkte.length - 1; i > erster; i--) if (ch(punkte[i])) { letzter = i; break; }
+  if (erster < 0 || letzter < 0) return null;
+  const a = punkte[erster];
+  const b = punkte[letzter];
+  if (!a.id || !b.id || String(a.id) === String(b.id)) return null;
+  return {
+    from: String(a.id), to: String(b.id), dep: a.departure,
+    fromName: a.name || '', toName: b.name || '',
+    whole: erster === 0 && letzter === punkte.length - 1,
+  };
+}
+
+/**
+ * "Preis in der Schweiz": was die Schweizer Preisauskunft (NOVA, über
+ * OJP Fare) für den Schweizer Teil verlangt. Erst beim Aufklappen gefragt.
+ * Mit GA ist der Teil frei - dann wird gar nicht gefragt.
+ */
+function renderSwissFare(journey, state, actions) {
+  if (!actions?.loadSwissFare) return null;
+  const teil = swissPart(journey);
+  if (!teil) return null;
+
+  const box = el('details', 'fares fares--ch');
+  const sum = el('summary', 'fares__summary');
+  sum.append(el('span', 'fares__title', teil.whole ? 'Preis der SBB' : 'Preis für den Schweizer Teil'));
+  sum.append(el('span', 'fares__hint', teil.whole ? 'Schweizer Preisauskunft' : `${teil.fromName} – ${teil.toName}`));
+  box.append(sum);
+  const body = el('div', 'fares__body', 'Lade Schweizer Preis …');
+  box.append(body);
+
+  const geld = (v, cur) => Number(v).toLocaleString('de-DE', { style: 'currency', currency: cur || 'CHF' });
+  let geladen = false;
+  const laden = async () => {
+    if (geladen) return;
+    geladen = true;
+    if ((state.discounts || []).includes('ga')) {
+      body.replaceChildren(el('p', 'fares__note', 'Mit dem GA ist dieser Teil frei.'));
+      return;
+    }
+    try {
+      const res = await actions.loadSwissFare(teil);
+      const fares = res?.fares || [];
+      if (!fares.length) {
+        geladen = false;
+        body.replaceChildren(el('p', 'fares__note', res?.error
+          ? `Die Schweizer Preisauskunft nennt hierfür keinen Preis (${res.error}).`
+          : 'Die Schweizer Preisauskunft nennt hierfür gerade keinen Preis.'));
+        return;
+      }
+      const out = [];
+      const list = el('ul', 'fares__list');
+      for (const f of fares.sort((x, y) => (x.class === state.travelClass ? -1 : 0) - (y.class === state.travelClass ? -1 : 0))) {
+        const li = el('li', 'fares__row');
+        li.append(el('span', 'fares__name', `${f.name}, ${f.class}. Klasse`));
+        li.append(el('span', 'fares__price', geld(f.amount, f.currency)));
+        if (f.card === 'HTA') li.append(el('span', 'fares__disc', 'mit Halbtax'));
+        list.append(li);
+      }
+      out.push(list);
+      out.push(el('p', 'fares__source',
+        `Günstigstes Angebot der Schweizer Preisauskunft (NOVA, über opentransportdata.swiss, Beta)`
+        + (teil.whole ? '' : ` für ${teil.fromName} – ${teil.toName}`)
+        + '. Sparbillette gelten nur für den gewählten Zug. Verbindlich ist der Preis bei der SBB.'));
+      body.replaceChildren(...out);
+    } catch (err) {
+      geladen = false;
+      body.replaceChildren(el('p', 'fares__note',
+        `Der Schweizer Preis ist gerade nicht abrufbar (${err.message}). Zuklappen und wieder aufklappen versucht es erneut.`));
+    }
+  };
+
+  box.open = Boolean(journey._chFaresOpen);
+  box.addEventListener('toggle', () => {
+    journey._chFaresOpen = box.open;
+    if (box.open) laden();
+  });
+  if (box.open) laden();
+  return box;
+}
+
 function renderFares(journey, state, actions) {
   if (!journey.dbRecon || !actions?.loadOffers) return null;
 
