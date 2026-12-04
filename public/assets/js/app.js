@@ -455,13 +455,6 @@ function setupTabs() {
         loadSequence,
         canRun,
         loadRun,
-        // Gemerkte Reisen als Ebene auf der Live-Karte.
-        showOnMap: (journeys) => {
-          map?.setSavedTrips(journeys);
-          if (journeys) showLiveMap();
-          else tripsView?.activate();
-        },
-        savedOnMap: () => Boolean(map?.saved),
       });
       tripsView.activate();
     } else {
