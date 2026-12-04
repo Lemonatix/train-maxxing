@@ -2,7 +2,8 @@
 # - für das Tagesdiagramm in train-maxxing, wie bei delaybahn.
 #
 # Läuft jede Nacht, rechnet die Tage, die im Zweig `db-delays` noch fehlen
-# (höchstens die letzten acht), und legt dort <Tag>.json ab. Die Website holt
+# (höchstens die letzten vierzehn), und legt dort <Tag>.json und
+# stops/<Tag>/ (Verspätung je Halt, für Umstiege) ab. Die Website holt
 # sich die Dateien von raw.githubusercontent.com (lib/DbDelayArchive.php) -
 # auf dem Webspace braucht es dafür keinen Cron-Job.
 #
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   tage:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - name: Skript holen
         uses: actions/checkout@v4
@@ -53,9 +54,9 @@ jobs:
 
       - name: Fehlende Tage rechnen
         run: |
-          for i in 1 2 3 4 5 6 7 8; do
+          for i in $(seq 1 14); do
             tag=$(date -u -d "-$i day" +%F)
-            if [ ! -f "daten/$tag.json" ]; then
+            if [ ! -f "daten/$tag.json" ] || [ ! -d "daten/stops/$tag" ]; then
               python3 code/bin/db_daily_delays.py "$tag" daten || echo "$tag: noch nicht im Archiv"
             fi
           done
@@ -65,6 +66,12 @@ jobs:
           for f in daten/20*.json; do
             [ -e "$f" ] || continue
             if [ "$(basename "$f" .json)" \< "$grenze" ]; then rm -f "$f"; fi
+          done
+          # Die Halte-Daten sind größer; 21 Tage reichen für die Umstiege.
+          grenze=$(date -u -d '-21 day' +%F)
+          for d in daten/stops/20*; do
+            [ -e "$d" ] || continue
+            if [ "$(basename "$d")" \< "$grenze" ]; then rm -rf "$d"; fi
           done
 
       - name: Ablegen
