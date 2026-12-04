@@ -346,8 +346,18 @@ function platformPill(leg, ort) {
 
 export function platformText(leg, gleis) {
   if (!gleis) return '';
-  const u = typeOf(leg)?.label === 'U-Bahn' || /^U\s*\d/i.test(String(leg?.line || leg?.name || ''));
-  return u ? `${gleis} U` : String(gleis);
+  // "1U" und "1S": am München Hbf und am Marienplatz hat die U-Bahn ein
+  // Gleis 1 und die S-Bahn auch - zwei Bahnsteige, eine Nummer.
+  const art = isUBahn(leg) ? 'U' : isSBahn(leg) ? 'S' : '';
+  return art && !String(gleis).toUpperCase().endsWith(art) ? `${gleis}${art}` : String(gleis);
+}
+
+export function isUBahn(leg) {
+  return typeOf(leg)?.label === 'U' || /^U\s*\d/i.test(String(leg?.line || leg?.name || ''));
+}
+
+function isSBahn(leg) {
+  return typeOf(leg)?.label === 'S' || /^S\s*\d/i.test(String(leg?.line || leg?.name || ''));
 }
 
 export function stationsLine(j) {
@@ -818,7 +828,12 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   if (chFares) card.append(chFares);
 
   // --- Buchen: Shops der berührten Länder, Startland zuerst ---
-  const shops = j.shops || [];
+  // Nicht bei reinen Stadtfahrten (U-Bahn, S-Bahn, Tram, Bus): dafür gilt
+  // ein Verbundticket oder das Deutschlandticket, "Buchen bei DB" hilft da
+  // nicht weiter.
+  const stadt = (j.legs || []).filter((l) => l.mode === 'train')
+    .every((l) => ['U', 'S', 'Tram', 'Bus'].includes(typeOf(l)?.label));
+  const shops = stadt ? [] : j.shops || [];
   if (shops.length > 0) {
     const box = el('div', 'shops');
     box.append(el('span', 'shops__label', 'Buchen bei'));
@@ -1401,7 +1416,7 @@ function renderTransferPlan(journey, leg, actions) {
   // Richtung (StationWalks::trackFor). Die Richtung ist der nächste Halt der
   // Fahrt - beim Ankommen der vorige, und der Server nimmt dann den
   // Bahnsteig in die Gegenrichtung (dorthin fährt die U-Bahn weiter).
-  const ubahn = (l) => typeOf(l).label === 'U-Bahn' || /^U\s*\d/i.test(String(l.line || l.name || ''));
+  const ubahn = isUBahn;
   // Das Gleis einer U-Bahn ist kein DB-Gleis: "1" hieße am Hbf das
   // oberirdische Gleis 1. Den Bahnsteig sucht der Server über Linie und
   // Richtung (StationWalks::trackFor).
