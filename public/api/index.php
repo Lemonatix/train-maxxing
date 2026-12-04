@@ -129,6 +129,7 @@ require __DIR__ . '/lib/Punctuality.php';
 require __DIR__ . '/lib/DbDelayArchive.php';
 require __DIR__ . '/lib/Fleet.php';
 require __DIR__ . '/lib/FleetLearner.php';
+require __DIR__ . '/lib/DelayWatch.php';
 require __DIR__ . '/lib/DelfiData.php';
 require __DIR__ . '/lib/Health.php';
 require __DIR__ . '/lib/Walks.php';
@@ -817,6 +818,20 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
     // muss. Nur hier, nicht im Cache-Zweig: sonst zählte dieselbe Fahrt bei
     // jedem Kartenklick erneut.
     $t = $res['data'];
+    recordRunDelay($config, $t);
+
+    $cache->set($key, $t);
+    ok(['train' => $historie($t), 'cached' => false]);
+}
+
+/**
+ * Die beobachtete Verspätung eines Zuglaufs in die eigene Statistik: am
+ * Ziel, sobald der Zug angekommen ist - sonst die aktuelle. Dazu der Grund,
+ * wenn der Lauf einen nennt. Vom Ansehen eines Zuglaufs und von der
+ * täglichen Messung (DelayWatch).
+ */
+function recordRunDelay(array $config, array $t): void
+{
     if (($t['hasRealtime'] ?? false) && ($t['trainNumber'] ?? '') !== '') {
         // Die Verspätung am Ziel, sobald der Zug angekommen ist - sonst die
         // aktuelle. Dazu der Grund, wenn der Lauf einen nennt.
@@ -839,9 +854,6 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
             $grund
         );
     }
-
-    $cache->set($key, $t);
-    ok(['train' => $historie($t), 'cached' => false]);
 }
 
 /**
@@ -3216,6 +3228,13 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
         $journeys = withTransferStopDays($http, $cache, $config, $journeys);
     }
 
+    // Die Züge dieser Suche zwei Wochen lang täglich messen - das DB-Archiv
+    // hat Lücken, siehe DelayWatch. Fehler hier dürfen die Suche nie stören.
+    try {
+        (new DelayWatch((string) $config['cache_dir']))->addJourneys($journeys, time());
+    } catch (Throwable) {
+    }
+
     // --- 6. München: Zubringer anhängen, Stadtfahrten dazunehmen -------
     if ($city === 'from' || $city === 'to') {
         $mitZubringer = CityTrips::attachFeeders(
@@ -3527,7 +3546,46 @@ function handlePushTick(Http $http, array $config, Cache $cache): void
         time(),
         max(60, (int) ($config['push']['interval'] ?? 60))
     );
-    ok(['tick' => $stat, 'fleet' => learnFleetTick($http, $config, $cache)]);
+    ok(['tick' => $stat, 'fleet' => learnFleetTick($http, $config, $cache), 'delays' => delayWatchTick($http, $config)]);
+}
+
+/**
+ * Nebenbei im Push-Tick: ein paar gesuchte Züge nach ihrer Ankunft messen
+ * (siehe DelayWatch). Fehler hier dürfen die Benachrichtigungen nie stören.
+ */
+function delayWatchTick(Http $http, array $config): ?array
+{
+    try {
+        $hafas = new OebbHafas($http, $config['providers']['oebb']);
+        return (new DelayWatch((string) $config['cache_dir']))->tick(
+            time(),
+            static function (string $cat, string $num, string $tag) use ($hafas): ?array {
+                // Erst mit Gattung, dann die bloße Nummer: "BRB 79038" kennt
+                // die Auskunft nicht - BRB ist der Betreiber, der Zug heißt RB.
+                foreach (["$cat $num", $num] as $frage) {
+                    $treffer = $hafas->trainSearch($frage, $tag);
+                    if (!$treffer['ok'] && !str_contains((string) $treffer['error'], 'Nothing found')) {
+                        throw new RuntimeException((string) $treffer['error']);
+                    }
+                    // Der Lauf mit dieser Nummer, der an diesem Tag beginnt -
+                    // nicht der vom Vortag, der über Mitternacht reicht.
+                    foreach (($treffer['ok'] ? $treffer['data'] : []) as $z) {
+                        if ((string) ($z['trainNumber'] ?? '') === $num && str_starts_with((string) ($z['departure'] ?? ''), $tag)) {
+                            $d = $hafas->journeyDetails((string) $z['jid']);
+                            if (!$d['ok']) {
+                                throw new RuntimeException((string) $d['error']);
+                            }
+                            return $d['data'];
+                        }
+                    }
+                }
+                return null;
+            },
+            static fn(array $lauf) => recordRunDelay($config, $lauf),
+        );
+    } catch (Throwable $e) {
+        return ['error' => $e->getMessage()];
+    }
 }
 
 /**
