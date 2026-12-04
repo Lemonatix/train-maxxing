@@ -1,5 +1,34 @@
 # Änderungen
 
+## 1.5.2 (Dezember 2026)
+
+Fast alles hier läuft auf dem Server und gilt auch für ältere Apps, sobald
+die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
+
+### Neu
+
+- **Pünktlichkeit der letzten 7 Tage, auch wenn das DB-Archiv Lücken hat:**
+  Jeder Zug aus einer Suche wird zwei Wochen lang täglich direkt nach seiner
+  Ankunft gemessen. Nach einer Woche hat so jeder Zug, der dich
+  interessiert, seine sieben Tage. Das Archiv rechnet außerdem Tage neu,
+  sobald es Daten nachliefert.
+
+### Behoben
+
+- **Zugsuche fand den RE 3 aus Ulm nicht:** Gezeigt wurden nur Ersatzbusse
+  „Bus RE3“ aus NRW und Niederbayern, und das bis zum nächsten Morgen. Jetzt
+  ab einer Stunde vor jetzt bis Tagesende, Züge vor Ersatzbussen, und die
+  Läufe in der Nähe der Karte zuerst.
+- **Verspätung stand als Fahrplanzeit da:** Bei Verbindungen aus der
+  ÖBB-Auskunft hatte ein verspäteter Zug seine Ist-Zeit als Planzeit –
+  Singen → Erzingen begann um 18:32, der IC 281 darin um 18:41, ohne
+  Hinweis auf die neun Minuten. Jetzt steht ~~18:32~~ 18:41, und ein
+  dadurch verpasster Anschluss wird als „Anschluss weg“ gemeldet.
+- **„Gleis 4CDS“:** Das S oder U am Gleis steht nur noch an Münchner
+  Bahnhöfen, an denen U- und S-Bahn dieselben Gleisnummern haben (Hbf,
+  Marienplatz, Karlsplatz, Ostbahnhof …). In Schaffhausen heißt es wieder
+  „4CD“ (Gleis 4, Sektoren C und D).
+
 ## 1.5.1 (Dezember 2026)
 
 ### Neu
