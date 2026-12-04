@@ -344,7 +344,7 @@ function renderGroupHead(group) {
  * weil die Auskunft keines nannte), steht es gedämpft da und sagt das.
  */
 function platformPill(leg, ort) {
-  const pill = el('span', 'leg__platform', `Gl. ${platformText(leg, ort.platform)}`);
+  const pill = el('span', 'leg__platform', `Gl. ${platformText(leg, ort.platform, ort)}`);
   if (ort.platformSource === 'archiv') {
     pill.classList.add('is-planned');
     pill.title = 'Gleis laut Fahrplan der letzten Tage - die Auskunft nennt gerade keines. Vor Ort prüfen.';
@@ -355,12 +355,29 @@ function platformPill(leg, ort) {
   return pill;
 }
 
-export function platformText(leg, gleis) {
+/**
+ * Münchner Bahnhöfe, an denen U-Bahn und S-Bahn beide halten - und beide
+ * ihre Gleise ab 1 zählen. Nur dort braucht "Gleis 1" ein U oder S.
+ */
+const U_UND_S = /\b(hbf|hauptbahnhof|marienplatz|karlsplatz|stachus|ost|ostbahnhof|harras|giesing|moosach|feldmoching|neuperlach s(ü|ue|u)d)\b/i;
+
+/** Liegt der Halt in München? Nach Namen, sonst nach Lage (wie Mvg::inArea). */
+function inMuenchen(ort) {
+  if (/m(ü|ue|u)nchen/i.test(String(ort?.name || ''))) return true;
+  const { lat, lon } = ort || {};
+  return lat != null && lon != null && lat >= 47.85 && lat <= 48.45 && lon >= 11.1 && lon <= 12.1;
+}
+
+export function platformText(leg, gleis, ort = null) {
   if (!gleis) return '';
   // "1U" und "1S": am München Hbf und am Marienplatz hat die U-Bahn ein
-  // Gleis 1 und die S-Bahn auch - zwei Bahnsteige, eine Nummer.
+  // Gleis 1 und die S-Bahn auch - zwei Bahnsteige, eine Nummer. NUR DORT:
+  // Vorher bekam jede S-Bahn ein S, auch in Schaffhausen ("Gleis 4CDS").
   const art = isUBahn(leg) ? 'U' : isSBahn(leg) ? 'S' : '';
-  return art && !String(gleis).toUpperCase().endsWith(art) ? `${gleis}${art}` : String(gleis);
+  const text = String(gleis);
+  const name = String(ort?.name || '').replace(/[().,-]/g, ' ');
+  if (!art || !/^\d{1,2}$/.test(text) || !inMuenchen(ort) || !U_UND_S.test(name)) return text;
+  return `${text}${art}`;
 }
 
 export function isUBahn(leg) {
@@ -382,7 +399,7 @@ export function stationsLine(j) {
     s.append(el('span', 'journey__station-dir', richtung));
     s.append(document.createTextNode(` ${ort?.name || '?'}`));
     if (zeigeZeit && zeit) s.append(el('span', 'journey__station-time', ` ${formatTime(zeit)}`));
-    if (gleis) s.append(el('span', 'journey__platform', `Gl. ${platformText(leg, gleis)}`));
+    if (gleis) s.append(el('span', 'journey__platform', `Gl. ${platformText(leg, gleis, ort)}`));
     return s;
   };
   const anders = (x, y) => Boolean(x && y) && formatTime(x) !== formatTime(y);
