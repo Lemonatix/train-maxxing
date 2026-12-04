@@ -2263,6 +2263,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .live__eta-diff.is-ok, .live__eta-diff.is-early { color: var(--green); }
 .live__eta-diff.is-slow { color: var(--amber); }
 .live__eta-diff.is-late { color: var(--rose); }
+.live__eta s.live__eta-time { color: var(--text-muted); font-weight: 400; }
 
 .live__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
