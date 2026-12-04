@@ -20,6 +20,9 @@ return [
             // "Train Formation Service" - eigener Token: SBB-Wagenreihung
             // im Umstiegsplan und die Baureihe Schweizer Züge.
             'formation_token' => '',
+            // "OJP Fare" (Beta) - eigener Token: Schweizer Echtpreise der
+            // Preisauskunft NOVA ("Preis der SBB" an der Verbindung).
+            'fare_token' => '',
             // "SIRI-SX Planned" - eigener Token: geplante Bauarbeiten und
             // Unterbrüche in der Schweiz für die Baustellen-Karte. Er muss
             // den Datensatz la/siri-sx öffnen (SwissSiriSx.php).
