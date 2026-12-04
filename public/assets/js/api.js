@@ -220,6 +220,12 @@ export const api = {
       halbtax: params.halbtax ? '1' : '',
     }, opts),
 
+  /** Wetter und DWD-Warnungen an bis zu sechs Orten: [{lat, lon, time (Unix)}]. */
+  weather: (points, opts) =>
+    call('weather', {
+      p: points.map((p) => `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${p.time}`).join(';'),
+    }, opts),
+
   /**
    * Abfahrts- oder Ankunftstafel. lat/lon helfen dem Server, in München die
    * MVG-Haltestellen des Bahnhofs zu finden.
