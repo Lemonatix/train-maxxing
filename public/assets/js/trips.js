@@ -39,7 +39,7 @@ const LEG_KEYS = ['mode', 'kind', 'jid', 'dbJourneyId', 'category', 'categoryNam
   'changesPlace', 'durationEstimated', 'distanceEstimated',
   // Baureihe (Wagenreihung oder gelernt): ohne sie fehlte in den Reisen
   // das "ICE 4" am Zug, das die Trefferliste zeigte.
-  'series', 'seriesName', 'seriesLearned'];
+  'series', 'seriesName', 'seriesLearned', 'transferWalkSec'];
 
 // `private`: Koordinaten einer Person, siehe hereLocation() in app.js.
 const LOC_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'country', 'private'];
