@@ -2454,6 +2454,10 @@ function loadOffers(journey) {
       ctx: journey.dbRecon,
       travelClass: state.travelClass,
       discounts: state.discounts,
+    }).then((res) => {
+      // Leere Antwort nicht merken - beim nächsten Aufklappen neu fragen.
+      if (!(res?.fares?.length)) offersCache.delete(key);
+      return res;
     }).catch((err) => {
       offersCache.delete(key);
       throw err;
