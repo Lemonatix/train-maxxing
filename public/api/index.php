@@ -1363,13 +1363,18 @@ function handleTrainSearch(Http $http, array $config, Cache $cache): void
 
     // In der Nähe von München zuerst die Münchner Linien: wer an der
     // Studentenstadt "Bus 181" sucht, meint nicht den in Gstaad.
-    $nah = preg_match('/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/', (string) ($_GET['near'] ?? ''), $nm)
-        && Mvg::inArea((float) $nm[1], (float) $nm[2]);
+    $hatOrt = preg_match('/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/', (string) ($_GET['near'] ?? ''), $nm) === 1;
+    $nah = $hatOrt && Mvg::inArea((float) $nm[1], (float) $nm[2]);
 
-    $key = 'tsearch7:' . $date . ':' . $q;
+    // Heute ab einer Stunde vor jetzt - was davor ankam, sucht niemand.
+    // An einem anderen Tag der ganze Tag.
+    $heuteTag = (new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin')))->format('Y-m-d');
+    $fenster = $date === $heuteTag ? time() - 3600 : null;
+
+    $key = 'tsearch8:' . $date . ':' . $q;
     $cached = $cache->get($key, 120);
     if ($cached === null) {
-        $res = (new OebbHafas($http, $config['providers']['oebb']))->trainSearch($q, $date);
+        $res = (new OebbHafas($http, $config['providers']['oebb']))->trainSearch($q, $date, $fenster);
         // DIE MÜNCHNER LINIEN aus der MVV-Auskunft: Bus, Tram, U- und
         // S-Bahn, die JourneyMatch dort nicht findet. Heute ab einer Stunde
         // vor jetzt, an einem anderen Tag ab sechs Uhr früh.
@@ -1399,7 +1404,10 @@ function handleTrainSearch(Http $http, array $config, Cache $cache): void
         $cached = ['hafas' => $hafas, 'mvv' => $mvv];
         $cache->set($key, $cached);
     }
-    $liste = $nah ? array_merge($cached['mvv'], $cached['hafas']) : array_merge($cached['hafas'], $cached['mvv']);
+    // Züge vor Ersatzbussen, in der Nähe der Karte zuerst - siehe rankTrains().
+    $hafas = OebbHafas::rankTrains($cached['hafas'],
+        $hatOrt ? (float) $nm[1] : null, $hatOrt ? (float) $nm[2] : null);
+    $liste = $nah ? array_merge($cached['mvv'], $hafas) : array_merge($hafas, $cached['mvv']);
     ok(['trains' => $liste, 'cached' => false]);
 }
 
