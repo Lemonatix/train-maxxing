@@ -52,19 +52,49 @@ STOP_BUCKETS = 32  # wie DbDelayArchive::STOP_BUCKETS
 UA = {'User-Agent': 'train-maxxing (+https://github.com/Lemonatix/train-maxxing)'}
 
 
+DATEINAME = re.compile(r'date_(\d{4}-\d\d-\d\d)_hour_(\d\d)')
+
+
 def files_for(tag: date) -> list[str]:
-    """Die Rohdateien eines Tages und die ersten des Folgetags (späte Ankünfte)."""
-    out = []
-    for i, d in enumerate((tag, tag + timedelta(days=1))):
+    """Die Rohdateien eines Tages und die erste des Folgetags (späte Ankünfte).
+
+    NACH DEM NAMEN, NICHT NACH DEM ORDNER. Das Archiv legt eine Datei in den
+    Ordner des Tages, an dem sie hochgeladen wurde: die Abfragen vom 30.11.
+    21-23 Uhr liegen unter day=1, die vom 29.11. 0-1 Uhr unter day=28.
+    Gesucht wird deshalb in den Ordnern vom Vortag bis zwei Tage danach, und
+    genommen wird, was laut Dateiname ("date_2026-11-30_hour_21_22_23")
+    zu diesem Tag gehört - dazu die früheste Datei des Folgetags.
+    """
+    gefunden: dict[str, tuple[date, int]] = {}
+    for i in range(-1, 3):
+        d = tag + timedelta(days=i)
         url = f'{HF}/api/{REPO}/tree/main/raw_data/year%3D{d.year}/month%3D{d.month}/day%3D{d.day}'
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
                 liste = json.load(r)
         except Exception:
             continue
-        pfade = sorted(x['path'] for x in liste if x['path'].endswith('.parquet'))
-        out += pfade if i == 0 else pfade[:1]
-    return out
+        for x in liste:
+            pfad = x['path']
+            m = DATEINAME.search(pfad.rsplit('/', 1)[-1])
+            if pfad.endswith('.parquet') and m:
+                gefunden[pfad] = (date.fromisoformat(m.group(1)), int(m.group(2)))
+    eigene = sorted(p for p, (d, _) in gefunden.items() if d == tag)
+    folge = sorted((h, p) for p, (d, h) in gefunden.items() if d == tag + timedelta(days=1))
+    return eigene + ([folge[0][1]] if folge else [])
+
+
+def stale(tag: date, ausgabe: str) -> bool:
+    """Muss der Tag (neu) gerechnet werden? Ja, wenn es ihn noch nicht gibt
+    oder das Archiv inzwischen andere Dateien für ihn hat - es wird
+    nachgeliefert, und ein früh gerechneter Tag blieb sonst für immer lückenhaft."""
+    try:
+        with open(os.path.join(ausgabe, f'{tag.isoformat()}.json'), encoding='utf8') as f:
+            alt = json.load(f).get('files')
+    except (OSError, ValueError):
+        return True
+    neu = [p.rsplit('/', 1)[-1] for p in files_for(tag)]
+    return bool(neu) and alt != neu
 
 
 def download(pfad: str, ziel: str) -> None:
@@ -191,6 +221,9 @@ def compute_stops(tag: date, plan: dict, aend: dict) -> dict:
 
 
 def main() -> None:
+    # --stale TAG ORDNER: Exit 0, wenn der Tag (neu) gerechnet werden muss.
+    if len(sys.argv) > 3 and sys.argv[1] == '--stale':
+        sys.exit(0 if stale(date.fromisoformat(sys.argv[2]), sys.argv[3]) else 1)
     tag = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date.today() - timedelta(days=1)
     ausgabe = sys.argv[2] if len(sys.argv) > 2 else 'out'
     os.makedirs(ausgabe, exist_ok=True)
@@ -215,7 +248,9 @@ def main() -> None:
             json.dump(faecher.get(fach, {}), f, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(ausgabe, f'{tag.isoformat()}.json'), 'w', encoding='utf8') as f:
         json.dump({'date': tag.isoformat(), 'trains': zuege,
-                   'source': 'Deutsche Bahn (CC BY 4.0) via piebro/deutsche-bahn-data'},
+                   'source': 'Deutsche Bahn (CC BY 4.0) via piebro/deutsche-bahn-data',
+                   # Woraus gerechnet - siehe stale().
+                   'files': [p.rsplit('/', 1)[-1] for p in pfade]},
                   f, ensure_ascii=False, separators=(',', ':'))
     # Gleise der Züge, die an diesem Tag starten (Kennung JJMMTT).
     gfaecher: dict[int, dict] = {}
