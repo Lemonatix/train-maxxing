@@ -49,6 +49,7 @@ require $lib . '/Punctuality.php';
 require $lib . '/DbDelayArchive.php';
 require_once $lib . '/Fleet.php';
 require $lib . '/FleetLearner.php';
+require_once $lib . '/Providers/SwissFare.php';
 require $lib . '/Providers/SwissSiriSx.php';
 require $lib . '/MvgRail.php';
 require $lib . '/Providers/DbApi.php';
@@ -1270,6 +1271,19 @@ $gefragt = [];
 $lerner->tick($mittag + 60);
 pruefe('Derselbe Zug am selben Tag nicht noch einmal', $gefragt, []);
 pruefe('Nachts ruht der Lerner', $lerner->tick($mittag + 11 * 3600)['skipped'] ?? null, 'nachts');
+
+// ---------------------------------------------------------------------
+echo "\nSchweizer Preise (OJP Fare)\n";
+
+$fareAntwort = '<?xml version="1.0" encoding="UTF-8"?><ns2:OJP xmlns="https://www.siri.org.uk/siri" xmlns:ojp="https://www.vdv.de/ojp" xmlns:ns2="http://www.vdv.de/ojp" version="2.0"><ns2:OJPResponse><ns3:ServiceDelivery xmlns:ns3="http://www.siri.org.uk/siri"><ns3:ResponseTimestamp>2026-12-04T11:29:08.933407</ns3:ResponseTimestamp><ns3:ProducerRef>OJP2NOVA</ns3:ProducerRef><ns2:OJPFareDelivery><ns3:ResponseTimestamp>2026-12-04T11:29:08.933407</ns3:ResponseTimestamp><ns3:Status>true</ns3:Status><ns2:FareResult><ns2:Id>ID-54D98F7A-F47C-4E65-A639-1B7E76906972</ns2:Id><ns2:TripFareResult><ns2:FromLegIdRef>1</ns2:FromLegIdRef><ns2:ToLegIdRef>1</ns2:ToLegIdRef><ns2:FareProduct><ns2:FareProductId>84004</ns2:FareProductId><ns2:FareProductName>Sparbillett</ns2:FareProductName><ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef><ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText><ns2:Price>33.40</ns2:Price><ns2:NetPrice>30.69</ns2:NetPrice><ns2:Currency>CHF</ns2:Currency><ns2:VatRate>8.1</ns2:VatRate><ns2:FareClass>firstClass</ns2:FareClass><ns2:RequiredCard>HTA</ns2:RequiredCard></ns2:FareProduct></ns2:TripFareResult><ns2:TripFareResult><ns2:FromLegIdRef>1</ns2:FromLegIdRef><ns2:ToLegIdRef>1</ns2:ToLegIdRef><ns2:FareProduct><ns2:FareProductId>84004</ns2:FareProductId><ns2:FareProductName>Sparbillett</ns2:FareProductName><ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef><ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText><ns2:Price>20.00</ns2:Price><ns2:NetPrice>18.38</ns2:NetPrice><ns2:Currency>CHF</ns2:Currency><ns2:VatRate>8.1</ns2:VatRate><ns2:FareClass>secondClass </ns2:FareClass><ns2:RequiredCard>HTA</ns2:RequiredCard></ns2:FareProduct></ns2:TripFareResult></ns2:FareResult></ns2:OJPFareDelivery></ns3:ServiceDelivery></ns2:OJPResponse></ns2:OJP>';
+pruefe('OJP Fare: je Klasse der Preis, 2. Klasse zuerst, Halbtax erkannt',
+    array_map(static fn($f) => [$f['class'], $f['amount'], $f['currency'], $f['card']], SwissFare::parseFares($fareAntwort)),
+    [[2, 20.0, 'CHF', 'HTA'], [1, 33.4, 'CHF', 'HTA']]);
+$tripAntwort = '<OJP><Trip><Id>a</Id><Leg><TimedLeg><LegBoard><ServiceDeparture><TimetabledTime>2026-12-07T07:32:00Z</TimetabledTime></ServiceDeparture></LegBoard></TimedLeg></Leg></Trip>'
+    . '<Trip><Id>b</Id><Leg><TimedLeg><LegBoard><ServiceDeparture><TimetabledTime>2026-12-07T08:02:00Z</TimetabledTime></ServiceDeparture></LegBoard></TimedLeg></Leg></Trip></OJP>';
+$gewaehlt = SwissFare::pickTrip($tripAntwort, strtotime('2026-12-07T09:02:00+01:00'));
+pruefe('OJP Fare: die Fahrt zur Abfahrt, nicht die frühere', [str_contains($gewaehlt['xml'] ?? '', '<Id>b</Id>'), $gewaehlt['legs'] ?? null], [true, 1]);
+pruefe('OJP Fare: ohne Abo ein leeres EntitlementProducts (sonst 500)', str_contains(SwissFare::fareRequest('<Trip/>', false), '<EntitlementProducts/>'), true);
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
