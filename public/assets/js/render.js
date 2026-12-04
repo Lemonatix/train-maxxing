@@ -7,6 +7,7 @@
  */
 
 import { typeOf } from './data/trains.js';
+import { openInfo } from './info.js';
 import { trainLabel, RouteMap, walkText, journeyKm } from './map.js';
 import { formatDuration, formatTime, formatPrice, priceOrigin, counterValue, fxInfo, comfortOf } from './scoring.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
@@ -2522,6 +2523,9 @@ function renderLegs(journey, entry, state, actions) {
     wrap.append(row);
   }
 
+  // ERKLÄRUNGEN IM INFO-FENSTER statt als Absatz in jeder Karte: hier nur
+  // ein Link, das Fenster zeigt die Zahlen dieser Verbindung obenauf.
+  const notizen = [];
   // Preisherleitung transparent machen - vor allem bei Schätzungen wichtig.
   const price = journey.price;
   if (price && price.estimated && price.perCountry) {
@@ -2540,7 +2544,7 @@ function renderLegs(journey, entry, state, actions) {
       : `Schätzung auf Basis von ${price.distanceKm} km (${parts}). ${abos} ` +
         `Kein Echtpreis verfügbar — verbindlich ist der Ticketshop.`;
 
-    wrap.append(el('p', 'estimate-note', text));
+    notizen.push(text);
   }
 
   // Pünktlichkeitshistorie: eigene Messungen und/oder Betreiber-Baseline.
@@ -2567,7 +2571,13 @@ function renderLegs(journey, entry, state, actions) {
     } else {
       label = 'Pünktlichkeit — eigene Messungen ergänzt um Betreiber-Statistik';
     }
-    wrap.append(el('p', 'estimate-note', label + ' — ' + parts.join(' · ')));
+    notizen.push(label + ' — ' + parts.join(' · '));
+  }
+  if (notizen.length) {
+    const link = el('button', 'info-link', 'ⓘ So ist das gerechnet');
+    link.type = 'button';
+    link.addEventListener('click', (e) => { e.stopPropagation(); openInfo('preise', notizen); });
+    wrap.append(link);
   }
 
   // Welche Strecken diese Verbindung befährt — die Grundlage der
