@@ -1320,8 +1320,15 @@ final class OebbHafas
                 }
             }
 
-            $depTime = $this->hafasTime($baseDate, $dep['dTimeR'] ?? $dep['dTimeS'] ?? null, $dep['dTZOffset'] ?? null);
-            $arrTime = $this->hafasTime($baseDate, $arr['aTimeR'] ?? $arr['aTimeS'] ?? null, $arr['aTZOffset'] ?? null);
+            // PLAN UND IST GETRENNT. Bisher stand hier "Ist, sonst Plan" als
+            // Planzeit: Singen-Erzingen begann um 18:32 (Plan der Verbindung),
+            // der IC 281 darin aber um 18:41 (seine Ist-Zeit) - ohne dass
+            // irgendwo stand, dass er neun Minuten zu spät ist. Und der
+            // Umstieg in Schaffhausen sah nach Fahrplan aus.
+            $depTime = $this->hafasTime($baseDate, $dep['dTimeS'] ?? $dep['dTimeR'] ?? null, $dep['dTZOffset'] ?? null);
+            $arrTime = $this->hafasTime($baseDate, $arr['aTimeS'] ?? $arr['aTimeR'] ?? null, $arr['aTZOffset'] ?? null);
+            $depReal = isset($dep['dTimeR']) ? $this->hafasTime($baseDate, $dep['dTimeR'], $dep['dTZOffset'] ?? null) : null;
+            $arrReal = isset($arr['aTimeR']) ? $this->hafasTime($baseDate, $arr['aTimeR'], $arr['aTZOffset'] ?? null) : null;
 
             if ($type === 'JNY') {
                 $jny  = $sec['jny'] ?? [];
@@ -1357,6 +1364,11 @@ final class OebbHafas
                     'stops'        => $stops,
                     'departure'    => $depTime,
                     'arrival'      => $arrTime,
+                    'departureReal' => $depReal,
+                    'arrivalReal'  => $arrReal,
+                    // Verspätung bei der Abfahrt, wie bei der DB (mergeLegFlags).
+                    'delay'        => $depReal !== null && $depTime !== null
+                        ? (int) round((strtotime($depReal) - strtotime($depTime)) / 60) : null,
                     'durationMin'  => $this->diffMinutes($depTime, $arrTime),
                     // Auch der Zug, der zwar fährt, aber am EIGENEN Ein- oder
                     // Ausstieg nicht hält, fällt für diese Reise aus. Genau so
@@ -1365,6 +1377,9 @@ final class OebbHafas
                     'cancelled'    => (bool) ($jny['isCncl'] ?? false)
                         || !empty($dep['dCncl']) || !empty($arr['aCncl']),
                 ];
+                // Ohne Ist-Zeit fehlt das Feld, wie bei den anderen Quellen.
+                $legs[count($legs) - 1] = array_filter($legs[count($legs) - 1], static fn($v) => $v !== null)
+                    + ['from' => null, 'to' => null];
             } else {
                 // Alles außer einer Fahrt ist ein Weg zu Fuß: WALK, TRSF,
                 // aber auch seltenere Typen wie DEVI oder KISS. Sie hier
@@ -1898,10 +1913,18 @@ final class OebbHafas
                 'country'   => strtolower((string) ($loc['countryCodeL'][0] ?? '')),
                 'lat'       => isset($loc['crd']['y']) ? $loc['crd']['y'] / 1000000 : null,
                 'lon'       => isset($loc['crd']['x']) ? $loc['crd']['x'] / 1000000 : null,
-                'arrival'   => $this->hafasTime($baseDate, $s['aTimeR'] ?? $s['aTimeS'] ?? null, $s['aTZOffset'] ?? null),
-                'departure' => $this->hafasTime($baseDate, $s['dTimeR'] ?? $s['dTimeS'] ?? null, $s['dTZOffset'] ?? null),
+                // Plan und Ist getrennt, wie im Zuglauf (journeyDetails).
+                'arrival'   => $this->hafasTime($baseDate, $s['aTimeS'] ?? $s['aTimeR'] ?? null, $s['aTZOffset'] ?? null),
+                'departure' => $this->hafasTime($baseDate, $s['dTimeS'] ?? $s['dTimeR'] ?? null, $s['dTZOffset'] ?? null),
+                'arrivalReal'   => isset($s['aTimeR']) ? $this->hafasTime($baseDate, $s['aTimeR'], $s['aTZOffset'] ?? null) : null,
+                'departureReal' => isset($s['dTimeR']) ? $this->hafasTime($baseDate, $s['dTimeR'], $s['dTZOffset'] ?? null) : null,
                 'platform'  => $s['dPltfS']['txt'] ?? $s['aPltfS']['txt'] ?? null,
             ];
+            foreach (['arrivalReal', 'departureReal'] as $k) {
+                if ($out[count($out) - 1][$k] === null) {
+                    unset($out[count($out) - 1][$k]);
+                }
+            }
         }
         return $out;
     }
