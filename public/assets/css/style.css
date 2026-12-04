@@ -4024,6 +4024,9 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .bp__day-name { font-size: 0.72rem; }
 .bp__day-price { font-family: var(--font-mono); font-size: 0.86rem; font-weight: 600; }
 
+/* Gleis aus dem Fahrplan der letzten Tage (Rückfall): gedämpft, gestrichelt. */
+.leg__platform.is-planned { opacity: 0.75; border-style: dashed; }
+
 /* Wetter am Ziel, Warnungen an Ziel und Umstiegen (Bright Sky / DWD). */
 .wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
 .wx__line { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-dim); font-size: 0.86rem; }
