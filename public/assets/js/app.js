@@ -19,6 +19,7 @@ import { initWorks } from './works.js';
 import { LiveTracker } from './live.js';
 import { setupAutocomplete, renderFavoriteChips, isStation } from './autocomplete.js';
 import { places } from './favorites.js';
+import { setupInfoButton } from './info.js';
 import { initBoard } from './board.js';
 import { trips, isPast, tripKey } from './trips.js';
 import { initTrips } from './tripsView.js';
@@ -235,6 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Theme so früh wie möglich anwenden, damit die Karte gleich die
   // passende Kachel-Quelle wählt und kein Flash entsteht.
   setupTheme();
+  setupInfoButton();
   // Eine geteilte Suche aus der URL hat Vorrang vor gespeicherten Werten.
   const shared = applyShareUrl();
   map = new RouteMap($('#map'));
@@ -453,6 +455,13 @@ function setupTabs() {
         loadSequence,
         canRun,
         loadRun,
+        // Gemerkte Reisen als Ebene auf der Live-Karte.
+        showOnMap: (journeys) => {
+          map?.setSavedTrips(journeys);
+          if (journeys) showLiveMap();
+          else tripsView?.activate();
+        },
+        savedOnMap: () => Boolean(map?.saved),
       });
       tripsView.activate();
     } else {
@@ -2665,7 +2674,13 @@ async function loadBestPrices() {
       travelClass: state.travelClass, discounts: state.discounts, products: state.products,
     });
     const iv = (res.intervals || []).filter((x) => typeof x.amount === 'number');
-    if (iv.length < 2) return;
+    if (iv.length < 2) {
+      // Heute fast vorbei oder nichts zu holen: Andere Tage gehen trotzdem.
+      if (res.ok === false) return;
+      box.append(flexibleDays());
+      box.hidden = false;
+      return;
+    }
 
     const min = Math.min(...iv.map((x) => x.amount));
     const max = Math.max(...iv.map((x) => x.amount));
@@ -2706,10 +2721,79 @@ async function loadBestPrices() {
       bars.append(b);
     }
     box.append(bars);
+    box.append(flexibleDays());
     box.hidden = false;
   } catch {
     // Bestpreise sind Beiwerk.
   }
+}
+
+/**
+ * FLEXIBEL? Der günstigste Preis an den Tagen um den Reisetag.
+ *
+ * Erst auf Knopfdruck: sieben Tage sind sieben Anfragen bei der DB. Je drei
+ * gleichzeitig, vergangene Tage fallen weg. Ein Tipp auf einen Tag sucht
+ * dort neu.
+ */
+function flexibleDays() {
+  const wrap = document.createElement('div');
+  wrap.className = 'bp__days';
+  const knopf = document.createElement('button');
+  knopf.type = 'button';
+  knopf.className = 'btn btn--ghost bp__days-btn';
+  knopf.textContent = 'Flexibel? Andere Tage vergleichen';
+  wrap.append(knopf);
+
+  knopf.addEventListener('click', async () => {
+    knopf.disabled = true;
+    knopf.textContent = 'Lade Preise der Tage …';
+    const heute = localDateTime(Date.now()).date;
+    const tage = [-3, -2, -1, 0, 1, 2, 3]
+      .map((d) => { const t = new Date(`${state.date}T12:00:00`); t.setDate(t.getDate() + d); return localDateTime(t.getTime()).date; })
+      .filter((t) => t >= heute);
+    const ergebnis = new Map();
+    const frage = async (tag) => {
+      try {
+        const res = await api.bestPrices({
+          from: state.from.id, to: state.to.id, date: tag,
+          travelClass: state.travelClass, discounts: state.discounts, products: state.products,
+        });
+        const p = (res.intervals || []).map((x) => x.amount).filter((v) => typeof v === 'number');
+        ergebnis.set(tag, p.length ? Math.min(...p) : null);
+      } catch { ergebnis.set(tag, null); }
+    };
+    for (let i = 0; i < tage.length; i += 3) await Promise.all(tage.slice(i, i + 3).map(frage));
+
+    const preise = [...ergebnis.values()].filter((v) => v != null);
+    if (!preise.length) { knopf.textContent = 'Für die anderen Tage nennt die DB keine Preise.'; return; }
+    const min = Math.min(...preise);
+    const leiste = document.createElement('div');
+    leiste.className = 'bp__dayrow';
+    for (const tag of tage) {
+      const v = ergebnis.get(tag);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bp__day' + (tag === state.date ? ' is-current' : '') + (v === min ? ' is-best' : '');
+      const d = new Date(`${tag}T12:00:00`);
+      const kopf = document.createElement('span');
+      kopf.className = 'bp__day-name';
+      kopf.textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+      const preis = document.createElement('span');
+      preis.className = 'bp__day-price';
+      preis.textContent = v == null ? '–' : `${v.toFixed(0)} €`;
+      b.append(kopf, preis);
+      b.disabled = v == null;
+      b.title = v == null ? 'Kein Preis' : `ab ${v.toFixed(2).replace('.', ',')} € — antippen, um an diesem Tag zu suchen`;
+      b.addEventListener('click', () => {
+        state.date = tag;
+        $('#date').value = tag;
+        runSearch();
+      });
+      leiste.append(b);
+    }
+    wrap.replaceChildren(leiste);
+  });
+  return wrap;
 }
 
 // ======================================================================
