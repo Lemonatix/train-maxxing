@@ -5455,6 +5455,18 @@ details.is-opening[open] > :not(summary) {
   from { opacity: 0; }
 }
 
+/* TELEFON: kürzer und ohne Verzögerung. Safari rechnet beim Animieren der
+   Höhe in jedem Bild das Layout des ganzen Streckenverlaufs neu; zusammen
+   mit der verzögerten Einblendung kamen Zwischenhalte und Farbbalken auf
+   dem iPhone sichtbar hinterher. */
+@media (pointer: coarse) {
+  details { --open-ms: 260ms; --close-ms: 200ms; }
+  details.journey__details { --open-ms: 320ms; --close-ms: 240ms; }
+  details.is-opening[open] > :not(summary) {
+    animation: tm-reveal 160ms ease-out both;
+  }
+}
+
 /* Das Dreieck vor den Aufklappern dreht sich, statt umzuspringen - im
    selben Takt wie die Höhe. */
 :is(.journey__details, details.section) > summary { list-style: none; }
