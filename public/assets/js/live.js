@@ -765,6 +765,7 @@ ${url.href}`);
     this.alerted = new Map();
     this.alertBaseline = true;
     this.shareState = null;
+    this.panelLeg = null;
     this.panel.hidden = false;
 
     // Route sofort zeichnen, ohne auf die Echtzeitdaten zu warten.
@@ -800,6 +801,7 @@ ${url.href}`);
     this.disablePush();
     this.journey = null;
     this.legs = [];
+    this.panelLeg = null;
     this.map?.setTrackedRoute(null);
     this.panel.hidden = true;
     this.panel.replaceChildren();
@@ -1622,6 +1624,25 @@ ${url.href}`);
       } : null,
       position: this.trainPosition(),
     });
+
+    // DAS ZUGFENSTER gleich mit aufmachen - wie beim Antippen des Punkts.
+    // Einmal je Zug: zu Beginn der Verfolgung (vor der Abfahrt der erste
+    // Zug) und nach jedem Umstieg. Wer es schließt, hat bis zum nächsten
+    // Zug Ruhe.
+    const fuers = current || this.legs.find((e) => Date.parse(e.leg.departureReal || e.leg.departure || '') > Date.now());
+    if (fuers && fuers.leg !== this.panelLeg) {
+      this.panelLeg = fuers.leg;
+      const l = fuers.leg;
+      this.onTrainChange?.({
+        jid: fuers.jid || null,
+        category: l.category || '',
+        trainNumber: l.trainNumber || '',
+        name: l.name || '',
+        direction: l.direction || l.to?.name || '',
+        line: l.line || '',
+        leg: l,
+      });
+    }
   }
 
   /**
