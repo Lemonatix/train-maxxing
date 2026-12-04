@@ -3803,6 +3803,25 @@ function mergePrices(array &$journeys, array $priced): int
  *
  * Zugeordnet wird über die Zugnummer, ersatzweise über die Gattung.
  */
+/**
+ * Derselbe Halt in zwei Quellen? Über die Nummer (ohne führende Nullen),
+ * sonst über die Lage (bis 1 km - ein Bahnhof hat mehrere Koordinaten),
+ * zuletzt über den Namen. Ohne jeden Anhaltspunkt: nein.
+ */
+function sameStopPlace(array $a, array $b): bool
+{
+    $id = static fn(array $s): string => ltrim(preg_replace('/\D/', '', (string) ($s['id'] ?? '')) ?? '', '0');
+    if ($id($a) !== '' && $id($a) === $id($b)) {
+        return true;
+    }
+    if (is_numeric($a['lat'] ?? null) && is_numeric($a['lon'] ?? null) && is_numeric($b['lat'] ?? null) && is_numeric($b['lon'] ?? null)) {
+        $kx = cos(deg2rad((float) $a['lat']));
+        return hypot(((float) $a['lat'] - (float) $b['lat']) * 111320, ((float) $a['lon'] - (float) $b['lon']) * 111320 * $kx) < 1000;
+    }
+    $name = static fn(array $s): string => mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', (string) ($s['name'] ?? '')) ?? '');
+    return $name($a) !== '' && $name($a) === $name($b);
+}
+
 function mergeLegFlags(array &$legs, array $dbLegs): void
 {
     $byNumber = [];
@@ -3858,9 +3877,16 @@ function mergeLegFlags(array &$legs, array $dbLegs): void
             $legs[$i]['operator'] = $match['operator'];
         }
 
-        // Echtzeit übernehmen, wenn die DB welche hat.
-        foreach (['departureReal', 'arrivalReal', 'delay'] as $k) {
-            if (($match[$k] ?? null) !== null) {
+        // Echtzeit übernehmen, wenn die DB welche hat - aber nur für ein
+        // Ende, an dem auch der DB-Abschnitt beginnt bzw. endet. Die DB
+        // bietet zum selben Zug gern einen anderen Weg an: ICE 562 München
+        // -> Ulm und dort umsteigen, ankommend 17:02 statt 17:10 - das passte
+        // zur Verbindung, und die Ankunft in Ulm (ist 16:20) stand dann
+        // grün als Ankunft in Stuttgart da.
+        $gleichAb = sameStopPlace($leg['from'] ?? [], $match['from'] ?? []);
+        $gleichAn = sameStopPlace($leg['to'] ?? [], $match['to'] ?? []);
+        foreach (['departureReal' => $gleichAb, 'arrivalReal' => $gleichAn, 'delay' => $gleichAb] as $k => $gilt) {
+            if ($gilt && ($match[$k] ?? null) !== null) {
                 $legs[$i][$k] = $match[$k];
             }
         }
@@ -3875,7 +3901,7 @@ function mergeLegFlags(array &$legs, array $dbLegs): void
         if (!empty($match['amenities'])) {
             $legs[$i]['amenities'] = $match['amenities'];
         }
-        if (!empty($match['stationNotes'])) {
+        if (!empty($match['stationNotes']) && $gleichAb && $gleichAn) {
             $legs[$i]['stationNotes'] = $match['stationNotes'];
         }
         // Zweite Quelle für die Live-Verfolgung: kennt HAFAS für die
