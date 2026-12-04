@@ -273,6 +273,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (journey?.arrivalReal) trips.noteArrival(tripKey(journey), journey.arrivalReal);
   };
   live.onShowMap = () => showLiveMap();
+  // Ab dem Start der Verfolgung (und nach jedem Umstieg) steht das Fenster
+  // des Zuges offen, das sonst erst ein Tipp auf den Punkt öffnet.
+  // Ohne jid (U-Bahn, Bus, DB-Abschnitte) holt es den Lauf über den Abschnitt.
+  live.onTrainChange = (t) => showTrainDetails({ ...t, jid: t.jid || TRACKED_JID });
 
   setupTabs();
   setupMode();
