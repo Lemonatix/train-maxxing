@@ -30,7 +30,10 @@ const listeners = new Set();
 
 /** Nur, was Anzeige und Verfolgung brauchen. Wie shareSlim() im Backend. */
 const JOURNEY_KEYS = ['id', 'departure', 'arrival', 'departureReal', 'arrivalReal', 'durationMin',
-  'changes', 'countries', 'legs', 'source', 'trains', 'price', 'co2'];
+  'changes', 'countries', 'legs', 'source', 'trains', 'price', 'co2',
+  // Für dieselbe Karte wie in der Trefferliste: Buchungslinks und
+  // Pünktlichkeit der Züge (Abzeichen und Reiter "Pünktlichkeit").
+  'shops', 'history'];
 const LEG_KEYS = ['mode', 'kind', 'jid', 'dbJourneyId', 'category', 'categoryName', 'line', 'trainNumber',
   'name', 'direction', 'operator', 'from', 'to', 'stops', 'departure', 'arrival', 'departureReal',
   'arrivalReal', 'durationMin', 'cancelled', 'transferMin', 'distance',
@@ -39,7 +42,9 @@ const LEG_KEYS = ['mode', 'kind', 'jid', 'dbJourneyId', 'category', 'categoryNam
   'changesPlace', 'durationEstimated', 'distanceEstimated',
   // Baureihe (Wagenreihung oder gelernt): ohne sie fehlte in den Reisen
   // das "ICE 4" am Zug, das die Trefferliste zeigte.
-  'series', 'seriesName', 'seriesLearned', 'transferWalkSec'];
+  'series', 'seriesName', 'seriesLearned', 'transferWalkSec',
+  // Auslastungsprognose der DB, für das Abzeichen auf der Karte.
+  'occupancy'];
 
 // `private`: Koordinaten einer Person, siehe hereLocation() in app.js.
 const LOC_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'country', 'private'];
