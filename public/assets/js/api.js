@@ -209,6 +209,18 @@ export const api = {
     }, opts),
 
   /**
+   * Schweizer Echtpreis (OJP Fare) für den Schweizer Teil einer Verbindung:
+   * von/bis UIC-Nummer, Abfahrt dort, mit oder ohne Halbtax.
+   */
+  swissFare: (params, opts) =>
+    call('chfare', {
+      from: params.from,
+      to: params.to,
+      dep: params.dep,
+      halbtax: params.halbtax ? '1' : '',
+    }, opts),
+
+  /**
    * Abfahrts- oder Ankunftstafel. lat/lon helfen dem Server, in München die
    * MVG-Haltestellen des Bahnhofs zu finden.
    */
