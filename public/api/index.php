@@ -129,6 +129,7 @@ require __DIR__ . '/lib/Punctuality.php';
 require __DIR__ . '/lib/DbDelayArchive.php';
 require __DIR__ . '/lib/Fleet.php';
 require __DIR__ . '/lib/FleetLearner.php';
+require __DIR__ . '/lib/DelfiData.php';
 require __DIR__ . '/lib/Health.php';
 require __DIR__ . '/lib/Walks.php';
 require __DIR__ . '/lib/StationWalks.php';
@@ -860,6 +861,57 @@ function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, s
         return $eigene;
     }
     return DbDelayArchive::merge($eigene, $archiv);
+}
+
+/**
+ * DELFI-Sollfahrplan (bin/delfi_import.py): fehlende Gleise nach Zugnummer
+ * und Koordinate, und an Umstiegen die Gehzeit von Gleis zu Gleis aus dem
+ * offiziellen Wegenetz des Bahnhofs - als transferWalkSec am abgehenden
+ * Zug. Die App zieht sie statt pauschaler zwei Minuten vom Puffer ab.
+ */
+function withDelfi(array $journeys): array
+{
+    $delfi = new DelfiData(__DIR__ . '/data/delfi');
+    if (!$delfi->isAvailable()) {
+        return $journeys;
+    }
+    $ort = static fn($o): ?array => is_numeric($o['lat'] ?? null) && is_numeric($o['lon'] ?? null)
+        ? [(float) $o['lat'], (float) $o['lon']] : null;
+    foreach ($journeys as $i => $j) {
+        $vorher = null; // Index des letzten Zuges
+        foreach ($j['legs'] ?? [] as $k => $l) {
+            if (($l['mode'] ?? '') !== 'train') {
+                continue;
+            }
+            foreach (['from', 'to'] as $seite) {
+                $p = $ort($l[$seite] ?? null);
+                if ($p !== null && trim((string) ($l[$seite]['platform'] ?? '')) === '') {
+                    $gl = $delfi->platform((string) ($l['trainNumber'] ?? ''), $p[0], $p[1]);
+                    if ($gl !== null) {
+                        $journeys[$i]['legs'][$k][$seite]['platform'] = $gl;
+                        $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'delfi';
+                    }
+                }
+            }
+            if ($vorher !== null) {
+                $an = $journeys[$i]['legs'][$vorher]['to'] ?? [];
+                $ab = $journeys[$i]['legs'][$k]['from'] ?? [];
+                $pa = $ort($an);
+                $pb = $ort($ab);
+                $glA = trim((string) ($an['platform'] ?? ''));
+                $glB = trim((string) ($ab['platform'] ?? ''));
+                if ($pa !== null && $pb !== null && $glA !== '' && $glB !== ''
+                    && hypot(($pa[0] - $pb[0]) * 111320, ($pa[1] - $pb[1]) * 75000) < 400) {
+                    $w = $delfi->walk($pa[0], $pa[1], $glA, $glB);
+                    if ($w !== null) {
+                        $journeys[$i]['legs'][$k]['transferWalkSec'] = $w['seconds'];
+                    }
+                }
+            }
+            $vorher = $k;
+        }
+    }
+    return $journeys;
 }
 
 /**
@@ -2160,7 +2212,7 @@ function shareSlim(array $j): array
     $legKeys = ['mode', 'kind', 'jid', 'dbJourneyId', 'category', 'categoryName', 'line', 'trainNumber',
         'name', 'direction', 'operator', 'from', 'to', 'stops', 'departure', 'arrival', 'departureReal',
         'arrivalReal', 'durationMin', 'cancelled', 'geometry', 'changesPlace', 'transferMin',
-        'distance', 'durationEstimated', 'distanceEstimated', 'series', 'seriesName', 'seriesLearned'];
+        'distance', 'durationEstimated', 'distanceEstimated', 'series', 'seriesName', 'seriesLearned', 'transferWalkSec'];
     $out = array_intersect_key($j, array_flip($journeyKeys));
     $out['legs'] = [];
     foreach ($j['legs'] as $leg) {
@@ -2517,6 +2569,9 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         // review=1 auch die übrigen, für die Prüfung.
         'walk' => stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to,
             ($_GET['review'] ?? '') === '1', $a !== null && $a === $b),
+        // Gehzeit laut offiziellem Wegenetz des Bahnhofs (DELFI), wo es eins
+        // gibt - ohne gezeichneten Weg, nur die Minuten.
+        'delfiWalk' => (new DelfiData(__DIR__ . '/data/delfi'))->walk($lat, $lon, $from, $to),
         // Wie die beiden Enden heißen, wenn eins eine U-Bahn war: "U4/U5"
         // statt einer Gleisnummer, die es nicht gibt.
         'walkNames' => $walkNames,
@@ -2996,8 +3051,10 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     // Stuttgart-Singen einmal etwas und einmal nicht.
     $journeys = shareTrainFacts($journeys, $cache);
 
-    // Fehlt ein Gleis, das planmäßige der letzten Tage aus dem DB-Archiv.
+    // Fehlt ein Gleis, das planmäßige der letzten Tage aus dem DB-Archiv,
+    // dann aus dem DELFI-Sollfahrplan. Danach die Gehzeit von Gleis zu Gleis.
     $journeys = withArchivePlatforms($http, $config, $cache, $journeys);
+    $journeys = withDelfi($journeys);
 
     // --- 5. Abos anwenden bzw. schätzen ------------------------------
     foreach ($journeys as $i => $j) {
