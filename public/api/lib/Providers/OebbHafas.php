@@ -999,13 +999,42 @@ final class OebbHafas
      * @param string $date YYYY-MM-DD - der Betriebstag, an dem der Zug fährt
      * @return array{ok:bool,error:?string,data:array}
      */
-    public function trainSearch(string $query, string $date, int $max = 100): array
+    /**
+     * Züge nach Name oder Nummer (JourneyMatch).
+     *
+     * ZEITFENSTER: Mit `$ab` fragt HAFAS nur die Fahrten von da bis zum Ende
+     * des Tages. Ohne Fenster kam der ganze Tag samt Läufen vom Vortag, die
+     * über Mitternacht reichen - bei "RE 3" über tausend, und die Liste
+     * zeigte die Ersatzbusse der Nacht bis zum nächsten Morgen.
+     *
+     * ALLE TREFFER: HAFAS antwortet unsortiert, mit niederländischen RE3,
+     * RE30 bis RE38 und Ersatzbussen. Gekürzt wurde früher VOR dem genauen
+     * Filter - der RE 3 Ulm-Lindau stand an Stelle 215 und fiel weg. Jetzt
+     * wird erst gefiltert; sortiert und gekürzt wird in rankTrains().
+     *
+     * @param int|null $ab Unix-Zeit, ab der die Fahrten interessieren
+     */
+    public function trainSearch(string $query, string $date, ?int $ab = null): array
     {
-        $res = $this->call('JourneyMatch', [
-            'input'  => $query,
-            'date'   => str_replace('-', '', $date),
-            'onlyRT' => false,
-        ]);
+        $req = ['input' => $query, 'onlyRT' => false];
+        $tz = new DateTimeZone('Europe/Berlin');
+        $tag = str_replace('-', '', $date);
+        if ($ab !== null) {
+            $von = (new DateTimeImmutable('@' . $ab))->setTimezone($tz);
+            $req += [
+                'dateB' => $von->format('Ymd'), 'timeB' => $von->format('His'),
+                'dateE' => $tag, 'timeE' => '235959',
+            ];
+        } else {
+            $req['date'] = $tag;
+        }
+        $res = $this->call('JourneyMatch', $req);
+        // Nichts im Fenster: dann den ganzen Tag. Ein Zug, der heute früh
+        // schon gefahren ist, steht so blass als "vorbei" da - statt der
+        // falschen Auskunft, heute fahre kein ICE 690.
+        if ($ab !== null && (!$res['ok'] ? str_contains((string) $res['error'], 'Nothing found') : false)) {
+            return $this->trainSearch($query, $date);
+        }
         if (!$res['ok']) {
             return $res;
         }
@@ -1020,10 +1049,23 @@ final class OebbHafas
             $stops = $jny['stopL'] ?? [];
             $erster = $stops[0] ?? null;
             $letzter = $stops !== [] ? $stops[count($stops) - 1] : null;
-            $tag = (string) ($jny['date'] ?? str_replace('-', '', $date));
+            $tagJ = (string) ($jny['date'] ?? $tag);
             $jid = (string) ($jny['jid'] ?? '');
             if ($jid === '' || $erster === null) {
                 continue;
+            }
+            $an = $this->hafasTime($tagJ, $letzter['aTimeS'] ?? null, $letzter['aTZOffset'] ?? null);
+            // Schon angekommen, bevor das Fenster beginnt: vorbei.
+            if ($ab !== null && $an !== null && strtotime($an) < $ab) {
+                continue;
+            }
+            // Wo der Lauf hält (Anfang und Ende), für "in der Nähe zuerst".
+            $punkte = [];
+            foreach ($stops as $st) {
+                $crd = $locL[$st['locX'] ?? -1]['crd'] ?? null;
+                if (isset($crd['x'], $crd['y'])) {
+                    $punkte[] = [round($crd['y'] / 1e6, 3), round($crd['x'] / 1e6, 3)];
+                }
             }
             $out[] = [
                 'jid'         => $jid,
@@ -1034,14 +1076,56 @@ final class OebbHafas
                 'direction'   => (string) ($jny['dirTxt'] ?? ($locL[$letzter['locX'] ?? -1]['name'] ?? '')),
                 'from'        => (string) ($locL[$erster['locX'] ?? -1]['name'] ?? ''),
                 'to'          => (string) ($locL[$letzter['locX'] ?? -1]['name'] ?? ''),
-                'departure'   => $this->hafasTime($tag, $erster['dTimeS'] ?? null, $erster['dTZOffset'] ?? null),
-                'arrival'     => $this->hafasTime($tag, $letzter['aTimeS'] ?? null, $letzter['aTZOffset'] ?? null),
+                'departure'   => $this->hafasTime($tagJ, $erster['dTimeS'] ?? null, $erster['dTZOffset'] ?? null),
+                'arrival'     => $an,
+                'pts'         => $punkte,
             ];
-            if (count($out) >= $max) {
-                break;
-            }
         }
-        return ['ok' => true, 'error' => null, 'data' => self::exactTrains($out, $query)];
+        $genau = self::exactTrains($out, $query);
+        if ($genau === [] && $ab !== null) {
+            return $this->trainSearch($query, $date);
+        }
+        return ['ok' => true, 'error' => null, 'data' => $genau];
+    }
+
+    /**
+     * Reihenfolge und Länge der Trefferliste.
+     *
+     * Erst die Züge, dann die Busse: "Bus RE3" ist ein Ersatzverkehr, wer
+     * "RE 3" sucht, meint meist den Zug. Dann, wenn die Karte irgendwo
+     * steht, die Läufe in der Nähe - in 50-km-Stufen, damit innerhalb einer
+     * Gegend die Abfahrtszeit zählt. Zuletzt nach Abfahrt. Die Koordinaten
+     * (`pts`) braucht nur diese Sortierung; sie gehen nicht hinaus.
+     *
+     * @param array<int,array> $trains
+     * @return array<int,array>
+     */
+    public static function rankTrains(array $trains, ?float $lat, ?float $lon, int $max = 100): array
+    {
+        $bus = static fn (array $t): int => (int) (strcasecmp((string) ($t['category'] ?? ''), 'Bus') === 0
+            || stripos((string) ($t['name'] ?? ''), 'Bus ') === 0);
+        $stufe = static function (array $t) use ($lat, $lon): int {
+            if ($lat === null || $lon === null || empty($t['pts'])) {
+                return 0;
+            }
+            $min = INF;
+            foreach ($t['pts'] as [$y, $x]) {
+                $dy = ($y - $lat) * 111.0;
+                $dx = ($x - $lon) * 111.0 * cos(deg2rad($lat));
+                $min = min($min, sqrt($dx * $dx + $dy * $dy));
+            }
+            return (int) floor($min / 50);
+        };
+        $schluessel = [];
+        foreach ($trains as $i => $t) {
+            $schluessel[$i] = [$bus($t), $stufe($t), (string) ($t['departure'] ?? '')];
+        }
+        uksort($trains, static fn ($a, $b) => $schluessel[$a] <=> $schluessel[$b]);
+        $liste = array_slice(array_values($trains), 0, $max);
+        return array_map(static function (array $t) {
+            unset($t['pts']);
+            return $t;
+        }, $liste);
     }
 
     /**
