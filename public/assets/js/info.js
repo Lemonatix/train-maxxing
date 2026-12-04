@@ -22,7 +22,7 @@ const ABSCHNITTE = [
     'Gibt es noch keine Messungen, steht eine Näherung aus der Jahresstatistik des Betreibers da – das steht dann dabei.',
   ]],
   ['umstieg', 'Klappt der Umstieg?', [
-    'Die Umsteigezeit minus zwei Minuten für den Weg ist der Puffer. Mit Tageswerten zählt, an wie vielen der letzten Tage der ankommende Zug weniger als diesen Puffer zu spät war.',
+    'Die Umsteigezeit minus den Weg ist der Puffer. Den Weg von Gleis zu Gleis kennt das Wegenetz des Bahnhofs (DELFI) für rund 3000 Bahnhöfe, nach deinem Gehtempo; sonst zählen pauschal zwei Minuten. Mit Tageswerten zählt, an wie vielen der letzten Tage der ankommende Zug weniger als diesen Puffer zu spät war.',
     'Ohne Tageswerte: Verspätungen fallen grob exponentiell ab – aus der Pünktlichkeitsquote folgt, wie oft der Puffer nicht reicht.',
     'An deutschen Bahnhöfen zählt die Ankunftsverspätung des Zuges an genau diesem Bahnhof an den letzten 14 Tagen (DB-Archiv) – ein Zug kann unterwegs aufholen. Sonst die Verspätung an seinem Ziel. Eine Schätzung, keine Vorhersage.',
   ]],
@@ -42,7 +42,7 @@ const ABSCHNITTE = [
     'Beim Aufklappen einer Verbindung steht das Wetter am Ziel zur Ankunft – die Vorhersage des Deutschen Wetterdienstes, bis zehn Tage voraus. Amtliche Warnungen vor Sturm, Schnee, Glätte, Starkregen oder Gewitter an Ziel und Umstiegen stehen darunter: Das sind die häufigsten Wetter-Gründe für Störungen im Bahnverkehr.',
   ]],
   ['quellen', 'Datenquellen', [
-    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Abfahrtstafeln: DB OpenBoards. Wetter: Deutscher Wetterdienst über Bright Sky. Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
+    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Abfahrtstafeln: DB OpenBoards. Wetter: Deutscher Wetterdienst über Bright Sky. Wege im Bahnhof und Gleise nach Jahresfahrplan: DELFI e.V. (CC BY 4.0). Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
   ]],
 ];
 
