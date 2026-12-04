@@ -895,6 +895,23 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nSchweizer Teil einer Verbindung');
+{
+  const { swissPart } = await import('../public/assets/js/render.js');
+  const ec = { mode: 'train', from: { id: '8000261', name: 'München Hbf', country: 'de' }, departure: '2026-12-07T10:48:00+01:00',
+    to: { id: '8503000', name: 'Zürich HB', country: 'ch' },
+    stops: [{ id: '8000177', name: 'Lindau-Reutin', country: 'de', departure: '2026-12-07T12:50:00+01:00' },
+      { id: '8506121', name: 'St. Margrethen SG', country: 'ch', departure: '2026-12-07T13:10:00+01:00' },
+      { id: '8503000', name: 'Zürich HB', country: 'ch', departure: null }] };
+  pruefe('EC München-Zürich: ab dem ersten Schweizer Halt',
+    swissPart({ legs: [ec] }), { from: '8506121', to: '8503000', dep: '2026-12-07T13:10:00+01:00',
+      fromName: 'St. Margrethen SG', toName: 'Zürich HB', whole: false });
+  const ic = { mode: 'train', from: { id: '8503000', name: 'Zürich HB' }, to: { id: '8507000', name: 'Bern' }, departure: '2026-12-07T09:02:00+01:00', stops: [] };
+  pruefe('ganz in der Schweiz: ganze Fahrt', swissPart({ legs: [ic] })?.whole, true);
+  pruefe('ohne Schweiz: nichts', swissPart({ legs: [{ ...ec, to: { id: '8000105' }, stops: [] }] }), null);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nReisen merken - dieselbe Fahrt wiedererkennen');
 {
   const { tripKey } = await import('../public/assets/js/trips.js');
