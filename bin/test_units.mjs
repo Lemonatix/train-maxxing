@@ -876,6 +876,17 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
   pruefe('laut Echtzeit schon weg: sicher weg', missChance(reise(mitEchtzeit, 0.9), mitEchtzeit).chance, 1);
   pruefe('ohne Statistik keine Schätzung', missChance({ legs: [ec, ir(8)] }, ir(8)), null);
 
+  // Am Ziel pünktlich, am Umstiegsbahnhof Z (EVA 8000013) oft 10 min zu spät.
+  const tag = (d, v) => ({ d: `2026-11-${d}`, v });
+  const zielGut = [tag(10, 0), tag(11, 0), tag(12, 1), tag(13, 0)];
+  const haltSchlecht = [tag(10, 10), tag(11, 12), tag(12, 2), tag(13, 11)];
+  const mitHalt = (stops) => ({ legs: [{ ...ec, to: { id: '08000013' } }, ir(8)],
+    history: { 'EC 98': { rate: 0.9, days: zielGut, stops } } });
+  const mc = (j) => missChance(j, j.legs[1]);
+  pruefe('Tage am Umstiegsbahnhof zählen vor den Tagen am Ziel',
+    [mc(mitHalt({ 8000013: haltSchlecht })).days, mc(mitHalt({})).days],
+    [{ n: 4, ok: 1, atStop: true }, { n: 4, ok: 4, atStop: false }]);
+
   const r = reise(ir(8), 0.6);
   pruefe('wackelige 8 Minuten laden die nächsten Möglichkeiten nach',
     pendingLoads([{ journey: r }], 1).map((j) => j.kind), ['nextConnection']);
