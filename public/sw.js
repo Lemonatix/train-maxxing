@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v27';
+const VERSION = 'train-maxxing-v28';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
