@@ -147,6 +147,7 @@ require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
 require __DIR__ . '/lib/Providers/SwissFare.php';
+require __DIR__ . '/lib/Providers/Weather.php';
 require __DIR__ . '/lib/Providers/SwissSiriSx.php';
 require __DIR__ . '/lib/Providers/SwissFormation.php';
 require __DIR__ . '/lib/Providers/DbApi.php';
@@ -336,6 +337,9 @@ try {
         case 'chfare':
             handleSwissFare($http, $config, $cache);
             break;
+        case 'weather':
+            handleWeather($http, $config, $cache);
+            break;
         case 'departures':
             handleDepartures($http, $config, $cache);
             break;
@@ -382,7 +386,7 @@ try {
             handleSync($config);
             break;
         default:
-            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, chfare, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
+            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, chfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
     }
 } catch (Throwable $e) {
     // Details bleiben im Log, der Client bekommt nur eine generische Meldung.
@@ -1529,6 +1533,38 @@ function handleOffers(Http $http, array $config, Cache $cache): void
         $cache->set($key, $res['data']);
     }
     ok($res['data'] + ['cached' => false]);
+}
+
+/**
+ * Wetter und Unwetterwarnungen an Ziel und Umstiegen (Bright Sky / DWD).
+ *
+ *   ?action=weather&p=48.37,10.89,1796479200;46.95,7.44,1796482800
+ *
+ * Bis zu sechs Orte je Aufruf, je "Breite,Länge,Unix-Zeit". Liefert in
+ * derselben Reihenfolge je Ort das Wetter zur Stunde oder null.
+ */
+function handleWeather(Http $http, array $config, Cache $cache): void
+{
+    if (($config['providers']['weather']['enabled'] ?? true) !== true) {
+        ok(['points' => []]);
+    }
+    $orte = [];
+    foreach (array_slice(explode(';', (string) ($_GET['p'] ?? '')), 0, 6) as $teil) {
+        $x = explode(',', $teil);
+        if (count($x) !== 3 || !is_numeric($x[0]) || !is_numeric($x[1]) || !ctype_digit($x[2])) {
+            fail('Parameter "p": Breite,Länge,Unix-Zeit, mehrere mit ";" getrennt.', 400);
+        }
+        $lat = (float) $x[0];
+        $lon = (float) $x[1];
+        if ($lat < 35 || $lat > 60 || $lon < -10 || $lon > 30) {
+            fail('Ort außerhalb Mitteleuropas.', 400);
+        }
+        $orte[] = ['lat' => $lat, 'lon' => $lon, 'time' => (int) $x[2]];
+    }
+    if ($orte === []) {
+        fail('Parameter "p" fehlt.', 400);
+    }
+    ok(['points' => (new Weather($http, $cache))->forPoints($orte)]);
 }
 
 /**
