@@ -1,5 +1,59 @@
 # Änderungen
 
+## 1.5 (Dezember 2026)
+
+### Neu
+
+- **Schweizer Echtpreise:** Für den Schweizer Teil einer Verbindung steht
+  der Preis der SBB-Preisauskunft (OJP Fare, Sparbillett), auf Wunsch mit
+  Halbtax – z. B. Zürich HB → Bern 36,20 CHF, mit Halbtax 20,00 CHF.
+- **Wetter am Ziel und an den Umstiegen:** Temperatur und Himmel zur
+  Ankunft (Vorhersage des Deutschen Wetterdienstes über Bright Sky, rund
+  zehn Tage voraus), dazu amtliche Warnungen vor Sturm, Schnee, Glätte,
+  Starkregen oder Gewitter.
+- **Andere Tage vergleichen:** „Flexibel?“ zeigt die Bestpreise von drei
+  Tagen vorher bis drei Tage nachher.
+- **Klappt der Umstieg? Genauer:** Gezählt wird die Verspätung des
+  ankommenden Zuges an genau dem Umstiegsbahnhof an den letzten 14 Tagen,
+  nicht mehr an seinem Ziel. Und der Weg von Gleis zu Gleis kommt aus dem
+  offiziellen Wegenetz der Bahnhöfe (DELFI, rund 3000 Bahnhöfe, nach dem
+  eingestellten Gehtempo) statt pauschal zwei Minuten. Der Umstiegsplan
+  nennt diese Gehzeit, wo die Karte keinen Weg zeichnen kann.
+- **Gleise, auch wenn die Auskunft keines nennt:** aus dem Fahrplan der
+  letzten Tage (DB-Archiv) oder dem Jahresfahrplan (DELFI), gestrichelt und
+  mit dem Hinweis, vor Ort zu prüfen.
+- **U-Bahn-Gleise in München** auch bei Verbindungen von der DB, aus der
+  Abfahrtstafel der MVG. U-Bahn und S-Bahn heißen jetzt „1U“ und „1S“ – am
+  Hbf und am Marienplatz gibt es beide Gleis 1.
+- **Baureihe in gemerkten Reisen:** „ICE 618 (ICE 4)“. Die App lernt die
+  Baureihen der Fernzüge an großen Bahnhöfen im Hintergrund mit, damit sie
+  sie öfter kennt.
+- **Zugfenster bei der Live-Verfolgung:** Es geht beim Start der Verfolgung
+  von selbst auf und wechselt nach jedem Umstieg zum nächsten Zug.
+- **„So rechnet train-maxxing“:** Alle Erklärungen zu Preisen, Umstiegen,
+  Pünktlichkeit und Quellen in einem Fenster (Knopf ⓘ oben rechts) statt
+  unter jeder Verbindung.
+- **Baustellen auf der Karte antippbar,** mit Zeitraum und Beschreibung.
+- **Früher als geplant** steht in Grün.
+
+### Geändert
+
+- Info, Hell/Dunkel und – am Desktop – Normal/Nerd stehen oben rechts.
+- Reine Stadtfahrten (U-Bahn, S-Bahn, Tram, Bus) zeigen kein „Buchen bei“
+  mehr: dafür gilt ein Verbundticket oder das Deutschlandticket.
+- Der Knopf „Auf der Karte zeigen“ im Reiter Reisen ist weg; die
+  Live-Verfolgung zeigt die Reise auf der Karte.
+
+### Behoben
+
+- **Fehlende Preise:** Kam von der DB einmal keine Antwort, blieb die
+  Verbindung ohne Preis, bis der Zwischenspeicher ablief. Jetzt fragt die
+  App einmal nach und merkt sich leere Antworten nicht.
+- **Deutschlandticket uneinheitlich:** Derselbe Zug galt in einem Abschnitt
+  als frei und im nächsten nicht.
+- **Kein DB-Gleis am U-Bahn-Umstieg:** „Gleis 1“ der U-Bahn wurde am Hbf als
+  oberirdisches Gleis 1 gelesen.
+
 ## 1.4 (November 2026)
 
 ### Neu
