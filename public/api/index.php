@@ -128,6 +128,7 @@ require __DIR__ . '/lib/Locations.php';
 require __DIR__ . '/lib/Punctuality.php';
 require __DIR__ . '/lib/DbDelayArchive.php';
 require __DIR__ . '/lib/Fleet.php';
+require __DIR__ . '/lib/FleetLearner.php';
 require __DIR__ . '/lib/Health.php';
 require __DIR__ . '/lib/Walks.php';
 require __DIR__ . '/lib/StationWalks.php';
@@ -3204,7 +3205,36 @@ function handlePushTick(Http $http, array $config, Cache $cache): void
         time(),
         max(60, (int) ($config['push']['interval'] ?? 60))
     );
-    ok(['tick' => $stat]);
+    ok(['tick' => $stat, 'fleet' => learnFleetTick($http, $config, $cache)]);
+}
+
+/**
+ * Nebenbei im Push-Tick: ein paar Baureihen lernen (siehe FleetLearner).
+ * Fehler hier dürfen die Benachrichtigungen nie stören.
+ */
+function learnFleetTick(Http $http, array $config, Cache $cache): ?array
+{
+    $wr = $config['providers']['wagenreihung'] ?? [];
+    if (($wr['enabled'] ?? false) !== true || ($wr['learn'] ?? true) !== true) {
+        return null;
+    }
+    try {
+        $fleet = new Fleet((string) $config['cache_dir']);
+        $db = new DbApi($http, $config['providers']['dbapi'] ?? [], $cache);
+        if (!$fleet->isAvailable() || !$db->isConfigured()) {
+            return null;
+        }
+        $cs = new CoachSequence($http, $wr, $cache);
+        $learner = new FleetLearner(
+            (string) $config['cache_dir'],
+            $fleet,
+            static fn(string $eva, int $von, int $bis): array => $db->openBoard($eva, $von, $bis, false)['data'] ?? [],
+            static fn(array $journeys, string $tag): array => $cs->enrichAll($journeys, $tag),
+        );
+        return $learner->tick(time());
+    } catch (Throwable $e) {
+        return ['error' => $e->getMessage()];
+    }
 }
 
 /**
