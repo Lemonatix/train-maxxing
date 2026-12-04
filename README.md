@@ -51,6 +51,15 @@ Nachgemessen, ob sich SBB oder ÖBB als zweite Preisquelle anzapfen lassen:
 | `www.sbb.ch/api/journeys` | **403** — Bot-Schutz, wie bei bahn.de |
 | `shop.oebbtickets.at/api/domria/…` | **403 / 404** — Shop-API abgeriegelt |
 | `transport.opendata.ch` | **200**, aber **kein Preisfeld** (nachgeprüft) |
+| `api.opentransportdata.swiss/ojpfare` | **200** mit eigenem Schlüssel (`swiss.fare_token`) — **Echtpreise der Schweizer Preisauskunft** (NOVA, Beta) |
+
+**Nachtrag: OJP Fare.** Mit einem (kostenlosen) Abo von OJP Fare im
+Dashboard von opentransportdata.swiss gibt es Schweizer Echtpreise.
+`Providers/SwissFare.php` holt erst die passende Fahrt aus OJP 2.0 und
+schickt sie unverändert an `ojpfare` — selbst gebaute Fahrten lehnt NOVA ab.
+In der Karte heißt das „Preis der SBB“ bzw. „Preis für den Schweizer Teil“
+(`?action=chfare`), erst beim Aufklappen gefragt. Zürich HB → Bern am
+7.12.26: Sparbillett 36,20 CHF, mit Halbtax 20,00 CHF.
 
 Kurz: **ohne Zugangsdaten gibt es keine Schweizer oder österreichischen
 Preise.** Die DB bleibt die einzige Quelle, und ÖBB/SBB steuern nur den
