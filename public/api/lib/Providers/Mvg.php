@@ -218,6 +218,26 @@ final class Mvg
     }
 
     /**
+     * Die nächste Haltestelle mit U-Bahn (oder einer anderen Verkehrsart).
+     * Am Hauptbahnhof ist das "Hauptbahnhof" (de:09162:6) und nicht
+     * "München Hbf" (de:09162:100) - dessen Tafel kennt nur die S-Bahn.
+     */
+    public function nearestWith(float $lat, float $lon, string $typ = 'UBAHN'): ?string
+    {
+        $url = rtrim((string) ($this->cfg['endpoint'] ?? ''), '/')
+            . sprintf('/stations/nearby?latitude=%.6f&longitude=%.6f', $lat, $lon);
+        $res = $this->http->getJson($url, ['User-Agent' => $this->userAgent()]);
+        foreach (is_array($res['json'] ?? null) ? $res['json'] : [] as $st) {
+            if ((float) ($st['distanceInMeters'] ?? INF) <= self::SAME_STATION_M
+                && in_array($typ, array_map('strval', (array) ($st['transportTypes'] ?? [])), true)
+                && ($st['globalId'] ?? '') !== '') {
+                return (string) $st['globalId'];
+            }
+        }
+        return null;
+    }
+
+    /**
      * Alle MVG-Haltestellen eines Bahnhofs.
      *
      * Ein großer Bahnhof ist bei der MVG kein Halt, sondern mehrere: am
@@ -730,14 +750,35 @@ final class Mvg
         return $this->mapDepartures($res);
     }
 
-    private function departuresUrl(string $globalId, int $offsetMin, int $limit): string
+    private function departuresUrl(string $globalId, int $offsetMin, int $limit,
+        string $types = 'UBAHN,TRAM,SBAHN,BUS,REGIONAL_BUS,BAHN,SCHIFF'): string
     {
         return rtrim((string) ($this->cfg['endpoint'] ?? ''), '/') . '/departures?' . http_build_query([
             'globalId'        => $globalId,
             'limit'           => $limit,
             'offsetInMinutes' => max(0, $offsetMin),
-            'transportTypes'  => 'UBAHN,TRAM,SBAHN,BUS,REGIONAL_BUS,BAHN,SCHIFF',
+            'transportTypes'  => $types,
         ]);
+    }
+
+    /**
+     * Mehrere Abfahrtstafeln auf einmal (parallel), je Schlüssel eine.
+     *
+     * @param array<string,array{0:string,1:int}> $abfragen Schlüssel => [globalId, Versatz in Minuten]
+     * @return array<string,?array> Schlüssel => Abfahrten, null ohne Antwort
+     */
+    public function boards(array $abfragen, int $limit = 40, string $types = 'UBAHN'): array
+    {
+        $urls = [];
+        foreach ($abfragen as $k => [$gid, $versatz]) {
+            $urls[$k] = $this->departuresUrl($gid, $versatz, $limit, $types);
+        }
+        $out = [];
+        foreach ($urls === [] ? [] : $this->http->getJsonAll($urls, ['User-Agent' => $this->userAgent()]) as $k => $res) {
+            $r = $this->mapDepartures($res);
+            $out[$k] = $r['ok'] ? $r['data'] : null;
+        }
+        return $out;
     }
 
     /** @return array{ok:bool,error:?string,data:array} */
