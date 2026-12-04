@@ -2034,7 +2034,7 @@ function shareSlim(array $j): array
     $legKeys = ['mode', 'kind', 'jid', 'dbJourneyId', 'category', 'categoryName', 'line', 'trainNumber',
         'name', 'direction', 'operator', 'from', 'to', 'stops', 'departure', 'arrival', 'departureReal',
         'arrivalReal', 'durationMin', 'cancelled', 'geometry', 'changesPlace', 'transferMin',
-        'distance', 'durationEstimated', 'distanceEstimated'];
+        'distance', 'durationEstimated', 'distanceEstimated', 'series', 'seriesName', 'seriesLearned'];
     $out = array_intersect_key($j, array_flip($journeyKeys));
     $out['legs'] = [];
     foreach ($j['legs'] as $leg) {
