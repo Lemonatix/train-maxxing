@@ -5377,6 +5377,13 @@ dialog.info[open] { display: flex; flex-direction: column; }
    in Telefonbreite nicht in eine Zeile, und Entfernen ist der seltenste. */
 .trip__remove { margin-left: auto; min-width: 2rem; padding-inline: 0.5rem; border-color: transparent; color: var(--text-muted); }
 .trip__remove:hover { color: var(--rose); border-color: var(--rose); }
+/* Gemerkte Reisen sind dieselbe Karte wie in der Trefferliste - ohne
+   zweiten Rahmen drumherum. Die Pendelstrecken bleiben schlichte Zeilen. */
+.trip:has(> .trip__card) { padding: 0; border: 0; background: none; }
+.trip.is-past:has(> .trip__card) { opacity: 1; }
+.trip.is-past > .trip__card { opacity: 0.7; }
+.trip__card { cursor: default; }
+.trip__card .trip__live { margin-top: 0.5rem; }
 .trips__past { margin-top: 1rem; }
 .trips__past summary { cursor: pointer; font-size: 0.85rem; color: var(--text-dim); }
 .trips__past .trips__list { margin-top: 0.5rem; }
