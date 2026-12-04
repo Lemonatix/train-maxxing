@@ -87,12 +87,19 @@ export function missChance(journey, leg) {
   // MIT TAGESWERTEN (eigene Messungen und DB-Archiv, je Tag die Verspätung
   // am Ziel des Zubringers): wie oft hätte der Puffer gereicht? Das Modell
   // zählt als ein zusätzlicher Tag, damit 7 von 7 nicht "sicher" heißt.
-  const tage = (Array.isArray(h.days) ? h.days : []).filter((d) => typeof d.v === 'number');
+  // AM UMSTIEGSBAHNHOF ist besser als am Ziel: Ein Zug kann unterwegs
+  // aufholen oder verlieren. Gibt es solche Tage (DB-Archiv, 14 Tage,
+  // nur deutsche Halte), zählen sie statt der Zielwerte.
+  const eva = String(feeder.to?.id || '').replace(/^0+/, '');
+  const amHalt = (h.stops?.[eva] || []).filter((d) => typeof d.v === 'number');
+  const tage = amHalt.length >= 3
+    ? amHalt
+    : (Array.isArray(h.days) ? h.days : []).filter((d) => typeof d.v === 'number');
   let days = null;
   let chance = modell;
   if (tage.length >= 3) {
     const ok = tage.filter((d) => d.v <= puffer).length;
-    days = { n: tage.length, ok };
+    days = { n: tage.length, ok, atStop: tage === amHalt };
     chance = (tage.length - ok + modell) / (tage.length + 1);
   }
   return {
