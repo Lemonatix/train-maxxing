@@ -864,6 +864,129 @@ function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, s
 }
 
 /**
+ * Gleise der Münchner U-Bahn aus der MVG-Abfahrtstafel.
+ *
+ * Die DB nennt für U-Bahn-Abschnitte kein Gleis (Garching -> Hbf: U6, U5,
+ * beide ohne), die MVG-Tafel schon. Am Einstieg findet sich die Bahn über
+ * Linie und Planminute, am Ausstieg über dieselbe Fahrtnummer - ihre
+ * Abfahrt dort ist die Ankunft. An einer Endstation fährt sie nicht weiter;
+ * dort bleibt das Gleis offen.
+ *
+ * Nur für die nächsten drei Stunden: weiter reicht die Tafel nicht. Je
+ * Haltestelle und 10-Minuten-Fenster eine Tafel (nur U-Bahn), eine Minute
+ * gemerkt, alle parallel.
+ */
+function withMvgPlatforms(Http $http, array $config, Cache $cache, array $journeys): array
+{
+    if (($config['providers']['mvg']['enabled'] ?? false) !== true) {
+        return $journeys;
+    }
+    $mvg = new Mvg($http, $config['providers']['mvg']);
+    $jetzt = time();
+    $norm = static fn($l): string => mb_strtolower(str_replace(' ', '', (string) $l));
+    $istU = static fn(array $l): bool => ($l['mode'] ?? '') === 'train'
+        && (strtoupper(trim((string) ($l['category'] ?? ''))) === 'U' || preg_match('/^U\s*\d/i', (string) ($l['line'] ?? $l['name'] ?? '')));
+
+    // 1. Welche Seiten brauchen ein Gleis, und welche Tafel dafür?
+    $offen = [];   // [i, k, seite, tafel, zeit]
+    $tafeln = [];  // tafel => [gid, versatz]
+    foreach ($journeys as $i => $j) {
+        foreach ($j['legs'] ?? [] as $k => $l) {
+            if (!$istU($l)) {
+                continue;
+            }
+            foreach (['from' => 'departure', 'to' => 'arrival'] as $seite => $feld) {
+                $o = $l[$seite] ?? [];
+                $t = strtotime((string) ($l[$feld] ?? $o[$feld] ?? ''));
+                if (trim((string) ($o['platform'] ?? '')) !== '' || $t === false
+                    || $t < $jetzt - 300 || $t > $jetzt + 3 * 3600
+                    || !is_numeric($o['lat'] ?? null) || !is_numeric($o['lon'] ?? null)) {
+                    continue;
+                }
+                if (!Mvg::inArea((float) $o['lat'], (float) $o['lon'])) {
+                    continue;
+                }
+                $ukey = sprintf('mvgustation:%.4f,%.4f', $o['lat'], $o['lon']);
+                $hit = $cache->get($ukey, 30 * 86400);
+                if (is_array($hit)) {
+                    $gid = $hit['gid'] !== '' ? $hit['gid'] : null;
+                } else {
+                    $gid = $mvg->nearestWith((float) $o['lat'], (float) $o['lon']);
+                    $cache->set($ukey, ['gid' => $gid ?? '']);
+                }
+                if ($gid === null) {
+                    continue;
+                }
+                $versatz = intdiv(max(0, intdiv($t - $jetzt, 60) - 2), 10) * 10;
+                $tafel = "$gid@$versatz";
+                $tafeln[$tafel] = [$gid, $versatz];
+                $offen[] = [$i, $k, $seite, $tafel, $t];
+            }
+        }
+    }
+    if ($offen === []) {
+        return $journeys;
+    }
+
+    // 2. Tafeln holen (gemerkte zuerst).
+    $daten = [];
+    $fehlt = [];
+    foreach ($tafeln as $tafel => $q) {
+        $hit = $cache->get('mvgboardu:' . $tafel, 60);
+        if (is_array($hit)) {
+            $daten[$tafel] = $hit;
+        } else {
+            $fehlt[$tafel] = $q;
+        }
+    }
+    foreach ($mvg->boards($fehlt) as $tafel => $liste) {
+        if ($liste !== null) {
+            $cache->set('mvgboardu:' . $tafel, $liste);
+            $daten[$tafel] = $liste;
+        }
+    }
+
+    // 3. Zuordnen: erst die Einstiege (sie liefern die Fahrtnummer), dann die Ausstiege.
+    $fahrt = []; // "i:k" => tripCode
+    usort($offen, static fn($a, $b) => ($a[2] === 'from' ? 0 : 1) <=> ($b[2] === 'from' ? 0 : 1));
+    foreach ($offen as [$i, $k, $seite, $tafel, $t]) {
+        $linie = $norm($journeys[$i]['legs'][$k]['line'] ?? $journeys[$i]['legs'][$k]['name'] ?? '');
+        // Richtung zählt: an Odeonsplatz fährt die U5 nach Laimer Platz
+        // (Gl. 1) und nach Neuperlach Süd (Gl. 2) eine Minute auseinander.
+        $richtung = $norm($journeys[$i]['legs'][$k]['direction'] ?? '');
+        $code = $fahrt["$i:$k"] ?? null;
+        $treffer = null;
+        foreach ($daten[$tafel] ?? [] as $d) {
+            if ($norm($d['line'] ?? '') !== $linie || ($d['platform'] ?? null) === null) {
+                continue;
+            }
+            if ($seite === 'to' && $code !== null && ($d['tripCode'] ?? '') !== '' && $d['tripCode'] !== $code) {
+                continue;
+            }
+            $dRichtung = $norm($d['direction'] ?? '');
+            if ($code === null && $richtung !== '' && $dRichtung !== ''
+                && !str_contains($richtung, $dRichtung) && !str_contains($dRichtung, $richtung)) {
+                continue;
+            }
+            $p = strtotime((string) ($d['planned'] ?? ''));
+            if ($p !== false && abs($p - $t) <= ($seite === 'from' ? 90 : 150)) {
+                $treffer = $d;
+                break;
+            }
+        }
+        if ($treffer === null) {
+            continue;
+        }
+        if ($seite === 'from' && ($treffer['tripCode'] ?? '') !== '') {
+            $fahrt["$i:$k"] = (string) $treffer['tripCode'];
+        }
+        $journeys[$i]['legs'][$k][$seite]['platform'] = (string) $treffer['platform'];
+        $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'mvg';
+    }
+    return $journeys;
+}
+
+/**
  * DELFI-Sollfahrplan (bin/delfi_import.py): fehlende Gleise nach Zugnummer
  * und Koordinate, und an Umstiegen die Gehzeit von Gleis zu Gleis aus dem
  * offiziellen Wegenetz des Bahnhofs - als transferWalkSec am abgehenden
@@ -900,7 +1023,12 @@ function withDelfi(array $journeys): array
                 $pb = $ort($ab);
                 $glA = trim((string) ($an['platform'] ?? ''));
                 $glB = trim((string) ($ab['platform'] ?? ''));
+                // U-Bahn-Gleise sind keine DB-Gleise: "1" ist am Hbf auch
+                // die S-Bahn tief. Dafür gilt das Wegenetz nicht.
+                $u = static fn(array $l): bool => strtoupper(trim((string) ($l['category'] ?? ''))) === 'U'
+                    || preg_match('/^U\s*\d/i', (string) ($l['line'] ?? $l['name'] ?? ''));
                 if ($pa !== null && $pb !== null && $glA !== '' && $glB !== ''
+                    && !$u($journeys[$i]['legs'][$vorher]) && !$u($l)
                     && hypot(($pa[0] - $pb[0]) * 111320, ($pa[1] - $pb[1]) * 75000) < 400) {
                     $w = $delfi->walk($pa[0], $pa[1], $glA, $glB);
                     if ($w !== null) {
@@ -3053,6 +3181,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
 
     // Fehlt ein Gleis, das planmäßige der letzten Tage aus dem DB-Archiv,
     // dann aus dem DELFI-Sollfahrplan. Danach die Gehzeit von Gleis zu Gleis.
+    $journeys = withMvgPlatforms($http, $config, $cache, $journeys);
     $journeys = withArchivePlatforms($http, $config, $cache, $journeys);
     $journeys = withDelfi($journeys);
 
