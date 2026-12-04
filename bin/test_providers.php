@@ -47,6 +47,8 @@ require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
 require $lib . '/Punctuality.php';
 require $lib . '/DbDelayArchive.php';
+require_once $lib . '/Fleet.php';
+require $lib . '/FleetLearner.php';
 require $lib . '/Providers/SwissSiriSx.php';
 require $lib . '/MvgRail.php';
 require $lib . '/Providers/DbApi.php';
@@ -1235,6 +1237,39 @@ $stops = (new DbDelayArchive($stopHttp, $stopCache, ['base' => 'https://x/']))
 pruefe('Verspätung am Umstiegsbahnhof: Wert, pünktlich, fehlender Tag',
     $stops, ['ICE 618' => ['8000013' => [['d' => '2026-11-20', 'v' => 0], ['d' => '2026-11-21', 'v' => 9]]]]);
 pruefe('Halte-Fächer aus dem richtigen Ordner', $stopHttp->gefragt[0] ?? '', 'https://x/stops/2026-11-19/10.json');
+
+// ---------------------------------------------------------------------
+echo "\nBaureihen im Hintergrund lernen\n";
+
+$fdir = sys_get_temp_dir() . '/tm-test-fleet-' . getmypid();
+@mkdir($fdir);
+$flotte = new Fleet($fdir);
+$flotte->record('ICE', '600', '412', 'ICE 4 (BR 412)'); // frisch: nicht noch einmal fragen
+$flotte->flush();
+$mittag = (new DateTimeImmutable('2026-12-04 12:00', new DateTimeZone('Europe/Berlin')))->getTimestamp();
+$tafel = [
+    ['category' => 'ICE', 'number' => '600', 'dp' => ['pt' => '2026-12-04T12:30:00+01:00']],
+    ['category' => 'ICE', 'number' => '601', 'dp' => ['pt' => '2026-12-04T12:40:00+01:00']],
+    ['category' => 'RE',  'number' => '4001', 'dp' => ['pt' => '2026-12-04T12:41:00+01:00']],
+    ['category' => 'IC',  'number' => '2012', 'dp' => ['pt' => '2026-12-04T12:50:00+01:00', 'cancelled' => true]],
+];
+$gefragt = [];
+$lerner = new FleetLearner($fdir, $flotte,
+    static fn($eva, $von, $bis) => $tafel,
+    static function (array $js, string $tag) use (&$gefragt) {
+        foreach ($js as $i => $j) {
+            $gefragt[] = $j['legs'][0]['category'] . ' ' . $j['legs'][0]['trainNumber'];
+            $js[$i]['legs'][0] += ['series' => '408', 'seriesName' => 'ICE 3neo (BR 408)'];
+        }
+        return $js;
+    });
+$erg = $lerner->tick($mittag);
+pruefe('Lerner fragt nur unbekannte Fernzüge, nicht ausgefallene', $gefragt, ['ICE 601']);
+pruefe('… und merkt sich die Baureihe', [$erg['learned'], (new Fleet($fdir))->lookup('ICE', '601')['series'] ?? null], [1, '408']);
+$gefragt = [];
+$lerner->tick($mittag + 60);
+pruefe('Derselbe Zug am selben Tag nicht noch einmal', $gefragt, []);
+pruefe('Nachts ruht der Lerner', $lerner->tick($mittag + 11 * 3600)['skipped'] ?? null, 'nachts');
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
