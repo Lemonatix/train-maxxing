@@ -11,7 +11,7 @@ import { openInfo } from './info.js';
 import { trainLabel, RouteMap, walkText, journeyKm } from './map.js';
 import { formatDuration, formatTime, formatPrice, priceOrigin, counterValue, fxInfo, comfortOf } from './scoring.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
-import { missChance, RISK_SHOW, RISK_HIGH } from './prefetch.js';
+import { missChance, RISK_SHOW, RISK_HIGH, setTransferPace } from './prefetch.js';
 
 /**
  * Höchste gemeldete Auslastung einer Verbindung, für die gewählte Klasse.
@@ -337,6 +337,9 @@ function platformPill(leg, ort) {
   if (ort.platformSource === 'archiv') {
     pill.classList.add('is-planned');
     pill.title = 'Gleis laut Fahrplan der letzten Tage - die Auskunft nennt gerade keines. Vor Ort prüfen.';
+  } else if (ort.platformSource === 'delfi') {
+    pill.classList.add('is-planned');
+    pill.title = 'Gleis laut Jahresfahrplan (DELFI) - die Auskunft nennt gerade keines. Vor Ort prüfen.';
   }
   return pill;
 }
@@ -1759,6 +1762,7 @@ let walkPace = 'normal';
 
 export function setWalkPace(p) {
   walkPace = WALK_PACES[p] ? p : 'normal';
+  setTransferPace(WALK_PACES[walkPace].factor);
 }
 
 /** Minuten für einen gezeichneten Weg beim eingestellten Tempo. */
@@ -1845,6 +1849,12 @@ function transferPlanBody(res, fromTrack, toTrack, stationName) {
     } else if (walk.trial) {
       line.append(el('span', 'xfer__level', ' Neu und noch in Erprobung - vor Ort kann es anders aussehen.'));
     }
+  } else if (res?.delfiWalk && !res?.samePlatform) {
+    // Kein gezeichneter Weg, aber das offizielle Wegenetz des Bahnhofs
+    // (DELFI) kennt die Gehzeit: nur die Minuten, kein Strich auf der Karte.
+    const min = Math.max(1, Math.ceil(res.delfiWalk.seconds * (WALK_PACES[walkPace]?.factor || 1) / 60));
+    line.append(el('span', 'xfer__level',
+      ` Laut Wegenetz des Bahnhofs ca. ${min} min von Gleis ${fromTrack} zu Gleis ${toTrack} bei ${WALK_PACES[walkPace].label}.`));
   }
 
   // Geschätzte Lage kenntlich machen — sie stammt aus den Nachbargleisen,
