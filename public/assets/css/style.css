@@ -213,12 +213,25 @@ body::before {
 /* --- Kopf ---------------------------------------------------------- */
 
 .page-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
   align-items: flex-start;
   justify-content: space-between;
   margin-bottom: 1.5rem;
+  /* Platz für Info und Hell/Dunkel oben rechts */
+  padding-right: calc(2 * 40px + 0.4rem + 0.5rem);
+}
+
+/* Info und Hell/Dunkel stehen immer oben rechts in der Kopfzeile, auch
+   wenn die Modus-Knöpfe in eine eigene Zeile umbrechen. */
+.page-head__icons {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 0.4rem;
 }
 
 .page-head__title { min-width: 0; }
@@ -3971,7 +3984,7 @@ details.live__msg .live__msg-text {
 
 /* ⓘ-Knopf neben Hell/Dunkel und das Info-Fenster. */
 .info-toggle { font-size: 1.15rem; line-height: 1; }
-.page-head__ctl .info-toggle { margin-right: 0.4rem; }
+
 .info-link {
   align-self: flex-start;
   margin-top: 0.4rem;
@@ -4552,10 +4565,6 @@ dialog.info[open] { display: flex; flex-direction: column; }
    kräftige Strichlinie las sich wie ein Gleis quer durchs Gelände. */
 .map__works { pointer-events: none; }
 /* Gemerkte Reisen: violett gestrichelt, unter den Suchergebnissen. */
-.map__saved { pointer-events: none; }
-.map__saved-line { fill: none; stroke: var(--purple); stroke-width: 3; stroke-dasharray: 8 5; stroke-linecap: round; opacity: 0.9; pointer-events: stroke; }
-.map__saved-end { fill: var(--surface-solid); stroke: var(--purple); stroke-width: 2.4; }
-.trips__map { margin: 0 0 0.8rem; }
 /* Breite, unsichtbare Trefferlinie: eine Baustelle lässt sich antippen. */
 .map__work-hit { fill: none; stroke: transparent; stroke-width: 16; stroke-linecap: round; pointer-events: stroke; cursor: pointer; }
 .map__pop--work { max-width: min(320px, calc(100% - 70px)); }
@@ -4731,7 +4740,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
   .wrap { padding: 1rem 0.75rem 3rem; }
 
   /* position: relative als Anker für den Design-Umschalter, siehe unten. */
-  .page-head { position: relative; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
+  .page-head { position: relative; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; padding-right: 0; }
   .page-head h1 { font-size: 1.35rem; }
   .sub { font-size: 0.85rem; }
 
@@ -4749,12 +4758,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
      Der Anker ist die obere rechte Ecke der Kopfzeile, also genau die Zeile
      des Zurück-Knopfes - keine zusammengerechnete Position. Damit beide
      bündig stehen, ist der Knopf so hoch wie dessen `min-height`. */
-  .theme-toggle {
-    --size: 44px;
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
+  .theme-toggle { --size: 44px; }
 
   /* Ohne den Umschalter im Fluss bekommen die Modus-Knöpfe die volle
      Breite der Zeile. */
