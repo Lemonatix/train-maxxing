@@ -10,6 +10,7 @@
 import { trips, arrivalOf, isPast } from './trips.js';
 import { LiveTracker } from './live.js';
 import { trainLabel } from './map.js';
+import { modelOf } from './data/trains.js';
 import { formatPrice } from './scoring.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
 import { renderJourneyLegs } from './render.js';
@@ -183,7 +184,11 @@ export function initTrips(root, actions) {
     kopf.append(el('span', 'trip__route', `${von} → ${nach}`));
     li.append(kopf);
 
-    const zuege = j.legs.filter((l) => l.mode !== 'walk').map((l) => trainLabel(l));
+    // Mit Fahrzeug, wenn bekannt: "ICE 618 (ICE 4)" wie am Chip der Trefferliste.
+    const zuege = j.legs.filter((l) => l.mode !== 'walk').map((l) => {
+      const m = l.mode === 'train' ? modelOf(l).model : null;
+      return m ? `${trainLabel(l)} (${m.label})` : trainLabel(l);
+    });
     const info = [
       zuege.join(' · '),
       j.changes ? `${j.changes} Umstieg${j.changes === 1 ? '' : 'e'}` : 'direkt',
