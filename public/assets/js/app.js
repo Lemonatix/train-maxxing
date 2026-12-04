@@ -1028,6 +1028,7 @@ function drawTripTabs() {
     loadPlatforms,
     loadOffers,
     loadSwissFare,
+    loadWeather,
     loadSequence,
     canRun,
     loadRun,
@@ -1902,6 +1903,7 @@ function draw() {
     loadPlatforms,
     loadOffers,
     loadSwissFare,
+    loadWeather,
     loadSequence,
     canRun,
     loadRun,
@@ -2460,6 +2462,20 @@ function returnTrip(entry) {
  * werden.
  */
 const offersCache = new Map();
+
+/** Wetter je Ortsliste, auf die Stunde - eine Abfrage je Verbindung. */
+const weatherCache = new Map();
+
+function loadWeather(punkte) {
+  const key = punkte.map((p) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)},${Math.floor(p.time / 3600)}`).join(';');
+  if (!weatherCache.has(key)) {
+    weatherCache.set(key, api.weather(punkte).catch((err) => {
+      weatherCache.delete(key);
+      throw err;
+    }));
+  }
+  return weatherCache.get(key);
+}
 
 /** Schweizer Echtpreise je Abschnitt und Halbtax - eine Abfrage je Aufklappen. */
 const swissFareCache = new Map();
