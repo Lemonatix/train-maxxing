@@ -2,8 +2,9 @@
 # - für das Tagesdiagramm in train-maxxing, wie bei delaybahn.
 #
 # Läuft jede Nacht, rechnet die Tage, die im Zweig `db-delays` noch fehlen
-# (höchstens die letzten vierzehn), und legt dort <Tag>.json und
-# stops/<Tag>/ (Verspätung je Halt, für Umstiege) ab. Die Website holt
+# (höchstens die letzten vierzehn), und legt dort <Tag>.json,
+# stops/<Tag>/ (Verspätung je Halt, für Umstiege) und platforms/<Tag>/
+# (planmäßige Gleise, als Rückfall) ab. Die Website holt
 # sich die Dateien von raw.githubusercontent.com (lib/DbDelayArchive.php) -
 # auf dem Webspace braucht es dafür keinen Cron-Job.
 #
@@ -56,7 +57,8 @@ jobs:
         run: |
           for i in $(seq 1 14); do
             tag=$(date -u -d "-$i day" +%F)
-            if [ ! -f "daten/$tag.json" ] || [ ! -d "daten/stops/$tag" ]; then
+            # Gleise nur für die letzten drei Tage nachholen - älter braucht sie niemand.
+            if [ ! -f "daten/$tag.json" ] || [ ! -d "daten/stops/$tag" ] || { [ "$i" -le 3 ] && [ ! -d "daten/platforms/$tag" ]; }; then
               python3 code/bin/db_daily_delays.py "$tag" daten || echo "$tag: noch nicht im Archiv"
             fi
           done
@@ -66,6 +68,12 @@ jobs:
           for f in daten/20*.json; do
             [ -e "$f" ] || continue
             if [ "$(basename "$f" .json)" \< "$grenze" ]; then rm -f "$f"; fi
+          done
+          # Gleise: eine Woche reicht, die App nimmt den jüngsten Tag.
+          grenze=$(date -u -d '-7 day' +%F)
+          for d in daten/platforms/20*; do
+            [ -e "$d" ] || continue
+            if [ "$(basename "$d")" \< "$grenze" ]; then rm -rf "$d"; fi
           done
           # Die Halte-Daten sind größer; 21 Tage reichen für die Umstiege.
           grenze=$(date -u -d '-21 day' +%F)
