@@ -73,6 +73,17 @@ damit z.B. `40,99 €` und darunter `≈ 38,34 CHF`. Bewusst mit „≈" und als
 Nebenzeile: der Referenzkurs ist **kein Bankkurs**, beim Kartenzahlen kommen
 Aufschläge dazu.
 
+### Wetter am Ziel und an den Umstiegen
+
+`Providers/Weather.php` fragt Bright Sky (`api.brightsky.dev`, offene Daten
+des Deutschen Wetterdienstes, ohne Schlüssel): die MOSMIX-Vorhersage für die
+Ankunftsstunde (rund zehn Tage voraus, auch CH/AT) und die amtlichen
+Warnungen (nur Deutschland). In den Details einer Verbindung steht das
+Wetter am Ziel; Warnungen vor Sturm, Schnee, Glätte, Starkregen oder
+Gewitter (ab Stufe „moderate“) auch für die Umstiege. `?action=weather`,
+bis zu sechs Orte je Aufruf, je Ort und Stunde 30 Minuten gemerkt.
+Abschalten: `providers.weather.enabled = false`.
+
 ### Warum ÖBB HAFAS den Fahrplan liefert und die DB nur die Preise
 
 Nachgemessen für fünf Relationen, jeweils dieselbe Abfrage an beide Quellen:
