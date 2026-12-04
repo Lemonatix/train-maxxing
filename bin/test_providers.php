@@ -1214,5 +1214,27 @@ pruefe('Archiv vor eigener Messung, eigener Grund bleibt',
     [['d' => '2026-11-20', 'v' => 3], ['d' => '2026-11-22', 'v' => 2, 'r' => 'eigen', 'src' => 'db']]);
 pruefe('Grund-Code 43 als Text', DbApi::reasonText(43), 'Verspätung eines vorausfahrenden Zuges');
 
+pruefe('Halte-Fach wie im Python-Skript', array_map([DbDelayArchive::class, 'bucket'], ['618', '17178', 'SEV1']), [10, 26, 31]);
+$stopHttp = new class extends Http {
+    public array $gefragt = [];
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    {
+        $out = [];
+        foreach ($urls as $k => $u) {
+            $this->gefragt[] = $u;
+            $json = str_contains($u, '2026-11-21') ? ['ICE 618' => ['8000013' => 9]]
+                : (str_contains($u, '2026-11-20') ? ['ICE 618' => []] : null);
+            $out[$k] = ['ok' => $json !== null, 'status' => $json ? 200 : 404, 'body' => '', 'error' => null, 'json' => $json];
+        }
+        return $out;
+    }
+};
+$stopCache = new Cache(sys_get_temp_dir() . '/tm-test-stops-' . getmypid());
+$stops = (new DbDelayArchive($stopHttp, $stopCache, ['base' => 'https://x/']))
+    ->stopDays([['ICE', '618', '8000013']], 3, '2026-11-22');
+pruefe('Verspätung am Umstiegsbahnhof: Wert, pünktlich, fehlender Tag',
+    $stops, ['ICE 618' => ['8000013' => [['d' => '2026-11-20', 'v' => 0], ['d' => '2026-11-21', 'v' => 9]]]]);
+pruefe('Halte-Fächer aus dem richtigen Ordner', $stopHttp->gefragt[0] ?? '', 'https://x/stops/2026-11-19/10.json');
+
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
