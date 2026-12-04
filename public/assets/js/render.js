@@ -185,6 +185,17 @@ function renderPairSummary(hin, zurueck, state) {
   return box;
 }
 
+/**
+ * Eine gemerkte Reise als dieselbe Karte wie in der Trefferliste: Zeiten,
+ * Abzeichen, Zugkette, Streckenverlauf mit Wetter. Die Bewertung fehlt der
+ * gespeicherten Verbindung - der Komfort wird hier neu bestimmt.
+ */
+export function renderJourneyCard(journey, state, actions) {
+  const c = comfortOf(journey, state.modelPrefs);
+  const entry = { journey, comfort: c.score, comfortHits: c.hits, comfortPerLeg: c.perLeg };
+  return renderCard(entry, -1, {}, state, null, actions);
+}
+
 export function renderResults(container, ranked, marks, state, onSelect, onMore, liveCtl, onEarlier) {
   container.replaceChildren();
 
