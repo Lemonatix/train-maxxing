@@ -38,8 +38,11 @@ const ABSCHNITTE = [
     'Die Lagepläne zeigen Bahnsteige aus OpenStreetMap. An großen Bahnhöfen gibt es ein eigenes, geprüftes Wegenetz mit Metern und Minuten; „Probe“ heißt, dass ein Weg neu ist und noch beobachtet wird.',
     'Die Minuten richten sich nach dem Gehtempo in den Einstellungen.',
   ]],
+  ['wetter', 'Wetter', [
+    'Beim Aufklappen einer Verbindung steht das Wetter am Ziel zur Ankunft – die Vorhersage des Deutschen Wetterdienstes, bis zehn Tage voraus. Amtliche Warnungen vor Sturm, Schnee, Glätte, Starkregen oder Gewitter an Ziel und Umstiegen stehen darunter: Das sind die häufigsten Wetter-Gründe für Störungen im Bahnverkehr.',
+  ]],
   ['quellen', 'Datenquellen', [
-    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Abfahrtstafeln: DB OpenBoards. Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
+    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Abfahrtstafeln: DB OpenBoards. Wetter: Deutscher Wetterdienst über Bright Sky. Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
   ]],
 ];
 
