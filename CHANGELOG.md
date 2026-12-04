@@ -1,5 +1,31 @@
 # Änderungen
 
+## 1.5.1 (Dezember 2026)
+
+### Neu
+
+- **Wetter je Zug:** Unter „Infos“ (vorher „Fahrtinfos“) gibt es einen
+  Reiter „Wetter“ – Temperatur und Himmel am Einstieg, an einigen Halten
+  und am Ausstieg, jeweils zu der Zeit, zu der der Zug dort ist.
+- **Voraussichtliche Ankunft in der Live-Verfolgung:** „Ankunft Stuttgart
+  Hbf voraussichtlich 19:51 +8 min“, die geplante Zeit durchgestrichen
+  davor. Ist ein Anschluss weg oder fällt ein Zug aus, gilt die nächste
+  Fahrt derselben Linie oder die früheste Ersatzverbindung – und solange
+  keine feststeht: „so nicht zu schaffen“.
+- **Gemerkte Reisen wie in der Trefferliste:** dieselbe Karte mit
+  Ist-Zeiten, Pünktlichkeit, Auslastung, Wetter und „Buchen bei“, dazu
+  „Neu suchen“. Pünktlichkeit, Auslastung und Buchungslinks gibt es für
+  Reisen, die ab jetzt gemerkt werden.
+
+### Behoben
+
+- **Falsche frühe Ankunft:** Bei manchen Verbindungen stand die Ankunft an
+  einem Zwischenhalt als Ist-Zeit am Ziel – z. B. ICE 562 mit „16:20“
+  (Ulm) statt 17:10 in Stuttgart, in Grün als „früher“.
+- **„Pünktlich“ trotz verpasstem Anschluss:** Die Ankunftszeile der
+  Live-Verfolgung rechnet jetzt mit dem Umstieg statt nur mit dem letzten
+  Zug.
+
 ## 1.5 (Dezember 2026)
 
 ### Neu
