@@ -854,6 +854,52 @@ function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, s
 }
 
 /**
+ * Für jeden Zubringer die Verspätung AM UMSTIEGSBAHNHOF an den letzten 14
+ * Tagen (DB-Archiv, nur deutsche Halte) - als history[Zug].stops[EVA].
+ * Die App rechnet damit, wie oft der Umstieg gereicht hätte; ohne diese
+ * Werte nimmt sie die Verspätung am Ziel des Zuges.
+ */
+function withTransferStopDays(Http $http, Cache $cache, array $config, array $journeys): array
+{
+    if (($config['providers']['delayarchive']['enabled'] ?? true) !== true) {
+        return $journeys;
+    }
+    $wuensche = [];
+    $orte = []; // [Verbindung, Zug, EVA]
+    foreach ($journeys as $i => $j) {
+        $zuege = array_values(array_filter($j['legs'] ?? [], static fn($l) => ($l['mode'] ?? '') === 'train'));
+        for ($k = 0; $k < count($zuege) - 1; $k++) {
+            $l = $zuege[$k];
+            $cat = trim((string) ($l['category'] ?? ''));
+            $num = trim((string) ($l['trainNumber'] ?? ''));
+            $eva = ltrim((string) ($l['to']['id'] ?? ''), '0');
+            // Nur deutsche Halte stehen im Archiv (EVA 80...).
+            if ($cat === '' || $num === '' || !ctype_digit($eva) || !str_starts_with($eva, '80')
+                || !isset($j['history']["$cat $num"])) {
+                continue;
+            }
+            $wuensche["$cat $num $eva"] = [$cat, $num, $eva];
+            $orte[] = [$i, "$cat $num", $eva];
+        }
+    }
+    if ($wuensche === []) {
+        return $journeys;
+    }
+    try {
+        $tage = (new DbDelayArchive($http, $cache, $config['providers']['delayarchive'] ?? []))
+            ->stopDays(array_values($wuensche), 14);
+    } catch (Throwable) {
+        return $journeys;
+    }
+    foreach ($orte as [$i, $zug, $eva]) {
+        if (isset($tage[$zug][$eva])) {
+            $journeys[$i]['history'][$zug]['stops'][$eva] = $tage[$zug][$eva];
+        }
+    }
+    return $journeys;
+}
+
+/**
  * Zugbezogene Angaben zwischen Abschnitten desselben Zuges teilen.
  *
  * Ob das Deutschlandticket in einem IC gilt (IC 87 Stuttgart-Singen, IC 17
@@ -918,6 +964,10 @@ function handleBestPrices(Http $http, array $config, Cache $cache): void
 
     $key = 'bp:' . implode('|', [$from, $to, $date, $travelClass, implode('+', $discounts), implode('+', $products)]);
     $cached = $cache->get($key, 1800);
+    // Leer nur kurz merken: oft ist es eine leere Antwort, keine leere Strecke.
+    if ($cached === [] && $cache->get($key, 120) === null) {
+        $cached = null;
+    }
     if ($cached !== null) {
         ok(['intervals' => $cached, 'cached' => true]);
     }
@@ -1454,6 +1504,16 @@ function handleOffers(Http $http, array $config, Cache $cache): void
 
     $db  = new DbVendo($http, $config['providers']['db']);
     $res = $db->offers($ctx, $travelClass, $discounts);
+    // Leere Antwort: einmal kurz warten und nachfragen. Meist ist sie beim
+    // zweiten Mal voll - sonst sah man "die DB nennt keine Tarife", obwohl
+    // dieselbe Verbindung eine Minute später Preise hatte.
+    if ($res['ok'] && ($res['data']['fares'] ?? []) === []) {
+        usleep(800_000);
+        $nochmal = $db->offers($ctx, $travelClass, $discounts);
+        if ($nochmal['ok']) {
+            $res = $nochmal;
+        }
+    }
     if (!$res['ok']) {
         fail($res['error'] ?? 'Tarife nicht verfügbar.', 502);
     }
@@ -2830,6 +2890,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
                 $journeys[$i]['history'] = $h;
             }
         }
+        $journeys = withTransferStopDays($http, $cache, $config, $journeys);
     }
 
     // --- 6. München: Zubringer anhängen, Stadtfahrten dazunehmen -------
