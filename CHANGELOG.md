@@ -7,11 +7,13 @@ die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
 
 ### Neu
 
-- **Echtzeit in Belgien und Frankreich:** Die Live-Verfolgung zeigt für
-  belgische Züge Ist-Zeiten, Ausfälle und Gleiswechsel der SNCB (über
-  iRail), für französische Ist-Zeiten und Ausfälle der SNCF (TGV, OUIGO,
-  Intercités, TER). Bisher gab es dort nur den Fahrplan. In der
-  Android-App erst mit dem nächsten Update.
+- **Echtzeit in Belgien, Frankreich und den Niederlanden:** Die
+  Live-Verfolgung zeigt für belgische Züge Ist-Zeiten, Ausfälle und
+  Gleiswechsel der SNCB (über iRail), für französische Ist-Zeiten und
+  Ausfälle der SNCF (TGV, OUIGO, Intercités, TER), für niederländische
+  die Daten der NS samt Gleis. NS-Züge stehen auf der Karte an ihrer
+  GPS-Position. Bisher gab es dort nur den Fahrplan. In der Android-App
+  erst mit dem nächsten Update.
 - **Pünktlichkeit der letzten 7 Tage, auch wenn das DB-Archiv Lücken hat:**
   Jeder Zug aus einer Suche wird zwei Wochen lang täglich direkt nach seiner
   Ankunft gemessen. Nach einer Woche hat so jeder Zug, der dich
