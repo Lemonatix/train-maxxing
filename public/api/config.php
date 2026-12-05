@@ -92,6 +92,18 @@ $config = [
             'citytrips'  => true,
         ],
 
+        // --- Belgien (iRail, api.irail.be): offen, kein Key, keine Preise. ---
+        //
+        // Echtzeit der SNCB/NMBS für belgische Abschnitte in der
+        // Live-Verfolgung; HAFAS kennt die nur nach Fahrplan. Siehe
+        // BelgiumIrail.php. iRail bittet um einen User-Agent mit Kontakt
+        // (Website oder Mail) - trag hier deinen ein, sonst sperrt der
+        // Dienst bei Ärger die IP ohne Rückfrage.
+        'belgium' => [
+            'enabled'    => true,
+            'user_agent' => 'train-maxxing (+https://github.com/)',
+        ],
+
         // --- DB: die einzige der drei Quellen, die echte Preise liefert. ---
         // ACHTUNG: DB blockt Rechenzentrums-IPs häufig mit HTTP 403 "OPS_BLOCKED".
         // Ob es von deinem Webspace aus geht, zeigt dir check.php.
