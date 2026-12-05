@@ -429,6 +429,19 @@ OSM in Nord und Süd geteilt („2 Nord“, „2 Süd“), der Fahrplan nennt nu
 und viele Verbindungen fehlen. Ein Test prüft für jedes Netz, dass kein Weg
 länger als 700 m ist.
 
+**Entwürfe: Frankfurt Hbf, Schaffhausen, Freiburg Hbf, Karlsruhe Hbf (5.
+Dezember 2026, noch nicht abgenommen).** Zu sehen nur mit `?wegpruefung`.
+Frankfurt: alle 236 Gleispaare verbunden, 1–24 und S-Bahn tief 101–104,
+längster Weg 280 m (Gleis 1 → 24 über den Querbahnsteig). Schaffhausen: Gleise
+1–6, jeder Wechsel durch die Unterführung, 50–80 m (dafür neu
+`platforms/8503424.json`). Freiburg: Gleise 2–8 untereinander 50–90 m, **Gleis 1
+hängt nicht am Netz**. Karlsruhe: Gleise 2–14 und 101/102 verbunden, **Gleis 1
+nur über einen Umweg von 470 m** (26 m Luftlinie), dazu ein falsches „Gleis 21“
+aus OSM. An beiden fehlt in OSM die Verbindung vom Hausbahnsteig in die
+Unterführung; `bin/close_walk_gaps.py` half nicht (über 50 gerade Brücken, und
+Gleis 1 blieb ein Umweg). Bis jemand sie einzeichnet, Gleis 1 dort nicht
+abnehmen.
+
 #### Verspätung je Tag aus dem DB-Archiv
 
 Das Diagramm im Reiter „Zug“ zeigt je Tag der letzten Woche die Verspätung am
