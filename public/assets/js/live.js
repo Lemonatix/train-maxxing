@@ -565,10 +565,37 @@ ${url.href}`);
     return res;
   }
 
-  /** Echtzeit der Nachbarländer ohne eigene HAFAS-Echtzeit: Belgien und Frankreich. */
+  /**
+   * Echtzeit der Nachbarländer ohne eigene HAFAS-Echtzeit: Belgien,
+   * Frankreich, Niederlande. Je Land höchstens eine Anfrage, und nur, wenn
+   * der Abschnitt dort mindestens zweimal hält.
+   */
   static async addNeighbours(leg, res) {
     await LiveTracker.addBelgium(leg, res);
     await LiveTracker.addFrance(leg, res);
+    await LiveTracker.addNetherlands(leg, res);
+  }
+
+  /**
+   * DER NIEDERLÄNDISCHE TEIL: Ist-Zeiten, Gleise und Ausfälle der NS, dazu
+   * die GPS-Position des Zuges (NetherlandsNs.php). Braucht einen Schlüssel
+   * auf dem Server; ohne antwortet er mit 400, dann bleibt alles, wie es ist.
+   */
+  static async addNetherlands(leg, res) {
+    const teil = LiveTracker.countrySection(leg, res?.train, LiveTracker.isDutch);
+    const num = String(leg.trainNumber || '');
+    if (!teil || !/^\d{1,6}$/.test(num) || !teil.from.departure) return;
+    try {
+      const nl = await api.trainRun({ nlNum: num, dep: teil.from.departure });
+      if (nl.train?.hasRealtime) {
+        res.train = LiveTracker.withCountryTimes(res.train, teil, nl.train, LiveTracker.isDutch, 'NS');
+      }
+    } catch { /* ohne Schlüssel oder bei Störung: Stand von HAFAS oder der DB */ }
+  }
+
+  /** Halt in den Niederlanden? HAFAS und DB nutzen dort beide die UIC-Nummer (84…). */
+  static isDutch(s) {
+    return s?.country === 'nl' || /^84\d{5}$/.test(String(s?.id || ''));
   }
 
   /**
@@ -603,22 +630,34 @@ ${url.href}`);
    * bei der SNCF 8711300). In Frankreich gelten die Zeiten der SNCF.
    */
   static withFrenchTimes(run, teil, fr) {
+    return LiveTracker.withCountryTimes(run, teil, fr, LiveTracker.isFrench, 'SNCF (transport.data.gouv.fr)');
+  }
+
+  /**
+   * Ist-Zeiten einer Landesquelle (SNCF, NS) in einen Zuglauf einsetzen,
+   * an den Halten, für die `inLand` gilt. Zugeordnet über die UIC-Nummer,
+   * sonst über die Planzeit. Wo die Quelle etwas weiß, gilt ihr Wert, auch
+   * vor dem der DB; Halte im eigenen Abschnitt ohne Meldung werden um die
+   * Verspätung verschoben. Eine GPS-Position der Quelle geht mit.
+   */
+  static withCountryTimes(run, teil, quelle, inLand, name) {
     const stops = run?.stops || [];
     const gleich = (a, b) => a && b && Math.abs(Date.parse(a) - Date.parse(b)) <= 60_000;
-    const finde = (s) => (fr.stops || []).find((g) => String(g.id) === String(s.id))
-      ?? (fr.stops || []).find((g) => gleich(g.departure, s.departure) || gleich(g.arrival, s.arrival));
+    const finde = (s) => (quelle.stops || []).find((g) => g.id && String(g.id) === String(s.id))
+      ?? (quelle.stops || []).find((g) => gleich(g.departure, s.departure) || gleich(g.arrival, s.arrival));
     const a = stops.indexOf(teil.from);
     const b = stops.indexOf(teil.to);
-    const delay = Number.isFinite(fr.delay) ? fr.delay : null;
+    const delay = Number.isFinite(quelle.delay) ? quelle.delay : null;
     const shift = (iso) => (iso && delay !== null ? new Date(Date.parse(iso) + delay * 60000).toISOString() : null);
     const neu = stops.map((s, i) => {
-      if (!LiveTracker.isFrench(s)) return s;
+      if (!inLand(s)) return s;
       const g = finde(s);
-      if (g) {
+      if (g && (g.arrivalReal || g.departureReal || g.cancelled)) {
         return { ...s,
           arrivalReal: (s.arrival && g.arrivalReal) || s.arrivalReal,
           departureReal: (s.departure && g.departureReal) || s.departureReal,
           delay: Number.isFinite(g.delay) ? g.delay : s.delay,
+          platform: g.platform ?? s.platform,
           cancelled: Boolean(s.cancelled || g.cancelled) };
       }
       if (a >= 0 && b > a && i > a && i < b) {
@@ -634,13 +673,14 @@ ${url.href}`);
       const wann = Date.parse(s.arrivalReal || s.departureReal || s.arrival || s.departure || '');
       if (wann > jetzt) break;
     }
-    const quelle = 'SNCF (transport.data.gouv.fr)';
     return {
       ...run, stops: neu, hasRealtime: true, delay: d ?? delay,
-      cancelled: Boolean(run?.cancelled || fr.cancelled),
-      realtimeSource: run?.hasRealtime && run?.realtimeSource ? `${run.realtimeSource}, ${quelle}` : quelle,
+      cancelled: Boolean(run?.cancelled || quelle.cancelled),
+      realtimeSource: run?.hasRealtime && run?.realtimeSource ? `${run.realtimeSource}, ${name}` : name,
+      gpsPosition: quelle.gpsPosition ?? run?.gpsPosition,
     };
   }
+
 
   /**
    * DER BELGISCHE TEIL: HAFAS kennt belgische Züge nur nach Fahrplan. Die
@@ -1871,6 +1911,12 @@ ${url.href}`);
     );
     if (live) {
       return { lat: live.lat, lon: live.lon, label, estimated: false };
+    }
+
+    // 1b. GPS-Position aus dem Zuglauf (NS), höchstens zwei Minuten alt.
+    const gps = current.data?.gpsPosition;
+    if (gps?.lat != null && gps?.lon != null && now - Date.parse(gps.time || '') < 120_000) {
+      return { lat: gps.lat, lon: gps.lon, label, estimated: false };
     }
 
     // 2. Aus dem Fahrplan hochrechnen.
