@@ -113,6 +113,17 @@ $config = [
             'user_agent' => 'train-maxxing (+https://github.com/)',
         ],
 
+        // --- Niederlande (NS API Portal): Schlüssel nötig, keine Preise. ---
+        //
+        // Ist-Zeiten, Gleise und Ausfälle der NS, dazu die GPS-Position
+        // jedes NS-Zuges für die Live-Verfolgung. Siehe NetherlandsNs.php.
+        // Der Schlüssel (api_key) gehört in config.local.php; ohne ihn
+        // bleibt es in den Niederlanden bei HAFAS und DB.
+        'ns' => [
+            'enabled' => true,
+            'api_key' => '',
+        ],
+
         // --- DB: die einzige der drei Quellen, die echte Preise liefert. ---
         // ACHTUNG: DB blockt Rechenzentrums-IPs häufig mit HTTP 403 "OPS_BLOCKED".
         // Ob es von deinem Webspace aus geht, zeigt dir check.php.
