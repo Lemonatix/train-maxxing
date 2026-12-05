@@ -1,0 +1,114 @@
+{
+    "payload": {
+        "stops": [
+            {
+                "id": "OBERH_0",
+                "stop": {
+                    "name": "Oberhausen Hbf",
+                    "lng": 6.852038,
+                    "lat": 51.47512,
+                    "countryCode": "D",
+                    "uicCode": "8010263"
+                },
+                "status": "STOP",
+                "arrivals": [],
+                "departures": []
+            },
+            {
+                "id": "AH_0",
+                "stop": {
+                    "name": "Arnhem Centraal",
+                    "lng": 5.89916658401489,
+                    "lat": 51.9850006103516,
+                    "countryCode": "NL",
+                    "uicCode": "8400071"
+                },
+                "status": "STOP",
+                "arrivals": [
+                    {
+                        "plannedTime": "2026-12-05T16:26:00+0100",
+                        "actualTime": "2026-12-05T16:33:47+0100",
+                        "delayInSeconds": 467,
+                        "plannedTrack": "9",
+                        "actualTrack": "9",
+                        "cancelled": false
+                    }
+                ],
+                "departures": [
+                    {
+                        "plannedTime": "2026-12-05T16:28:00+0100",
+                        "actualTime": "2026-12-05T16:35:05+0100",
+                        "delayInSeconds": 425,
+                        "plannedTrack": "9",
+                        "actualTrack": "9",
+                        "cancelled": false
+                    }
+                ]
+            },
+            {
+                "id": "UT_0",
+                "stop": {
+                    "name": "Utrecht Centraal",
+                    "lng": 5.11027765274048,
+                    "lat": 52.0888900756836,
+                    "countryCode": "NL",
+                    "uicCode": "8400621"
+                },
+                "status": "STOP",
+                "arrivals": [
+                    {
+                        "plannedTime": "2026-12-05T16:59:00+0100",
+                        "actualTime": "2026-12-05T17:04:10+0100",
+                        "delayInSeconds": 310,
+                        "plannedTrack": "7",
+                        "actualTrack": "7",
+                        "cancelled": false
+                    }
+                ],
+                "departures": [
+                    {
+                        "plannedTime": "2026-12-05T17:02:00+0100",
+                        "actualTime": "2026-12-05T17:06:10+0100",
+                        "delayInSeconds": 250,
+                        "plannedTrack": "7",
+                        "actualTrack": "7",
+                        "cancelled": false
+                    }
+                ]
+            },
+            {
+                "id": "ASD_0",
+                "stop": {
+                    "name": "Amsterdam Centraal",
+                    "lng": 4.90027761459351,
+                    "lat": 52.3788871765137,
+                    "countryCode": "NL",
+                    "uicCode": "8400058"
+                },
+                "status": "DESTINATION",
+                "arrivals": [
+                    {
+                        "plannedTime": "2026-12-05T17:29:00+0100",
+                        "actualTime": "2026-12-05T17:31:21+0100",
+                        "delayInSeconds": 141,
+                        "plannedTrack": "5a",
+                        "actualTrack": "5a",
+                        "cancelled": false
+                    }
+                ],
+                "departures": []
+            },
+            {
+                "id": "X",
+                "stop": {
+                    "name": "Driebergen",
+                    "countryCode": "NL",
+                    "uicCode": "8400206"
+                },
+                "status": "PASSING",
+                "arrivals": [],
+                "departures": []
+            }
+        ]
+    }
+}
