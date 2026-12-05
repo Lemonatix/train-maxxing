@@ -1509,16 +1509,26 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .map__xwalk-arrow.is-other-level { opacity: 0.3; }
 .map__xwalk.is-other-level, .map__xwalk-casing.is-other-level { opacity: 0.3; }
-/* Das Stück am Bahnsteig, bis zum Gleispunkt: durchgezogen wie der Weg,
-   aber schmaler und blasser - wie lang es wirklich ist, hängt am Wagen. */
+/* Das Stück am Bahnsteig, bis zum Gleispunkt: so dick wie der Weg, mit
+   demselben Rand - dünner wirkte es wie ein Bruch in der Linie. Nur eine
+   Spur blasser: wie lang es wirklich ist, hängt am Wagen. */
 .map__xwalk-board {
   fill: none;
   stroke: var(--xwalk);
-  stroke-width: 2;
+  stroke-width: 3.5;
   stroke-linecap: round;
-  opacity: 0.55;
+  opacity: 0.8;
   pointer-events: none;
 }
+.map__xwalk-board-casing {
+  fill: none;
+  stroke: var(--map-casing);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.map__xwalk-board-casing.is-other-level { opacity: 0.2; }
 .map__xwalk-board.is-other-level { opacity: 0.2; }
 
 .map__walk-label {
