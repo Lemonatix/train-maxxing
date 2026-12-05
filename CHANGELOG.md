@@ -18,8 +18,7 @@ Pfeile, NS-Züge an ihrer Position) kommt in der App mit dem Update.
   Fußwegen in OpenStreetMap, jetzt auch in Österreich (Graz, Innsbruck,
   Salzburg, Wien Meidling, Wörgl) und der Schweiz (Basel SBB, Bern, Chur,
   Fribourg, Lausanne, Luzern, Olten, St. Gallen, Visp, Winterthur, Zürich
-  Flughafen und Oerlikon). Es sind Entwürfe; sie erscheinen, sobald sie
-  geprüft sind.
+  Flughafen und Oerlikon). Alle geprüft und in der Verbindung zu sehen.
 - **Laufwege mit Richtung:** Der Weg zum Anschlussgleis ist jetzt eine
   durchgehende Linie mit Pfeilen in Laufrichtung, alle Linien gleich dick.
 
