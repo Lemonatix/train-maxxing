@@ -104,6 +104,15 @@ $config = [
             'user_agent' => 'train-maxxing (+https://github.com/)',
         ],
 
+        // --- Frankreich (SNCF, GTFS-RT auf transport.data.gouv.fr): offen, ---
+        // kein Key, keine Preise. Lizenz ODbL: die Quelle wird in der
+        // Live-Verfolgung genannt. Ein Feed für das ganze Land, etwa 700 kB,
+        // höchstens einmal je Minute geholt. Siehe FranceSncf.php.
+        'france' => [
+            'enabled'    => true,
+            'user_agent' => 'train-maxxing (+https://github.com/)',
+        ],
+
         // --- DB: die einzige der drei Quellen, die echte Preise liefert. ---
         // ACHTUNG: DB blockt Rechenzentrums-IPs häufig mit HTTP 403 "OPS_BLOCKED".
         // Ob es von deinem Webspace aus geht, zeigt dir check.php.
