@@ -542,6 +542,16 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
             }
         }
     }
+    // WEIT HERAUSGEZOOMT NUR ZÜGE (siehe liveTrainProducts): die 40 Plätze
+    // eines Feldes gingen sonst um Innsbruck an die Stadtbusse.
+    if (count(liveTrainCells($south, $west, $north, $east)) > 1 && $products === []) {
+        // Ersetzt den Münchner Hinweis "U-Bahn und Tram ... beim
+        // Hineinzoomen" - zwei Sätze mit derselben Aussage standen sonst da.
+        if ($planHinweis === null || str_contains($planHinweis, 'beim Hineinzoomen')) {
+            $planHinweis = 'Busse, Trams und U-Bahnen erscheinen beim Hineinzoomen.';
+        }
+    }
+
     $antwort = static fn(array $zuege, bool $cached, ?string $fehler = null): array => array_filter([
         'trains' => array_merge($zuege, $plan),
         'counts' => ['live' => count($zuege), 'plan' => count($plan)],
@@ -550,7 +560,7 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
         'error' => $fehler,
     ], static fn($v) => $v !== null);
 
-    $key = 'live2:' . implode(',', array_map(static fn($v) => round((float) $v, 2), $bbox))
+    $key = 'live3:' . implode(',', array_map(static fn($v) => round((float) $v, 2), $bbox))
          . ':' . implode('+', $products);
     $cached = $cache->get($key, 30);
     if ($cached !== null) {
@@ -572,7 +582,7 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
     $oebb = new OebbHafas($http, $config['providers']['oebb']);
     $zellen = liveTrainCells($south, $west, $north, $east);
     $je = count($zellen) === 1 ? 120 : LIVE_TRAINS_PER_CELL;
-    $maske = Products::bitmask($products);
+    $maske = Products::bitmask(liveTrainProducts($products, count($zellen)));
     $jetzt = time();
     $laden = static function () use ($oebb, $zellen, $je, $maske, $jetzt): array {
         return array_map(static fn(array $z) => $oebb->liveTrains($z[0], $z[1], $z[2], $z[3], $je, $maske, $jetzt), $zellen);
@@ -605,6 +615,25 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
     $zuege = array_values($zuege);
     $cache->set($key, $zuege);
     ok($antwort($zuege, false));
+}
+
+/**
+ * Welche Verkehrsmittel die Live-Karte abfragt. Weit herausgezoomt (mehr als
+ * ein Rasterfeld) und ohne eigene Auswahl NUR ZÜGE: HAFAS liefert je Feld
+ * höchstens LIVE_TRAINS_PER_CELL Fahrten, und wo viele Busse fahren, gingen
+ * die Plätze an sie - um Innsbruck klumpten die Punkte, und im Rest des
+ * Feldes fehlten die Züge. Beim Hineinzoomen (ein Feld, 120 Plätze) kommt
+ * wieder alles.
+ *
+ * @param string[] $products die Auswahl des Nutzers, leer = alles
+ * @return string[] leer = alles
+ */
+function liveTrainProducts(array $products, int $zellen): array
+{
+    if ($products !== [] || $zellen <= 1) {
+        return $products;
+    }
+    return ['highspeed', 'longdistance', 'night', 'regional', 'suburban'];
 }
 
 /**
@@ -2818,6 +2847,22 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         }
     }
 
+    // SEKTOREN WEG: Schweizer Gleise kommen oft mit Sektoren ("7AB", "4CD",
+    // "1A-C"). Bahnsteige und Wegenetz kennen nur "7" - mit Sektor fand sich
+    // in Zürich kein einziger Weg. Nur wenn es das Gleis so nicht gibt:
+    // Mainz hat echte Gleise "2a".
+    $bekannt = [];
+    foreach ($station['platforms'] as $p) {
+        foreach ($p['tracks'] ?? [] as $t) {
+            $bekannt[(string) $t] = true;
+        }
+    }
+    foreach (array_keys($netz?->raw()['tracks'] ?? []) as $t) {
+        $bekannt[(string) $t] = true;
+    }
+    $from = trackWithoutSectors($from, $bekannt);
+    $to = trackWithoutSectors($to, $bekannt);
+
     // Aufzüge und Rolltreppen: der Zustand von der DB (FaSta), gelegt auf
     // die Verbinder aus OSM. Nur an deutschen Bahnhöfen und mit Schlüssel.
     $station += facilityStatus($http, $config, $cache, trim((string) ($_GET['eva'] ?? '')), $station['connectors'] ?? []);
@@ -2872,6 +2917,9 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         // Damit die Anzeige "gleicher Bahnsteig" von "andere Seite der Halle"
         // unterscheiden kann.
         'samePlatform' => $a !== null && $a === $b,
+        // Die Gleise, wie sie hier gelten (ohne Sektoren) - zum Hervorheben.
+        'fromTrack' => $from,
+        'toTrack' => $to,
         // AUSNAHME vom "kein Laufweg": wo das Wegenetz eines Bahnhofs von
         // Hand gezeichnet und abgenommen ist (StationWalks), gibt es den Weg
         // doch - nur dort, und nur aus abgenommenen Abschnitten. Mit
@@ -2885,6 +2933,23 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         // statt einer Gleisnummer, die es nicht gibt.
         'walkNames' => $walkNames,
     ]);
+}
+
+/**
+ * "7AB" -> "7", "1A-C" -> "1", "4 CD" -> "4" - wenn es das Gleis mit Sektor
+ * nicht gibt, die Nummer davor aber schon. Sonst unverändert.
+ *
+ * @param array<string,bool> $bekannt
+ */
+function trackWithoutSectors(string $gleis, array $bekannt): string
+{
+    if ($gleis === '' || isset($bekannt[$gleis])) {
+        return $gleis;
+    }
+    if (preg_match('/^(\d{1,3})\s*[A-H](?:-?[A-H])*$/', $gleis, $m) && isset($bekannt[$m[1]])) {
+        return $m[1];
+    }
+    return $gleis;
 }
 
 /** Der Laufweg aus dem gezeichneten Wegenetz des Bahnhofs, sonst null. */
