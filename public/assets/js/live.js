@@ -498,7 +498,11 @@ ${url.href}`);
         try {
           const db = await api.trainRun({ db: leg.dbJourneyId });
           if (db.train?.hasRealtime) {
-            if (!res.train?.hasRealtime) return db;
+            if (!res.train?.hasRealtime) {
+              // Auch dann zählt in Belgien die SNCB (iRail) vor der DB.
+              await LiveTracker.addBelgium(leg, db);
+              return db;
+            }
             res.train = LiveTracker.withDbTimes(res.train, db.train);
           }
         } catch { /* dann eben der Stand von HAFAS */ }
@@ -525,10 +529,12 @@ ${url.href}`);
           }
         } catch { /* dann eben der Stand von HAFAS */ }
       }
+      await LiveTracker.addBelgium(leg, res);
       return res;
     }
     if (entry.src === 'db') {
       const res = await api.trainRun({ db: leg.dbJourneyId });
+      await LiveTracker.addBelgium(leg, res);
       // DIE U6 UND ANDERE OHNE PROGNOSE BEI DER DB: kurz vor der Abfahrt
       // wissen MVV und MVG am Einstieg mehr. Zugeordnet wird über die
       // Koordinaten - der Abschnitt kennt nur DB-Halte.
@@ -560,6 +566,104 @@ ${url.href}`);
   }
 
   /**
+   * DER BELGISCHE TEIL: HAFAS kennt belgische Züge nur nach Fahrplan. Die
+   * Echtzeit der SNCB kommt über iRail (BelgiumIrail.php) und wird in den
+   * Zuglauf eingesetzt, wie bei der Schweiz. Gefragt wird mit der Lage von
+   * Ein- und Ausstieg, weil HAFAS und iRail die Bahnhöfe verschieden
+   * nummerieren (8800004 und 8814001 sind beide Bruxelles-Midi).
+   * Ändert `res.train` an Ort und Stelle; Fehler lassen den Lauf, wie er ist.
+   */
+  static async addBelgium(leg, res) {
+    const teil = LiveTracker.belgianSection(leg, res?.train);
+    const pt = (s) => (s?.lat != null && s?.lon != null ? `${s.lat},${s.lon}` : '');
+    if (!teil || !pt(teil.from) || !pt(teil.to)) return;
+    try {
+      const be = await api.trainRun({
+        beFrom: pt(teil.from), beTo: pt(teil.to),
+        num: /^\d{1,6}$/.test(String(leg.trainNumber || '')) ? leg.trainNumber : '',
+        dep: teil.from.departure, arr: teil.to.arrival,
+      });
+      if (be.train?.hasRealtime) res.train = LiveTracker.withBelgianTimes(res.train, teil, be.train);
+    } catch { /* dann eben der Stand von HAFAS oder der DB */ }
+  }
+
+  /** Halt in Belgien? HAFAS schreibt das Land dazu, die DB nur die UIC-Nummer (88…). */
+  static isBelgian(s) {
+    return s?.country === 'be' || /^88\d{5}$/.test(String(s?.id || ''));
+  }
+
+  /** Wie swissSection(), für Belgien. */
+  static belgianSection(leg, run) {
+    return LiveTracker.countrySection(leg, run, LiveTracker.isBelgian);
+  }
+
+  /**
+   * Die Ist-Zeiten von iRail in einen Zuglauf einsetzen. Zugeordnet wird
+   * über die Lage (unter 600 m). Wo iRail Ist-Zeiten hat, gelten die, auch
+   * vor denen der DB: die SNCB misst in Belgien selbst. Belgische Halte im
+   * eigenen Abschnitt, die iRail nicht nennt (bei der Tafel-Abfrage alle
+   * zwischen Ein- und Ausstieg), werden um die Verspätung verschoben.
+   */
+  static withBelgianTimes(run, teil, be) {
+    const stops = run?.stops || [];
+    const nah = (s, g) => s?.lat != null && g?.lat != null
+      && Math.hypot((s.lat - g.lat) * 111320, (s.lon - g.lon) * 111320 * Math.cos(s.lat * Math.PI / 180)) < 600;
+    const a = stops.indexOf(teil.from);
+    const b = stops.indexOf(teil.to);
+    const delay = Number.isFinite(be.delay) ? be.delay : null;
+    const shift = (iso) => (iso && delay !== null ? new Date(Date.parse(iso) + delay * 60000).toISOString() : null);
+    const neu = stops.map((s, i) => {
+      if (!LiveTracker.isBelgian(s)) return s;
+      const g = (be.stops || []).find((x) => nah(s, x));
+      if (g) {
+        return { ...s,
+          arrivalReal: (s.arrival && g.arrivalReal) || s.arrivalReal,
+          departureReal: (s.departure && g.departureReal) || s.departureReal,
+          delay: Number.isFinite(g.delay) ? g.delay : s.delay,
+          platform: g.platform ?? s.platform,
+          cancelled: Boolean(s.cancelled || g.cancelled) };
+      }
+      if (a >= 0 && b > a && i > a && i < b) {
+        return { ...s, arrivalReal: s.arrivalReal ?? shift(s.arrival), departureReal: s.departureReal ?? shift(s.departure) };
+      }
+      return s;
+    });
+    // Die Verspätung des Laufs: die am nächsten Halt, wie in withDbTimes().
+    const jetzt = Date.now();
+    let d = run?.delay;
+    for (const s of neu) {
+      if (typeof s.delay !== 'number') continue;
+      d = s.delay;
+      const wann = Date.parse(s.arrivalReal || s.departureReal || s.arrival || s.departure || '');
+      if (wann > jetzt) break;
+    }
+    return {
+      ...run, stops: neu, hasRealtime: true, delay: d ?? delay,
+      cancelled: Boolean(run?.cancelled || be.cancelled),
+      realtimeSource: run?.hasRealtime && run?.realtimeSource ? `${run.realtimeSource}, iRail (SNCB)` : 'iRail (SNCB)',
+    };
+  }
+
+  /**
+   * Der Teil des eigenen Abschnitts in einem Land (`test` prüft den Halt):
+   * vom ersten Halt dort mit Abfahrt bis zum letzten mit Ankunft. null,
+   * wenn der Zug dort nicht mindestens zweimal hält.
+   */
+  static countrySection(leg, run, test) {
+    const stops = run?.stops || [];
+    let [von, bis] = LiveTracker.ownSection(leg, stops);
+    if (von < 0) [von, bis] = [0, stops.length - 1];
+    let a = -1;
+    let b = -1;
+    for (let i = von; i <= bis; i++) {
+      if (!test(stops[i]) || stops[i].cancelled) continue;
+      if (a < 0 && stops[i].departure && i < bis) a = i;
+      if (stops[i].arrival && i > von) b = i;
+    }
+    return a >= 0 && b > a ? { from: stops[a], to: stops[b] } : null;
+  }
+
+  /**
    * Der Teil des eigenen Abschnitts, der in der Schweiz liegt: vom ersten
    * Schweizer Halt mit Abfahrt bis zum letzten mit Ankunft. null, wenn der
    * Zug dort nicht mindestens zweimal hält.
@@ -567,19 +671,9 @@ ${url.href}`);
    * @returns {?{from: object, to: object}} Halte aus `run.stops`
    */
   static swissSection(leg, run) {
-    const stops = run?.stops || [];
-    const ch = (s) => /^85\d{5}$/.test(String(s?.id || ''));
-    let [von, bis] = LiveTracker.ownSection(leg, stops);
-    if (von < 0) [von, bis] = [0, stops.length - 1];
-    let a = -1;
-    let b = -1;
-    for (let i = von; i <= bis; i++) {
-      if (!ch(stops[i]) || stops[i].cancelled) continue;
-      if (a < 0 && stops[i].departure && i < bis) a = i;
-      if (stops[i].arrival && i > von) b = i;
-    }
-    return a >= 0 && b > a ? { from: stops[a], to: stops[b] } : null;
+    return LiveTracker.countrySection(leg, run, (s) => /^85\d{5}$/.test(String(s?.id || '')));
   }
+
 
   /**
    * Lohnt die MVG-Tafel für diesen Abschnitt? Nur im Raum München (wie
