@@ -32,6 +32,13 @@ return [
             'sirisx_unplanned_token' => '',
         ],
 
+        // NS API Portal (apiportal.ns.nl): Konto anlegen, Produkt "Ns-App"
+        // abonnieren, den Primary Key hier eintragen. Niederländische
+        // Echtzeit und Zugpositionen in der Live-Verfolgung.
+        'ns' => [
+            'api_key' => '',
+        ],
+
         // DB API Marketplace (developers.deutschebahn.com): Anwendung anlegen,
         // "FaSta", "StaDa" und "Timetables" abonnieren.
         'dbapi' => [
