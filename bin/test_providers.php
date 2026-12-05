@@ -43,6 +43,7 @@ require $lib . '/Providers/Overpass.php';
 require $lib . '/Cache.php';
 require $lib . '/Providers/CoachSequence.php';
 require $lib . '/Providers/SwissOpenData.php';
+require $lib . '/Providers/BelgiumIrail.php';
 require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
 require $lib . '/Punctuality.php';
@@ -1423,6 +1424,56 @@ $wx = Weather::parse(
 pruefe('Wetter: Temperatur, Station, Regen', [$wx['temperature'], $wx['station'], $wx['precipitationProbability']], [-0.4, 'Augsburg', 80]);
 pruefe('Wetter: nur Warnungen zur Reisezeit, Schnee bahnrelevant, Frost nicht',
     array_map(static fn($a) => [$a['event'], $a['rail']], $wx['alerts']), [['FROST', false], ['SCHNEEFALL', true]]);
+
+// ---------------------------------------------------------------------
+echo "\nBelgien - iRail (Zuglauf über die Zugnummer, Tafel als Rückfall)\n";
+
+// IC 2815 Blankenberge-Liège, gekürzt auf drei Halte; in Brügge +3/+4 und
+// Gleiswechsel auf 6, in Liège +5.
+$ic = fixture('irail_vehicle_ic2815.json');
+$unterwegs = strtotime('2026-12-05T16:00:00+01:00');
+$lauf = BelgiumIrail::parseVehicle($ic, $unterwegs);
+pruefe('iRail: Halte mit UIC-Nummer, Name und Lage',
+    array_map(static fn($st) => [$st['id'], $st['name'], $st['lat']], $lauf['stops']),
+    [['8891405', 'Blankenberge', 51.312432], ['8891009', 'Brugge', 51.197226], ['8841004', 'Liège-Guillemins', 50.62455]]);
+pruefe('iRail: Ist-Zeiten aus Plan + Verspätung (Sekunden), keine Ankunft am Start',
+    [$lauf['stops'][0]['arrival'], $lauf['stops'][1]['arrivalReal'], $lauf['stops'][1]['departureReal'], $lauf['stops'][2]['arrivalReal']],
+    [null, '2026-12-05T15:54:00+01:00', '2026-12-05T15:59:00+01:00', '2026-12-05T18:38:00+01:00']);
+pruefe('iRail: Gleiswechsel und Verspätung am nächsten Halt',
+    [$lauf['stops'][1]['platform'], $lauf['stops'][1]['platformChanged'], $lauf['delay'], $lauf['hasRealtime'], $lauf['source']],
+    ['6', true, 5, true, 'iRail']);
+$frueh = $ic;
+foreach ($frueh['stops']['stop'] as &$st) {
+    $st['departureDelay'] = $st['arrivalDelay'] = '0';
+}
+unset($st);
+$morgens = BelgiumIrail::parseVehicle($frueh, strtotime('2026-12-05T08:00:00+01:00'));
+pruefe('iRail: "delay 0" Stunden vor der Abfahrt ist Fahrplan, keine Echtzeit',
+    [$morgens['hasRealtime'], $morgens['stops'][1]['departureReal'], $morgens['delay']], [false, null, null]);
+pruefe('iRail: Antwort ohne Halte (Fehler) ergibt nichts',
+    BelgiumIrail::parseVehicle(['exception' => 'JourneyNotFoundException'], $unterwegs), null);
+
+$bahnhoefe = [
+    ['id' => 'BE.NMBS.008814001', 'name' => 'Brussel-Zuid/Bruxelles-Midi', 'lat' => 50.835707, 'lon' => 4.336531],
+    ['id' => 'BE.NMBS.008813003', 'name' => 'Brussel-Centraal/Bruxelles-Central', 'lat' => 50.845658, 'lon' => 4.356801],
+];
+pruefe('Bahnhof über die Lage: HAFAS 8800004 liegt am iRail-Bahnhof 8814001',
+    BelgiumIrail::nearestStation($bahnhoefe, 50.835375, 4.335695)['id'] ?? null, 'BE.NMBS.008814001');
+pruefe('mehr als einen Kilometer weg: kein Bahnhof', BelgiumIrail::nearestStation($bahnhoefe, 50.9, 4.5), null);
+
+$plan = strtotime('2026-12-05T17:25:00+01:00');
+$tafel = [
+    ['time' => (string) $plan, 'delay' => '0', 'vehicleinfo' => ['number' => '9364']],
+    ['time' => (string) $plan, 'delay' => '420', 'canceled' => '0', 'vehicleinfo' => ['number' => '9459'],
+     'platforminfo' => ['name' => '4', 'normal' => '1']],
+];
+pruefe('Tafel: gleiche Minute, Zugnummer entscheidet (Eurostar)',
+    BelgiumIrail::findOnBoard($tafel, $plan, '9459')['delay'] ?? null, '420');
+pruefe('Tafel: andere Minute, kein Treffer', BelgiumIrail::findOnBoard($tafel, $plan + 300, '9459'), null);
+$kurz = BelgiumIrail::fromBoards($tafel[1], null, $bahnhoefe[0], $bahnhoefe[1], $plan);
+pruefe('Tafel: Einstieg mit +7, Ausstieg unbekannt',
+    [$kurz['hasRealtime'], $kurz['delay'], $kurz['stops'][0]['departureReal'], $kurz['stops'][0]['platform'], $kurz['stops'][1]['arrivalReal']],
+    [true, 7, '2026-12-05T17:32:00+01:00', '4', null]);
 
 // ---------------------------------------------------------------------
 echo "\nDELFI (Wegenetz der Bahnhöfe, Gleise je Zug)\n";
