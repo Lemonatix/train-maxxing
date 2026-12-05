@@ -1,0 +1,116 @@
+{
+    "version": "1.4",
+    "timestamp": "1796481222",
+    "vehicle": "BE.NMBS.IC2815",
+    "vehicleinfo": {
+        "name": "BE.NMBS.IC2815",
+        "shortname": "IC 2815",
+        "number": "2815",
+        "type": "IC",
+        "locationX": "3.133864",
+        "locationY": "51.312432",
+        "@id": "http://irail.be/vehicle/IC2815"
+    },
+    "stops": {
+        "number": "3",
+        "stop": [
+            {
+                "id": "0",
+                "station": "Blankenberge",
+                "stationinfo": {
+                    "@id": "http://irail.be/stations/NMBS/008891405",
+                    "id": "BE.NMBS.008891405",
+                    "name": "Blankenberge",
+                    "locationX": "3.133864",
+                    "locationY": "51.312432",
+                    "standardname": "Blankenberge"
+                },
+                "time": "1796481600",
+                "platform": "1",
+                "platforminfo": {
+                    "name": "1",
+                    "normal": "1"
+                },
+                "scheduledDepartureTime": "1796481600",
+                "scheduledArrivalTime": "1796481600",
+                "delay": "0",
+                "canceled": "0",
+                "departureDelay": "0",
+                "departureCanceled": "0",
+                "arrivalDelay": "0",
+                "arrivalCanceled": "0",
+                "left": "0",
+                "arrived": "0",
+                "isExtraStop": "0",
+                "occupancy": {
+                    "@id": "http://api.irail.be/terms/low",
+                    "name": "low"
+                },
+                "departureConnection": "http://irail.be/connections/8891405/20261205/IC2815"
+            },
+            {
+                "id": "1",
+                "station": "Brugge",
+                "stationinfo": {
+                    "@id": "http://irail.be/stations/NMBS/008891009",
+                    "id": "BE.NMBS.008891009",
+                    "name": "Brugge",
+                    "locationX": "3.216726",
+                    "locationY": "51.197226",
+                    "standardname": "Brugge"
+                },
+                "time": "1796482500",
+                "platform": "6",
+                "platforminfo": {
+                    "name": "6",
+                    "normal": "0"
+                },
+                "scheduledDepartureTime": "1796482500",
+                "scheduledArrivalTime": "1796482260",
+                "delay": "0",
+                "canceled": "0",
+                "departureDelay": "240",
+                "departureCanceled": "0",
+                "arrivalDelay": "180",
+                "arrivalCanceled": "0",
+                "left": "0",
+                "arrived": "0",
+                "isExtraStop": "0",
+                "occupancy": {
+                    "@id": "http://api.irail.be/terms/low",
+                    "name": "low"
+                },
+                "departureConnection": "http://irail.be/connections/8891009/20261205/IC2815"
+            },
+            {
+                "id": "9",
+                "station": "Liège-Guillemins",
+                "stationinfo": {
+                    "@id": "http://irail.be/stations/NMBS/008841004",
+                    "id": "BE.NMBS.008841004",
+                    "name": "Liège-Guillemins",
+                    "locationX": "5.566695",
+                    "locationY": "50.62455",
+                    "standardname": "Liège-Guillemins"
+                },
+                "time": "1796491980",
+                "platform": "1",
+                "platforminfo": {
+                    "name": "1",
+                    "normal": "1"
+                },
+                "scheduledDepartureTime": "1796491980",
+                "scheduledArrivalTime": "1796491980",
+                "delay": "0",
+                "canceled": "0",
+                "departureDelay": "0",
+                "departureCanceled": "0",
+                "arrivalDelay": "300",
+                "arrivalCanceled": "0",
+                "left": "0",
+                "arrived": "0",
+                "isExtraStop": "0"
+            }
+        ]
+    }
+}
