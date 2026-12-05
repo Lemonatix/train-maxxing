@@ -385,8 +385,8 @@ abgenommenen Abschnitten. Mit `?wegpruefung` an der Adresse zeigt die App
 auch den Entwurf, etwas blasser und als „noch nicht abgenommen"
 beschriftet. Abgenommen wird das Netz, nicht jedes Gleispaar: stimmt jeder
 Abschnitt, stimmt jeder Weg daraus. Der Weg beginnt am Bahnsteigzugang — wo
-man aus dem Zug steigt, hängt am Wagen und wird nur schmal und blass
-gezeichnet. Der Weg ist durchgezogen; kleine Pfeile alle 46 Bildpunkte zeigen
+man aus dem Zug steigt, hängt am Wagen; dieses Stück ist eine Spur blasser,
+aber so dick wie der Weg. Der Weg ist durchgezogen; kleine Pfeile alle 46 Bildpunkte zeigen
 die Laufrichtung vom Ankunfts- zum Abfahrtsgleis. Erster
 Bahnhof: München Hbf, Gleise 5–36, abgenommen am 10. November 2026 (U-Bahn
 und S-Bahn tief sind bei der DB eigene Halte; die Flügelbahnhöfe „Gl.5-10"
