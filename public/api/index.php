@@ -148,6 +148,7 @@ require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
+require __DIR__ . '/lib/Providers/FranceSncf.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
 require __DIR__ . '/lib/Providers/SwissFare.php';
 require __DIR__ . '/lib/Providers/Weather.php';
@@ -763,6 +764,34 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         ok(['train' => $res['data'], 'cached' => false]);
     }
 
+    // Frankreich: Echtzeit der SNCF aus dem offenen GTFS-RT-Feed, über die
+    // Zugnummer und die Planabfahrt am ersten französischen Halt (siehe
+    // FranceSncf). Der Feed gilt für alle eine Minute; die Antwort hier
+    // dreißig Sekunden.
+    $frNum = trim((string) ($_GET['frNum'] ?? ''));
+    if ($frNum !== '') {
+        $dep = trim((string) ($_GET['dep'] ?? ''));
+        if (!preg_match('/^\d{1,6}$/', $frNum) || strtotime($dep) === false) {
+            fail('Parameter für die französische Echtzeit ungültig.', 400);
+        }
+        $fr = new FranceSncf($http, $config['providers']['france'] ?? [], $cache);
+        if (!$fr->isEnabled()) {
+            fail('Die französische Quelle ist abgeschaltet.', 400);
+        }
+        $leg = ['num' => $frNum, 'dep' => $dep];
+        $key = 'jdfr:' . md5(json_encode($leg));
+        $cached = $cache->get($key, 30);
+        if ($cached !== null) {
+            ok(['train' => $cached, 'cached' => true]);
+        }
+        $res = $fr->trip($leg);
+        if (!$res['ok']) {
+            fail('Französische Echtzeit nicht verfügbar: ' . $res['error'], 502);
+        }
+        $cache->set($key, $res['data']);
+        ok(['train' => $res['data'], 'cached' => false]);
+    }
+
     // Belgien: Echtzeit der SNCB über iRail, wenn HAFAS für einen
     // belgischen Abschnitt nur den Fahrplan kennt. Ein- und Ausstieg kommen
     // als Lage, nicht als Kennung - HAFAS und iRail nummerieren die
@@ -798,7 +827,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
 
     $jid = trim((string) ($_GET['jid'] ?? ''));
     if ($jid === '') {
-        fail('Parameter "jid", "db", "mvgFrom" oder "beFrom" fehlt.', 400);
+        fail('Parameter "jid", "db", "mvgFrom", "beFrom" oder "frNum" fehlt.', 400);
     }
 
     // U-Bahn und Tram in München, nach Fahrplan gerechnet (siehe MvgRail):
