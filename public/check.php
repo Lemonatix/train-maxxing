@@ -22,6 +22,7 @@ require __DIR__ . '/api/lib/Text.php';
 require __DIR__ . '/api/lib/Providers/DbApi.php';
 require __DIR__ . '/api/lib/Providers/SwissOjp.php';
 require __DIR__ . '/api/lib/Providers/SwissFormation.php';
+require __DIR__ . '/api/lib/Providers/NetherlandsNs.php';
 require __DIR__ . '/api/lib/WebPush.php';
 require __DIR__ . '/api/lib/PushWatch.php';
 require __DIR__ . '/api/lib/Providers/OebbHafas.php';
@@ -209,6 +210,20 @@ if ($curlOk) {
             'state'  => $r['ok'] ? 'ok' : 'warn',
             'detail' => $r['ok'] ? 'Schlüssel angenommen, ' . $ms . ' ms' : ($r['error'] ?? 'Fehler'),
             'hint'   => $r['ok'] ? '' : 'Im Portal prüfen, ob "OJP 2.0" abonniert ist. Ohne fällt die App auf transport.opendata.ch zurück.',
+        ];
+    }
+    $ns = new NetherlandsNs($http, $config['providers']['ns'] ?? []);
+    if ($ns->isConfigured()) {
+        // Die Abfahrten in Utrecht: 200 heißt Schlüssel angenommen.
+        $t0 = microtime(true);
+        $r  = $http->getJson('https://gateway.apiportal.ns.nl/reisinformatie-api/api/v2/departures?station=UT&maxJourneys=1',
+            ['Ocp-Apim-Subscription-Key' => trim((string) $config['providers']['ns']['api_key'])]);
+        $ms = (int) round((microtime(true) - $t0) * 1000);
+        $checks[] = [
+            'name'   => 'NS API Portal - niederländische Echtzeit (Schlüssel)',
+            'state'  => $r['ok'] ? 'ok' : 'warn',
+            'detail' => $r['ok'] ? 'Schlüssel angenommen, ' . $ms . ' ms' : 'HTTP ' . $r['status'],
+            'hint'   => $r['ok'] ? '' : 'Im Portal prüfen, ob das Produkt "Ns-App" abonniert ist.',
         ];
     }
     $sf = new SwissFormation($http, $config['providers']['swiss'] ?? []);
