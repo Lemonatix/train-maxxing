@@ -54,8 +54,10 @@
      Farbfamilien mit ähnlicher Sättigung, auf einem neutraleren Grau. */
   --accent: #1d6fa3;
   --accent-soft: rgba(29, 111, 163, 0.09);
-  --purple: #6b5fb3;
-  --purple-soft: rgba(107, 95, 179, 0.08);
+  /* "Purple" heißt nur noch so: ein gedecktes Stahlblau. Das Lila passte
+     nicht zum Rest (Himmelblau, Smaragd, Bernstein auf Dunkelblau). */
+  --purple: #4a6a8c;
+  --purple-soft: rgba(74, 106, 140, 0.09);
   --green: #17855c;
   --green-soft: rgba(23, 133, 92, 0.09);
   --amber: #a5620c;
@@ -126,8 +128,8 @@
 
   --accent: #38bdf8;
   --accent-soft: rgba(56, 189, 248, 0.15);
-  --purple: #c084fc;
-  --purple-soft: rgba(192, 132, 252, 0.15);
+  --purple: #93b2d3;
+  --purple-soft: rgba(147, 178, 211, 0.15);
   --green: #34d399;
   --green-soft: rgba(52, 211, 153, 0.14);
   --amber: #fbbf24;
@@ -178,7 +180,7 @@ body {
 
 [data-theme="dark"] {
   --bg-glow-1: rgba(56, 189, 248, 0.08);
-  --bg-glow-2: rgba(192, 132, 252, 0.06);
+  --bg-glow-2: rgba(147, 178, 211, 0.06);
 }
 
 /*
@@ -201,7 +203,7 @@ body::before {
   pointer-events: none;
   background:
     radial-gradient(1200px 700px at 12% -8%, var(--bg-glow-1, rgba(29, 111, 163, 0.10)), transparent 60%),
-    radial-gradient(900px 520px at 88% 4%, var(--bg-glow-2, rgba(107, 95, 179, 0.05)), transparent 60%);
+    radial-gradient(900px 520px at 88% 4%, var(--bg-glow-2, rgba(74, 106, 140, 0.05)), transparent 60%);
 }
 
 .wrap {
@@ -3418,41 +3420,42 @@ details.live__msg .live__msg-text {
 .map__track-tag.is-other-level { opacity: 0.16; }
 
 /* --- Treppen, Rolltreppen, Aufzüge ---------------------------------
-   Lila wie die Fußwege in der Verbindung: es ist der Weg zu Fuß. Was
-   Richtung Abfahrtsgleis führt, ist kräftiger und in Bernstein.
+   GRAU, was nur da ist; HELL (Textfarbe), was Richtung Abfahrtsgleis
+   führt. Nicht mehr Bernstein: das war fast das Gelb des Laufwegs, und
+   auf Ebene −1 sah man nicht mehr, was Weg und was Aufzug ist.
    ------------------------------------------------------------------- */
 
 .map__conn { opacity: 0.55; }
 .map__conn.is-useful { opacity: 1; }
 
 .map__conn-line {
-  stroke: var(--purple);
+  stroke: var(--text-muted);
   stroke-width: 3.5;
   stroke-linecap: round;
 }
 
 .map__conn--steps .map__conn-line { stroke-dasharray: 1.5 2.5; stroke-width: 4; }
-.map__conn.is-useful .map__conn-line { stroke: var(--amber); }
+.map__conn.is-useful .map__conn-line { stroke: var(--text); }
 
-.map__conn-arrow { fill: var(--purple); }
-.map__conn.is-useful .map__conn-arrow { fill: var(--amber); }
+.map__conn-arrow { fill: var(--text-muted); }
+.map__conn.is-useful .map__conn-arrow { fill: var(--text); }
 
 .map__conn-box {
   fill: var(--surface-card);
-  stroke: var(--purple);
+  stroke: var(--text-muted);
   stroke-width: 1.5;
 }
 
-.map__conn.is-useful .map__conn-box { stroke: var(--amber); stroke-width: 2; }
+.map__conn.is-useful .map__conn-box { stroke: var(--text); stroke-width: 2; }
 
 .map__conn-glyph {
   font-size: 10px;
   font-weight: 700;
-  fill: var(--purple);
+  fill: var(--text-muted);
   pointer-events: none;
 }
 
-.map__conn.is-useful .map__conn-glyph { fill: var(--amber); }
+.map__conn.is-useful .map__conn-glyph { fill: var(--text); }
 
 .map__conn-tag {
   font-family: var(--font-mono);
@@ -3465,7 +3468,7 @@ details.live__msg .live__msg-text {
   stroke-linejoin: round;
 }
 
-.map__conn.is-useful .map__conn-tag { fill: var(--amber); }
+.map__conn.is-useful .map__conn-tag { fill: var(--text); }
 
 .xfer__legend {
   display: flex;
@@ -3477,7 +3480,7 @@ details.live__msg .live__msg-text {
 }
 
 .xfer__legend-item { display: inline-flex; align-items: center; gap: 0.3rem; }
-.xfer__legend-sym { color: var(--purple); font-weight: 700; }
+.xfer__legend-sym { color: var(--text-muted); font-weight: 700; }
 .xfer__legend-item.is-broken .xfer__legend-sym { color: var(--rose); }
 
 /* Außer Betrieb laut DB (FaSta): rot, durchgestrichen, nicht hervorgehoben -
@@ -5596,12 +5599,14 @@ details.is-opening[open] > :not(summary) {
 /* TELEFON: kürzer und ohne Verzögerung. Safari rechnet beim Animieren der
    Höhe in jedem Bild das Layout des ganzen Streckenverlaufs neu; zusammen
    mit der verzögerten Einblendung kamen Zwischenhalte und Farbbalken auf
-   dem iPhone sichtbar hinterher. */
+   dem iPhone sichtbar hinterher. Mit 260 ms wirkte es in der Web-App auf
+   iPhone und iPad aber wie ein Sprung - jetzt etwas mehr Zeit, die
+   Einblendung weiter ohne Verzögerung. */
 @media (pointer: coarse) {
-  details { --open-ms: 260ms; --close-ms: 200ms; }
-  details.journey__details { --open-ms: 320ms; --close-ms: 240ms; }
+  details { --open-ms: 380ms; --close-ms: 280ms; }
+  details.journey__details { --open-ms: 450ms; --close-ms: 320ms; }
   details.is-opening[open] > :not(summary) {
-    animation: tm-reveal 160ms ease-out both;
+    animation: tm-reveal 240ms ease-out both;
   }
 }
 
