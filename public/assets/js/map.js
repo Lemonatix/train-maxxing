@@ -22,6 +22,8 @@ const FULL_RENDER_MS = 250;
 const SETTLE_MS = 140;
 
 const NS = 'http://www.w3.org/2000/svg';
+/** Abstand der Richtungspfeile auf einem Laufweg im Bahnhof, in Bildpunkten. */
+const WALK_ARROW_PX = 46;
 
 /**
  * Kleinster Ausschnitt des Bahnhofsplans, in Metern.
@@ -1534,7 +1536,7 @@ export class RouteMap {
     }
     // DAS STÜCK AM BAHNSTEIG: vom Gleispunkt bis zum Anfang des Wegs und vom
     // Ende bis zum Gleispunkt. Wie lang es ist, hängt am Wagen - deshalb
-    // nur blass gepunktet, aber da, sonst hängen Weg und Gleise lose im Bild.
+    // nur schmal und blass, aber da, sonst hängen Weg und Gleise lose im Bild.
     const rolle = Object.fromEntries(this.gleispunkte().filter((gl) => gl.rolle).map((gl) => [gl.rolle, gl.pos]));
     for (const [pos, p] of [[rolle['is-from'], pts[0]], [rolle['is-to'], pts[pts.length - 1]]]) {
       if (!pos) continue;
@@ -1551,6 +1553,49 @@ export class RouteMap {
         pl.setAttribute('points', d);
         pl.setAttribute('class', cls + blass + (walk.reviewed ? '' : ' is-unreviewed'));
         g.append(pl);
+      }
+    }
+    // Pfeile über den ganzen Weg, die Stücke am Bahnsteig eingeschlossen -
+    // die sind oft der längste Teil (München Hbf: Gleis 6 bis zum Querbahnsteig).
+    const ganz = [];
+    if (rolle['is-from']) ganz.push({ lv: pts[0][2], pts: [rolle['is-from'], pts[0]] });
+    ganz.push(...stuecke);
+    if (rolle['is-to']) ganz.push({ lv: pts[pts.length - 1][2], pts: [pts[pts.length - 1], rolle['is-to']] });
+    this.renderWalkArrows(g, ganz, toPx, aufEbene);
+  }
+
+  /**
+   * PFEILE IN LAUFRICHTUNG, alle WALK_ARROW_PX Bildpunkte entlang des Wegs -
+   * vom Ankunfts- zum Abfahrtsgleis (die Punkte des Wegs stehen schon in
+   * dieser Reihenfolge). Der Abstand zählt über die Stücke hinweg weiter,
+   * damit an einem Ebenenwechsel nicht zwei Pfeile aufeinander sitzen. In
+   * Bildpunkten, nicht in Metern: beim Hineinzoomen kommen Pfeile dazu,
+   * statt dass sie auseinanderlaufen.
+   */
+  renderWalkArrows(g, stuecke, toPx, aufEbene) {
+    const ABSTAND = WALK_ARROW_PX;
+    let bisZumNaechsten = ABSTAND / 2;
+    for (const s of stuecke) {
+      const px = s.pts.map((p) => toPx([p[0], p[1]]));
+      const blass = aufEbene(s.lv) ? '' : ' is-other-level';
+      for (let i = 1; i < px.length; i++) {
+        const [x0, y0] = px[i - 1];
+        const [x1, y1] = px[i];
+        const laenge = Math.hypot(x1 - x0, y1 - y0);
+        if (laenge === 0) continue;
+        const winkel = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+        let t = bisZumNaechsten;
+        while (t <= laenge) {
+          const f = t / laenge;
+          const pfeil = document.createElementNS(NS, 'path');
+          pfeil.setAttribute('d', 'M 5 0 L -3.5 -4.5 L -3.5 4.5 Z');
+          pfeil.setAttribute('transform',
+            `translate(${(x0 + (x1 - x0) * f).toFixed(1)},${(y0 + (y1 - y0) * f).toFixed(1)}) rotate(${winkel.toFixed(1)})`);
+          pfeil.setAttribute('class', 'map__xwalk-arrow' + blass);
+          g.append(pfeil);
+          t += ABSTAND;
+        }
+        bisZumNaechsten = t - laenge;
       }
     }
   }
