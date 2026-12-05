@@ -1895,6 +1895,10 @@ export function walkMinutes(walk, pace = walkPace) {
 
 function transferPlanBody(res, fromTrack, toTrack, stationName) {
   const platforms = res?.platforms || [];
+  // Der Server nimmt Sektoren weg ("7AB" -> "7"), wo es das Gleis nur ohne
+  // gibt - sonst fände sich hier kein Bahnsteig und nichts würde markiert.
+  if (res?.fromTrack) fromTrack = res.fromTrack;
+  if (res?.toTrack) toTrack = res.toTrack;
 
   const find = (track) => (track
     ? platforms.find((p) => (p.tracks || []).some((t) => String(t) === String(track)))
@@ -2020,6 +2024,7 @@ function transferPlanBody(res, fromTrack, toTrack, stationName) {
       trackPoints: res?.trackPoints || {},
       connectors: res?.connectors || [],
       walk: res?.walk || null,
+      samePlatform: !!res?.samePlatform,
     });
   });
 
@@ -2817,8 +2822,10 @@ function renderLegs(journey, entry, state, actions) {
 
     // Was die Fahrt verhindern kann (Reservierungspflicht, DB-Fahrscheine
     // gelten nicht), steht direkt am Zug und farbig. Die übrige Ausstattung
-    // steht in der Fahrtinfo.
-    const amen = (leg.amenities || []).filter((a) => a.important);
+    // steht in der Fahrtinfo. Das Fahrrad auch: "Fahrrad nur mit
+    // Reservierung" betrifft nur, wer eins dabeihat, und stand sonst an
+    // fast jedem IC in der Verbindung.
+    const amen = (leg.amenities || []).filter((a) => a.important && a.key !== 'bike');
     if (amen.length > 0) {
       const box = el('div', 'leg__amenities');
       for (const a of amen) {
