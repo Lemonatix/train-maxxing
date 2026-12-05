@@ -439,8 +439,24 @@ hängt nicht am Netz**. Karlsruhe: Gleise 2–14 und 101/102 verbunden, **Gleis 
 nur über einen Umweg von 470 m** (26 m Luftlinie), dazu ein falsches „Gleis 21“
 aus OSM. An beiden fehlt in OSM die Verbindung vom Hausbahnsteig in die
 Unterführung; `bin/close_walk_gaps.py` half nicht (über 50 gerade Brücken, und
-Gleis 1 blieb ein Umweg). Bis jemand sie einzeichnet, Gleis 1 dort nicht
-abnehmen.
+Gleis 1 blieb ein Umweg). Bis jemand sie einzeichnet, fehlt Gleis 1 dort
+in den Netzen (ebenso Karlsruhes „Gleis 21“).
+
+**28 weitere Entwürfe (5. Dezember 2026, noch nicht abgenommen).** Die großen
+Bahnhöfe ohne eigene U- oder S-Bahn-Station, für die es Bahnsteigdaten gibt:
+Basel Bad Bf, Berlin Hbf, Bielefeld, Bochum, Braunschweig, Bremen, Dortmund,
+Dresden, Düsseldorf, Duisburg, Erfurt, Essen, Fulda, Göttingen, Halle,
+Hannover, Hildesheim, Kassel-Wilhelmshöhe, Kiel, Köln, Leipzig, Magdeburg,
+Mannheim, Münster und Osnabrück, dazu die vier oben. Geprüft mit
+`bin/walk_pairs.php`: jedes Gleis mit jedem verbunden (außer am selben
+Bahnsteig), kein Weg länger als dreimal die Luftlinie plus 80 m, der längste
+410 m (Berlin Hbf, tief nach oben). Gleise, die in OSM nicht ans Wegenetz
+angeschlossen sind, sind aus dem Netz genommen und in `note` vermerkt:
+Düsseldorf 1, 2 · Dresden 4 · Fulda 1, 36–38 · Hildesheim 2, 3, 15 ·
+Freiburg 1 · Karlsruhe 1. Falsche „Gleise“ aus OSM ebenso: Halle „A“
+(400 m entfernt), Mannheim „B“, Karlsruhe „Gleis 21“. Ohne Netz bleiben
+Würzburg Hbf (kein Bahnsteig an der Unterführung angeschlossen), Hamburg Hbf
+(Bahnsteige in OSM in Abschnitte A–C/D–F geteilt) und Ulm Hbf (siehe oben).
 
 #### Verspätung je Tag aus dem DB-Archiv
 
