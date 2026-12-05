@@ -44,6 +44,7 @@ require $lib . '/Cache.php';
 require $lib . '/Providers/CoachSequence.php';
 require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
+require $lib . '/Providers/FranceSncf.php';
 require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
 require $lib . '/Punctuality.php';
@@ -1474,6 +1475,57 @@ $kurz = BelgiumIrail::fromBoards($tafel[1], null, $bahnhoefe[0], $bahnhoefe[1], 
 pruefe('Tafel: Einstieg mit +7, Ausstieg unbekannt',
     [$kurz['hasRealtime'], $kurz['delay'], $kurz['stops'][0]['departureReal'], $kurz['stops'][0]['platform'], $kurz['stops'][1]['arrivalReal']],
     [true, 7, '2026-12-05T17:32:00+01:00', '4', null]);
+
+// ---------------------------------------------------------------------
+echo "\nFrankreich - GTFS-RT der SNCF (Protobuf, Zugnummer aus der Fahrtkennung)\n";
+
+// Ein kleiner Protobuf-Schreiber, nur für diesen Test: so steht der Feed
+// lesbar hier, statt als 700 kB Binärdatei unter fixtures.
+$pbVar = static function (int $v): string {
+    $o = '';
+    do {
+        $c = $v & 0x7f;
+        $v = ($v >> 7) & (PHP_INT_MAX >> 6);
+        $o .= chr($v !== 0 ? $c | 0x80 : $c);
+    } while ($v !== 0);
+    return $o;
+};
+$pbInt = static fn(int $f, int $v): string => $pbVar($f << 3) . $pbVar($v);
+$pbMsg = static fn(int $f, string $b): string => $pbVar(($f << 3) | 2) . $pbVar(strlen($b)) . $b;
+$ereignis = static fn(int $delay, int $t): string => $pbInt(1, $delay) . $pbInt(2, $t);
+$halt = static fn(string $id, ?array $an, ?array $ab, bool $faellt = false): string =>
+    ($an !== null ? $pbMsg(2, $ereignis(...$an)) : '') . ($ab !== null ? $pbMsg(3, $ereignis(...$ab)) : '')
+    . $pbMsg(4, $id) . ($faellt ? $pbInt(5, 1) : '');
+$t0 = strtotime('2026-12-05T16:16:00+01:00');
+$feed = $pbMsg(1, $pbMsg(1, '2.0'))
+    // OUIGO 7693 Paris Est - Strasbourg, ab Metz +10, Saverne entfällt
+    . $pbMsg(2, $pbMsg(1, 'e1') . $pbMsg(3,
+        $pbMsg(1, $pbMsg(1, 'OCESN7693F1187_F:OGO:FR:Line::X::87113001:87212027:3:1900:20261212') . $pbMsg(3, '20261205'))
+        . $pbMsg(2, $halt('StopPoint:OCEOUIGO-87113001', null, [0, $t0]))
+        . $pbMsg(2, $halt('StopPoint:OCEOUIGO-87192039', [300, $t0 + 85 * 60 + 300], [600, $t0 + 112 * 60 + 600]))
+        . $pbMsg(2, $halt('StopPoint:OCEOUIGO-87212035', [600, $t0 + 150 * 60 + 600], null, true))
+        . $pbMsg(2, $halt('StopPoint:OCEOUIGO-87212027', [-60, $t0 + 164 * 60 - 60], null))))
+    // TER 96223, ganz ausgefallen
+    . $pbMsg(2, $pbMsg(1, 'e2') . $pbMsg(3,
+        $pbMsg(1, $pbMsg(1, 'OCESA96223F5111_F:TER:FR:Line::Y') . $pbInt(4, 3))
+        . $pbMsg(2, $halt('StopPoint:OCETrain TER-87212027', null, [0, $t0]))));
+$index = FranceSncf::parseFeed($feed);
+pruefe('SNCF: Zugnummer aus der Fahrtkennung (OCESN.., OCESA..)', array_map('strval', array_keys($index)), ['7693', '96223']);
+$ouigo = FranceSncf::toRun($index['7693'][0], $t0 + 100 * 60);
+pruefe('SNCF: UIC siebenstellig, Planzeit = Ist-Zeit minus Verspätung',
+    [$ouigo['stops'][1]['id'], $ouigo['stops'][1]['arrival'], $ouigo['stops'][1]['arrivalReal'], $ouigo['stops'][1]['departureReal']],
+    ['8719203', '2026-12-05T17:41:00+01:00', '2026-12-05T17:46:00+01:00', '2026-12-05T18:18:00+01:00']);
+pruefe('SNCF: Abfahrtsverspätung zählt am Halt, Halt entfällt, zu früh ist negativ',
+    [$ouigo['stops'][1]['delay'], $ouigo['stops'][2]['cancelled'], $ouigo['stops'][3]['delay'], $ouigo['delay']],
+    [10, true, -1, 10]);
+pruefe('SNCF: ganze Fahrt ausgefallen', FranceSncf::toRun($index['96223'][0], $t0)['cancelled'], true);
+pruefe('SNCF: Fahrt über Nummer und Planabfahrt, auch mit Nachbarnummer (7692)',
+    [FranceSncf::pick($index, '7693', $t0) !== null, FranceSncf::pick($index, '7692', $t0 + 112 * 60) !== null,
+     FranceSncf::pick($index, '7693', $t0 + 600), FranceSncf::pick($index, '7695', $t0)],
+    [true, true, null, null]);
+pruefe('SNCF: kaputter Feed wirft, statt Unsinn zu liefern',
+    (static function () { try { FranceSncf::parseFeed("\x12\x7f"); return 'kein Fehler'; } catch (RuntimeException) { return 'Fehler'; } })(),
+    'Fehler');
 
 // ---------------------------------------------------------------------
 echo "\nDELFI (Wegenetz der Bahnhöfe, Gleise je Zug)\n";
