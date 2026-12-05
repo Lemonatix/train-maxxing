@@ -1,5 +1,32 @@
 # Änderungen
 
+## Nächste Version
+
+Die Umstiegswege in Zürich und die Live-Karte kommen vom Server und gelten
+sofort. Der Rest kommt in der App mit dem nächsten Update.
+
+### Verbessert
+
+- **Live-Karte gleichmäßiger:** Weit herausgezoomt zeigt sie nur Züge.
+  Vorher gingen die Plätze in einer Region an die Stadtbusse (um Innsbruck
+  ein Klumpen, daneben kaum ein Zug). Busse, Trams und U-Bahnen kommen beim
+  Hineinzoomen.
+- **Bahnsteig gegenüber:** Ein kurzer Pfeil im Lageplan zeigt, von welchem
+  Gleis zu welchem man wechselt (etwa 2 → 3).
+- **Farben im Lageplan:** Treppen, Rolltreppen und Aufzüge sind grau, die
+  hilfreichen hell. Vorher waren sie bernsteinfarben und auf Ebene −1 kaum
+  vom gelben Laufweg zu unterscheiden. Statt Lila gibt es ein gedecktes
+  Stahlblau, passend zum Rest.
+- **Aufklappen auf iPhone und iPad** etwas ruhiger statt eines Sprungs.
+- **„Fahrrad nur mit Reservierung“** steht nur noch in der Fahrtinfo, nicht
+  mehr an jedem IC in der Verbindung.
+
+### Behoben
+
+- **Keine Umstiegswege in Zürich:** Schweizer Gleise kommen oft mit
+  Sektoren („7AB“), das Wegenetz kennt nur „7“. Jetzt werden die Sektoren
+  dafür weggelassen, und die Gleise sind im Lageplan auch wieder markiert.
+
 ## 1.6 (Dezember 2026)
 
 Echtzeit, Wegnetze und Gleise laufen auf dem Server und gelten auch für
