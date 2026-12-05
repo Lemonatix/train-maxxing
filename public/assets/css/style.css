@@ -1321,9 +1321,14 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
    umgedrehten Werte nach unten, macht die Karte also dunkel. Umgekehrt hätte
    es sie aufgehellt. Und `contrast` steht über 1, nicht darunter: ein Wert
    unter 1 zieht alles zur Mitte, und genau das war der Fehler zuvor — die
-   Karte wurde ein flaues Mittelgrau statt dunkel. */
+   Karte wurde ein flaues Mittelgrau statt dunkel.
+
+   HELLER ALS ANFANGS: brightness(0.34) machte die Karte dunkler als die
+   Karten der App darum herum (#111827) - auf dem iPad waren Orte, Straßen
+   und Grenzen kaum zu erkennen. Mit 0.62 und contrast knapp unter 1 bleibt
+   sie dunkel, aber lesbar, und die Züge stechen weiter heraus. */
 .map__tiles.is-dark {
-  filter: grayscale(1) invert(1) contrast(1.2) brightness(0.34);
+  filter: grayscale(1) invert(1) contrast(0.95) brightness(0.62);
 }
 
 .map__tile {
@@ -1488,15 +1493,28 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .map__xwalk-casing { stroke: var(--map-casing); stroke-width: 6; opacity: 0.85; }
 /* GELB, wie die Fußwege zwischen zwei Halten in der Karte darüber - ein
-   Laufweg ist ein Laufweg. Noch nicht abgenommen: gestrichelt. */
+   Laufweg ist ein Laufweg. DURCHGEZOGEN, auch wenn er noch nicht
+   abgenommen ist (dann etwas blasser): Gestrichelt zerfiel er zwischen den
+   Gleisen in Einzelteile; die Richtung zeigen jetzt die Pfeile darauf. */
 .map__xwalk { stroke: var(--xwalk); stroke-width: 3.5; }
-.map__xwalk.is-unreviewed { stroke-dasharray: 6 4; opacity: 0.85; }
+.map__xwalk.is-unreviewed { opacity: 0.85; }
+/* Richtungspfeile: gelb wie der Weg, mit dunklem Rand, damit sie auf der
+   Linie stehen und nicht in ihr verschwinden. */
+.map__xwalk-arrow {
+  fill: var(--xwalk);
+  stroke: var(--map-casing);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.map__xwalk-arrow.is-other-level { opacity: 0.3; }
 .map__xwalk.is-other-level, .map__xwalk-casing.is-other-level { opacity: 0.3; }
+/* Das Stück am Bahnsteig, bis zum Gleispunkt: durchgezogen wie der Weg,
+   aber schmaler und blasser - wie lang es wirklich ist, hängt am Wagen. */
 .map__xwalk-board {
   fill: none;
   stroke: var(--xwalk);
   stroke-width: 2;
-  stroke-dasharray: 1 5;
   stroke-linecap: round;
   opacity: 0.55;
   pointer-events: none;
