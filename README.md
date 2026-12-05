@@ -557,6 +557,23 @@ Freiburg 1 · Karlsruhe 1. Falsche „Gleise“ aus OSM ebenso: Halle „A“
 Würzburg Hbf (kein Bahnsteig an der Unterführung angeschlossen), Hamburg Hbf
 (Bahnsteige in OSM in Abschnitte A–C/D–F geteilt) und Ulm Hbf (siehe oben).
 
+**32 weitere Entwürfe, auch in Österreich und der Schweiz (5. Dezember
+2026, noch nicht abgenommen).** Neu mit Bahnsteigdaten (`platforms/`) und
+Wegenetz: Aachen, Aschaffenburg, Bamberg, Chemnitz, Darmstadt, Erlangen,
+Hagen, Heidelberg, Heilbronn, Ingolstadt, Kaiserslautern, Koblenz, Lübeck,
+Mainz, Offenburg, Oldenburg, Potsdam, Regensburg, Rosenheim, Rostock,
+Saarbrücken, Schwerin, Wiesbaden, Wolfsburg, Wuppertal · Graz, Innsbruck,
+Salzburg · Basel SBB, Luzern, St. Gallen, Winterthur. Gleiche Prüfung wie
+oben; der längste Weg ist 560 m (Basel SBB, über die Passerelle).
+Gleise ohne Anschluss in OSM oder Bus- und Straßenbahnhalte, die OSM als
+Bahnsteig führt, sind aus dem Netz genommen und in `note` vermerkt:
+Basel SBB 1, 2, 18–20 und der französische Teil 30–35 · Chemnitz 11–14
+und die Halte „Theaterplatz“/„Omnibusbahnhof“ · Hagen 13, 15 ·
+Heidelberg 1, „A“ · Kaiserslautern 39–42, 45, 120 · Regensburg 108, 109 ·
+Saarbrücken 2 · St. Gallen 6, 7 · Winterthur 2. Nur Bahnsteigdaten, kein
+Netz: Bonn (zerfällt in OSM in drei Teile), Wien Hbf (die oberen Bahnsteige
+tragen in OSM keine Gleisnummer) und Linz (nur zwei Gleise angeschlossen).
+
 #### Verspätung je Tag aus dem DB-Archiv
 
 Das Diagramm im Reiter „Zug“ zeigt je Tag der letzten Woche die Verspätung am
