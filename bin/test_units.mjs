@@ -483,6 +483,32 @@ console.log('\nFahrgastrechte — ab wann, wie viel');
     ['2026-12-05T17:19:00+01:00', '9', 6 * 60000, '2026-12-05T18:38:00+01:00', true, 'iRail (SNCB)']);
   pruefe('rein Schweizer Lauf: kein belgischer Teil', LiveTracker.belgianSection(zug({ from: { id: '8000261' }, to: { id: '8503000' } }), muenchen), null);
 
+  // OUIGO Paris Est-Strasbourg: HAFAS nummeriert eigen (8700011), die
+  // SNCF mit UIC (8711300) - zugeordnet über die Planzeit.
+  const ogv = { stops: [
+    { id: '8700011', name: 'Paris Est', country: 'fr', departure: '2026-12-05T16:16:00+01:00' },
+    { id: '8700019', name: 'Metz Ville', country: 'fr', arrival: '2026-12-05T17:41:00+01:00', departure: '2026-12-05T18:08:00+01:00' },
+    { id: '8700020', name: 'Saverne', country: 'fr', arrival: '2026-12-05T18:40:00+01:00', departure: '2026-12-05T18:42:00+01:00' },
+    { id: '8700023', name: 'Strasbourg', country: 'fr', arrival: '2026-12-05T19:00:00+01:00' },
+  ] };
+  const fr = LiveTracker.frenchSection(zug({ from: { id: '8700011' }, to: { id: '8700023' } }), ogv);
+  pruefe('französischer Teil über das Land', [fr?.from.name, fr?.to.name], ['Paris Est', 'Strasbourg']);
+  const mitSncf = LiveTracker.withFrenchTimes(ogv, fr, { delay: 10, stops: [
+    { id: '8711300', departure: '2026-12-05T16:16:00+01:00', departureReal: '2026-12-05T16:16:00+01:00', delay: 0 },
+    { id: '8719203', arrival: '2026-12-05T17:41:00+01:00', arrivalReal: '2026-12-05T17:46:00+01:00',
+      departure: '2026-12-05T18:08:00+01:00', departureReal: '2026-12-05T18:18:00+01:00', delay: 10 },
+    { id: '8721202', arrival: '2026-12-05T19:00:00+01:00', arrivalReal: '2026-12-05T19:09:00+01:00', delay: 9 },
+  ] });
+  pruefe('SNCF: Ist-Zeiten über die Planzeit, Halt ohne Meldung verschoben, Quelle genannt',
+    [mitSncf.stops[1].departureReal, Date.parse(mitSncf.stops[2].arrivalReal) - Date.parse('2026-12-05T18:40:00+01:00'),
+      mitSncf.stops[3].arrivalReal, mitSncf.realtimeSource],
+    ['2026-12-05T18:18:00+01:00', 10 * 60000, '2026-12-05T19:09:00+01:00', 'SNCF (transport.data.gouv.fr)']);
+  pruefe('Lauf der DB: Zuordnung über die UIC-Nummer',
+    LiveTracker.withFrenchTimes({ stops: [{ id: '8719203', arrival: 'x', departure: 'y' }, { id: '8721202', arrival: 'z' }] },
+      { from: { id: '8719203' }, to: { id: '8721202' } },
+      { stops: [{ id: '8721202', arrivalReal: '2026-12-05T19:09:00+01:00', delay: 9 }] }).stops[1].arrivalReal,
+    '2026-12-05T19:09:00+01:00');
+
   // U6 ohne Prognose bei der DB, die MVG-Tafel meldet +2 am Einstieg.
   const u6 = {
     mode: 'train', category: 'U', line: 'U6', name: 'U6',
