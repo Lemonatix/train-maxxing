@@ -80,6 +80,73 @@ final class SwissOpenData
     }
 
     /**
+     * Gleise für Schweizer Halte, die die Verbindungssuche ohne Gleis
+     * liefert. Die ÖBB-Auskunft kennt für DB-Züge in der Schweiz oft keins
+     * (IC 388 ab Schaffhausen), die Tafel der SBB schon (Gleis 4).
+     *
+     * Je Bahnhof, Richtung (Abfahrt/Ankunft) und Stunde EINE Tafel, höchstens
+     * MAX_BOARDS - der Dienst drosselt bei Last.
+     *
+     * @param array<int|string,array{id:string,kind:string,t:int,cat:string,num:string,dir:string}> $wants
+     * @return array<int|string,string> Gleis je Schlüssel aus $wants; '' =
+     *         auf der Tafel nicht gefunden. Fehlt ein Schlüssel, kam die
+     *         Tafel nicht (Drosselung) - dann später noch einmal fragen.
+     */
+    public function platforms(array $wants): array
+    {
+        $base = rtrim((string) ($this->cfg['endpoint'] ?? 'https://transport.opendata.ch/v1'), '/');
+        $gruppen = [];
+        foreach ($wants as $key => $w) {
+            $g = $w['id'] . '|' . $w['kind'] . '|' . intdiv($w['t'], 3600);
+            $gruppen[$g]['keys'][] = $key;
+            $gruppen[$g]['von'] = min($gruppen[$g]['von'] ?? PHP_INT_MAX, $w['t']);
+        }
+        $gruppen = array_slice($gruppen, 0, self::MAX_BOARDS, true);
+        $urls = [];
+        foreach ($gruppen as $g => $x) {
+            [$id, $kind] = explode('|', $g);
+            $urls[$g] = $base . '/stationboard?' . http_build_query([
+                'id' => $id, 'type' => $kind, 'limit' => 40,
+                'datetime' => (new DateTimeImmutable('@' . ($x['von'] - 120)))
+                    ->setTimezone(new DateTimeZone('Europe/Zurich'))->format('Y-m-d H:i'),
+            ]);
+        }
+        $res = $this->http->getJsonAll($urls, ['User-Agent' => 'train-maxxing (Fahrplanwerkzeug)']);
+        $out = [];
+        foreach ($gruppen as $g => $x) {
+            $board = $res[$g]['json']['stationboard'] ?? [];
+            if (!is_array($board) || !isset($res[$g]['json']['stationboard'])) {
+                continue;
+            }
+            foreach ($x['keys'] as $key) {
+                $w = $wants[$key];
+                $out[$key] = self::platform(self::findNumber($board, $w['kind'], $w['t'], $w['num'])
+                    ?? self::find($board, $w['kind'], $w['t'], $w['cat'], $w['dir'])) ?? '';
+            }
+        }
+        return $out;
+    }
+
+    /** So viele Tafeln je Suche höchstens. */
+    private const MAX_BOARDS = 6;
+
+    /** Den Zug über seine Nummer finden (bei Fernzügen "000388"), zur selben Minute. */
+    public static function findNumber(array $board, string $kind, int $plan, string $num): ?array
+    {
+        $num = ltrim(trim($num), '0');
+        if ($num === '') {
+            return null;
+        }
+        foreach ($board as $e) {
+            $t = strtotime((string) ($e['stop'][$kind] ?? ''));
+            if ($t !== false && abs($t - $plan) <= 60 && ltrim((string) ($e['number'] ?? ''), '0') === $num) {
+                return $e;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Den eigenen Zug auf einer Tafel finden: gleiche Gattung, gleiche
      * Planminute, und wo bekannt dieselbe Richtung.
      */
