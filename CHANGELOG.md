@@ -22,6 +22,9 @@ die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
 
 ### Behoben
 
+- **Kein Gleis an Schweizer Bahnhöfen bei DB-Zügen:** Der IC
+  Schaffhausen–Stuttgart hatte überall ein Gleis außer in Schaffhausen. Fehlt
+  es an einem Schweizer Halt, kommt es jetzt von der Abfahrtstafel der SBB.
 - **Zugsuche fand den RE 3 aus Ulm nicht:** Gezeigt wurden nur Ersatzbusse
   „Bus RE3“ aus NRW und Niederbayern, und das bis zum nächsten Morgen. Jetzt
   ab einer Stunde vor jetzt bis Tagesende, Züge vor Ersatzbussen, und die
