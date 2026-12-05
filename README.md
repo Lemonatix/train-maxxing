@@ -382,10 +382,12 @@ dort, wo das Wegenetz des Bahnhofs ein Mensch abgenommen hat.**
 (`public/api/data/walks/<EVA>.json`, jeder Abschnitt `reviewed: false`);
 `lib/StationWalks.php` setzt daraus den Weg zusammen, aber nur aus
 abgenommenen Abschnitten. Mit `?wegpruefung` an der Adresse zeigt die App
-auch den Entwurf, bernsteinfarben gestrichelt und als „noch nicht abgenommen"
+auch den Entwurf, etwas blasser und als „noch nicht abgenommen"
 beschriftet. Abgenommen wird das Netz, nicht jedes Gleispaar: stimmt jeder
 Abschnitt, stimmt jeder Weg daraus. Der Weg beginnt am Bahnsteigzugang — wo
-man aus dem Zug steigt, hängt am Wagen und wird nur blass gepunktet. Erster
+man aus dem Zug steigt, hängt am Wagen und wird nur schmal und blass
+gezeichnet. Der Weg ist durchgezogen; kleine Pfeile alle 46 Bildpunkte zeigen
+die Laufrichtung vom Ankunfts- zum Abfahrtsgleis. Erster
 Bahnhof: München Hbf, Gleise 5–36, abgenommen am 10. November 2026 (U-Bahn
 und S-Bahn tief sind bei der DB eigene Halte; die Flügelbahnhöfe „Gl.5-10"
 und „Gl.27-36" mit eigener Nummer verweist `walks/aliases.json` auf dasselbe
