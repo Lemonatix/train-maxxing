@@ -574,6 +574,17 @@ Saarbrücken 2 · St. Gallen 6, 7 · Winterthur 2. Nur Bahnsteigdaten, kein
 Netz: Bonn (zerfällt in OSM in drei Teile), Wien Hbf (die oberen Bahnsteige
 tragen in OSM keine Gleisnummer) und Linz (nur zwei Gleise angeschlossen).
 
+**Zehn weitere in Österreich und der Schweiz (5. Dezember 2026, noch nicht
+abgenommen).** Wien Meidling, Wörgl · Bern, Chur, Fribourg, Lausanne, Olten,
+Visp, Zürich Flughafen, Zürich Oerlikon; längster Weg 140 m (Chur). Ohne
+Gleis im Netz: Bern 1, 2, die RBS-Gleise 21–24 und 49/50 · Fribourg 1 (nur
+über 350 m Umweg) · Visp 1. Bahnsteigdaten gibt es für alle 28 abgefragten
+Bahnhöfe, ein Netz nicht für: Wien Westbahnhof, Feldkirch, Bregenz, Wels
+(Bahnsteige in OSM ohne Gleisnummer), Kufstein (nur eine), Genf und Genf
+Flughafen, Brig (Bahnsteige als „2/3“, „11/12“ statt einzeln), St. Pölten,
+Klagenfurt, Villach, Lugano, Biel, Zug, Spiez, Thun, Bellinzona, Arth-Goldau
+(die meisten Gleise in OSM nicht an Unterführung oder Treppen angeschlossen).
+
 #### Verspätung je Tag aus dem DB-Archiv
 
 Das Diagramm im Reiter „Zug“ zeigt je Tag der letzten Woche die Verspätung am
