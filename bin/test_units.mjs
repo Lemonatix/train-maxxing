@@ -509,6 +509,20 @@ console.log('\nFahrgastrechte — ab wann, wie viel');
       { stops: [{ id: '8721202', arrivalReal: '2026-12-05T19:09:00+01:00', delay: 9 }] }).stops[1].arrivalReal,
     '2026-12-05T19:09:00+01:00');
 
+  // NS: gleiche UIC-Nummern wie HAFAS, Gleis und GPS-Position gehen mit.
+  const nlLauf = { stops: [
+    { id: '8400621', name: 'Utrecht Centraal', country: 'nl', departure: '2026-12-05T16:54:00+01:00' },
+    { id: '8400058', name: 'Amsterdam Centraal', country: 'nl', arrival: '2026-12-05T17:20:00+01:00' },
+  ] };
+  const nlTeil = LiveTracker.countrySection(zug({ from: { id: '8400621' }, to: { id: '8400058' } }), nlLauf, LiveTracker.isDutch);
+  const mitNs = LiveTracker.withCountryTimes(nlLauf, nlTeil, { delay: 1, gpsPosition: { lat: 52.1, lon: 5.0, time: 'x' }, stops: [
+    { id: '8400621', departure: '2026-12-05T16:54:00+01:00', departureReal: '2026-12-05T16:54:51+01:00', delay: 1, platform: '7' },
+    { id: '8400058', arrival: '2026-12-05T17:20:00+01:00', arrivalReal: '2026-12-05T17:21:00+01:00', delay: 1, platform: '5a' },
+  ] }, LiveTracker.isDutch, 'NS');
+  pruefe('NS: Ist-Zeit, Gleis, GPS-Position und Quelle',
+    [mitNs.stops[0].departureReal, mitNs.stops[1].platform, mitNs.gpsPosition?.lat, mitNs.realtimeSource],
+    ['2026-12-05T16:54:51+01:00', '5a', 52.1, 'NS']);
+
   // U6 ohne Prognose bei der DB, die MVG-Tafel meldet +2 am Einstieg.
   const u6 = {
     mode: 'train', category: 'U', line: 'U6', name: 'U6',
