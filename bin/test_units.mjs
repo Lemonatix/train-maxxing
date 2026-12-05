@@ -461,6 +461,28 @@ console.log('\nFahrgastrechte — ab wann, wie viel');
   pruefe('rein deutscher Abschnitt: kein Schweizer Teil',
     LiveTracker.swissSection(zug({ from: { id: '8000261' }, to: { id: '8000230' } }), muenchen), null);
 
+  // IC Bruxelles-Liège: HAFAS kennt nur den Fahrplan und andere Nummern
+  // (8800004) als iRail (8814001) - zugeordnet wird über die Lage.
+  const ic = { stops: [
+    { id: '8800004', name: 'Bruxelles Midi', country: 'be', lat: 50.835375, lon: 4.335695, departure: '2026-12-05T17:13:00+01:00' },
+    { id: '8800006', name: 'Leuven', country: 'be', lat: 50.88228, lon: 4.71628, arrival: '2026-12-05T17:38:00+01:00', departure: '2026-12-05T17:40:00+01:00' },
+    { id: '8800012', name: 'Liège-Guillemins', country: 'be', lat: 50.624362, lon: 5.56648, arrival: '2026-12-05T18:33:00+01:00' },
+  ] };
+  const be = LiveTracker.belgianSection(zug({ from: { id: '8800004' }, to: { id: '8800012' } }), ic);
+  pruefe('belgischer Teil über das Land', [be?.from.name, be?.to.name], ['Bruxelles Midi', 'Liège-Guillemins']);
+  pruefe('belgischer Halt auch an der UIC-Nummer der DB', LiveTracker.isBelgian({ id: '8814001' }), true);
+  const mitIrail = LiveTracker.withBelgianTimes(ic, be, {
+    delay: 6, cancelled: false, stops: [
+      { lat: 50.835707, lon: 4.336531, departureReal: '2026-12-05T17:19:00+01:00', delay: 6, platform: '9' },
+      { lat: 50.62455, lon: 5.566695, arrivalReal: '2026-12-05T18:38:00+01:00', delay: 5 },
+    ] });
+  pruefe('iRail: Ist-Zeit und Gleis am Einstieg, Zwischenhalt verschoben, Quelle genannt',
+    [mitIrail.stops[0].departureReal, mitIrail.stops[0].platform,
+      Date.parse(mitIrail.stops[1].arrivalReal) - Date.parse('2026-12-05T17:38:00+01:00'),
+      mitIrail.stops[2].arrivalReal, mitIrail.hasRealtime, mitIrail.realtimeSource],
+    ['2026-12-05T17:19:00+01:00', '9', 6 * 60000, '2026-12-05T18:38:00+01:00', true, 'iRail (SNCB)']);
+  pruefe('rein Schweizer Lauf: kein belgischer Teil', LiveTracker.belgianSection(zug({ from: { id: '8000261' }, to: { id: '8503000' } }), muenchen), null);
+
   // U6 ohne Prognose bei der DB, die MVG-Tafel meldet +2 am Einstieg.
   const u6 = {
     mode: 'train', category: 'U', line: 'U6', name: 'U6',
