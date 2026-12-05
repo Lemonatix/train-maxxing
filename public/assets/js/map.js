@@ -1536,14 +1536,16 @@ export class RouteMap {
     }
     // DAS STÜCK AM BAHNSTEIG: vom Gleispunkt bis zum Anfang des Wegs und vom
     // Ende bis zum Gleispunkt. Wie lang es ist, hängt am Wagen - deshalb
-    // nur schmal und blass, aber da, sonst hängen Weg und Gleise lose im Bild.
+    // eine Spur blasser, aber da, sonst hängen Weg und Gleise lose im Bild.
     const rolle = Object.fromEntries(this.gleispunkte().filter((gl) => gl.rolle).map((gl) => [gl.rolle, gl.pos]));
     for (const [pos, p] of [[rolle['is-from'], pts[0]], [rolle['is-to'], pts[pts.length - 1]]]) {
       if (!pos) continue;
-      const pl = document.createElementNS(NS, 'polyline');
-      pl.setAttribute('points', [pos, p].map((q) => toPx([q[0], q[1]]).map((v) => v.toFixed(1)).join(',')).join(' '));
-      pl.setAttribute('class', 'map__xwalk-board' + (aufEbene(p[2]) ? '' : ' is-other-level'));
-      g.append(pl);
+      for (const cls of ['map__xwalk-board-casing', 'map__xwalk-board']) {
+        const pl = document.createElementNS(NS, 'polyline');
+        pl.setAttribute('points', [pos, p].map((q) => toPx([q[0], q[1]]).map((v) => v.toFixed(1)).join(',')).join(' '));
+        pl.setAttribute('class', cls + (aufEbene(p[2]) ? '' : ' is-other-level'));
+        g.append(pl);
+      }
     }
     for (const s of stuecke) {
       const d = s.pts.map((p) => toPx([p[0], p[1]]).map((v) => v.toFixed(1)).join(',')).join(' ');
