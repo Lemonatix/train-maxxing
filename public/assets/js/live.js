@@ -500,7 +500,7 @@ ${url.href}`);
           if (db.train?.hasRealtime) {
             if (!res.train?.hasRealtime) {
               // Auch dann zählt in Belgien die SNCB (iRail) vor der DB.
-              await LiveTracker.addBelgium(leg, db);
+              await LiveTracker.addNeighbours(leg, db);
               return db;
             }
             res.train = LiveTracker.withDbTimes(res.train, db.train);
@@ -529,12 +529,12 @@ ${url.href}`);
           }
         } catch { /* dann eben der Stand von HAFAS */ }
       }
-      await LiveTracker.addBelgium(leg, res);
+      await LiveTracker.addNeighbours(leg, res);
       return res;
     }
     if (entry.src === 'db') {
       const res = await api.trainRun({ db: leg.dbJourneyId });
-      await LiveTracker.addBelgium(leg, res);
+      await LiveTracker.addNeighbours(leg, res);
       // DIE U6 UND ANDERE OHNE PROGNOSE BEI DER DB: kurz vor der Abfahrt
       // wissen MVV und MVG am Einstieg mehr. Zugeordnet wird über die
       // Koordinaten - der Abschnitt kennt nur DB-Halte.
@@ -563,6 +563,83 @@ ${url.href}`);
     if ((res.train?.stops || []).length > 2) return res;
     res.train = { ...res.train, stops: LiveTracker.mergeStops(leg.stops || [], res.train) };
     return res;
+  }
+
+  /** Echtzeit der Nachbarländer ohne eigene HAFAS-Echtzeit: Belgien und Frankreich. */
+  static async addNeighbours(leg, res) {
+    await LiveTracker.addBelgium(leg, res);
+    await LiveTracker.addFrance(leg, res);
+  }
+
+  /**
+   * DER FRANZÖSISCHE TEIL: HAFAS kennt französische Züge nur nach Fahrplan.
+   * Die Echtzeit der SNCF kommt aus ihrem offenen GTFS-RT-Feed
+   * (FranceSncf.php), gefunden über Zugnummer und Planabfahrt am ersten
+   * französischen Halt. Ändert `res.train` an Ort und Stelle.
+   */
+  static async addFrance(leg, res) {
+    const teil = LiveTracker.frenchSection(leg, res?.train);
+    const num = String(leg.trainNumber || '');
+    if (!teil || !/^\d{1,6}$/.test(num) || !teil.from.departure) return;
+    try {
+      const fr = await api.trainRun({ frNum: num, dep: teil.from.departure });
+      if (fr.train?.hasRealtime) res.train = LiveTracker.withFrenchTimes(res.train, teil, fr.train);
+    } catch { /* dann eben der Stand von HAFAS oder der DB */ }
+  }
+
+  /** Halt in Frankreich? HAFAS schreibt das Land dazu, die DB nur die UIC-Nummer (87…). */
+  static isFrench(s) {
+    return s?.country === 'fr' || /^87\d{5}$/.test(String(s?.id || ''));
+  }
+
+  static frenchSection(leg, run) {
+    return LiveTracker.countrySection(leg, run, LiveTracker.isFrench);
+  }
+
+  /**
+   * Die Ist-Zeiten der SNCF in einen Zuglauf einsetzen. Zugeordnet wird
+   * über die UIC-Nummer (Läufe der DB) oder über die Planzeit (HAFAS
+   * nummeriert französische Bahnhöfe eigen: Paris Est ist dort 8700011,
+   * bei der SNCF 8711300). In Frankreich gelten die Zeiten der SNCF.
+   */
+  static withFrenchTimes(run, teil, fr) {
+    const stops = run?.stops || [];
+    const gleich = (a, b) => a && b && Math.abs(Date.parse(a) - Date.parse(b)) <= 60_000;
+    const finde = (s) => (fr.stops || []).find((g) => String(g.id) === String(s.id))
+      ?? (fr.stops || []).find((g) => gleich(g.departure, s.departure) || gleich(g.arrival, s.arrival));
+    const a = stops.indexOf(teil.from);
+    const b = stops.indexOf(teil.to);
+    const delay = Number.isFinite(fr.delay) ? fr.delay : null;
+    const shift = (iso) => (iso && delay !== null ? new Date(Date.parse(iso) + delay * 60000).toISOString() : null);
+    const neu = stops.map((s, i) => {
+      if (!LiveTracker.isFrench(s)) return s;
+      const g = finde(s);
+      if (g) {
+        return { ...s,
+          arrivalReal: (s.arrival && g.arrivalReal) || s.arrivalReal,
+          departureReal: (s.departure && g.departureReal) || s.departureReal,
+          delay: Number.isFinite(g.delay) ? g.delay : s.delay,
+          cancelled: Boolean(s.cancelled || g.cancelled) };
+      }
+      if (a >= 0 && b > a && i > a && i < b) {
+        return { ...s, arrivalReal: s.arrivalReal ?? shift(s.arrival), departureReal: s.departureReal ?? shift(s.departure) };
+      }
+      return s;
+    });
+    const jetzt = Date.now();
+    let d = run?.delay;
+    for (const s of neu) {
+      if (typeof s.delay !== 'number') continue;
+      d = s.delay;
+      const wann = Date.parse(s.arrivalReal || s.departureReal || s.arrival || s.departure || '');
+      if (wann > jetzt) break;
+    }
+    const quelle = 'SNCF (transport.data.gouv.fr)';
+    return {
+      ...run, stops: neu, hasRealtime: true, delay: d ?? delay,
+      cancelled: Boolean(run?.cancelled || fr.cancelled),
+      realtimeSource: run?.hasRealtime && run?.realtimeSource ? `${run.realtimeSource}, ${quelle}` : quelle,
+    };
   }
 
   /**
