@@ -45,6 +45,7 @@ require $lib . '/Providers/CoachSequence.php';
 require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
 require $lib . '/Providers/FranceSncf.php';
+require $lib . '/Providers/NetherlandsNs.php';
 require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
 require $lib . '/Punctuality.php';
@@ -1526,6 +1527,44 @@ pruefe('SNCF: Fahrt über Nummer und Planabfahrt, auch mit Nachbarnummer (7692)'
 pruefe('SNCF: kaputter Feed wirft, statt Unsinn zu liefern',
     (static function () { try { FranceSncf::parseFeed("\x12\x7f"); return 'kein Fehler'; } catch (RuntimeException) { return 'Fehler'; } })(),
     'Fehler');
+
+// ---------------------------------------------------------------------
+echo "\nNiederlande - NS (Zuglauf über die Zugnummer, GPS-Position)\n";
+
+// ICE 124 Frankfurt-Amsterdam, aufgezeichnet 2026-12-05, gekürzt: NS kennt
+// die deutschen Halte, Ist-Zeiten aber nur an den eigenen. Dazu eine
+// Durchfahrt (Driebergen), die wegfallen muss.
+$ice = fixture('ns_journey_ice124.json');
+foreach ($ice['payload']['stops'] as &$st) {
+    if ($st['stop']['name'] === 'Utrecht Centraal') {
+        $st['departures'][0]['actualTrack'] = '11';   // Gleiswechsel 7 -> 11
+    }
+}
+unset($st);
+$nsLauf = NetherlandsNs::parseJourney($ice['payload'], strtotime('2026-12-05T16:50:00+01:00'));
+pruefe('NS: Durchfahrten fallen weg, UIC-Nummern wie bei HAFAS',
+    array_column($nsLauf['stops'], 'id'), ['8010263', '8400071', '8400621', '8400058']);
+pruefe('NS: Ist-Zeit auf die Sekunde, Verspätung am nächsten Halt',
+    [$nsLauf['stops'][1]['departureReal'], $nsLauf['stops'][2]['arrivalReal'], $nsLauf['delay'], $nsLauf['hasRealtime']],
+    ['2026-12-05T16:35:05+01:00', '2026-12-05T17:04:10+01:00', 4, true]);
+pruefe('NS: Gleiswechsel erkannt, deutscher Halt ohne Ist-Zeit und Gleis',
+    [$nsLauf['stops'][2]['platform'], $nsLauf['stops'][2]['platformChanged'], $nsLauf['stops'][0]['departureReal'], $nsLauf['stops'][0]['platform']],
+    ['11', true, null, null]);
+pruefe('NS: Lauf passt nur zur eigenen Planabfahrt',
+    [NetherlandsNs::matches($nsLauf['stops'], strtotime('2026-12-05T16:28:00+01:00')),
+     NetherlandsNs::matches($nsLauf['stops'], strtotime('2026-12-06T16:28:00+01:00'))], [true, false]);
+$ausfall = $ice['payload'];
+$ausfall['stops'][2]['arrivals'][0]['cancelled'] = true;
+$ausfall['stops'][2]['departures'][0]['cancelled'] = true;
+pruefe('NS: Halt fällt aus, wenn Ankunft und Abfahrt ausfallen',
+    array_column(NetherlandsNs::parseJourney($ausfall, 0)['stops'], 'cancelled'), [false, false, true, false]);
+$gps = NetherlandsNs::parsePositions(['payload' => ['treinen' => [
+    ['treinNummer' => 654, 'lat' => 52.088787, 'lng' => 5.111085, 'snelheid' => 97.6, 'richting' => 149.9, 'horizontaleNauwkeurigheid' => 194.4],
+    ['treinNummer' => 655],
+]]], strtotime('2026-12-05T16:00:00+01:00'));
+pruefe('NS: GPS-Position je Zugnummer, unvollständige fallen weg',
+    [array_map('strval', array_keys($gps)), $gps[654]['lat'], $gps[654]['speed'], $gps[654]['heading']],
+    [['654'], 52.088787, 98, 150]);
 
 // ---------------------------------------------------------------------
 echo "\nDELFI (Wegenetz der Bahnhöfe, Gleise je Zug)\n";
