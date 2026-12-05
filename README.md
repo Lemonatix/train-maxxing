@@ -528,8 +528,8 @@ OSM in Nord und Süd geteilt („2 Nord“, „2 Süd“), der Fahrplan nennt nu
 und viele Verbindungen fehlen. Ein Test prüft für jedes Netz, dass kein Weg
 länger als 700 m ist.
 
-**Entwürfe: Frankfurt Hbf, Schaffhausen, Freiburg Hbf, Karlsruhe Hbf (5.
-Dezember 2026, noch nicht abgenommen).** Zu sehen nur mit `?wegpruefung`.
+**Frankfurt Hbf, Schaffhausen, Freiburg Hbf, Karlsruhe Hbf (5. Dezember
+2026, abgenommen).**
 Frankfurt: alle 236 Gleispaare verbunden, 1–24 und S-Bahn tief 101–104,
 längster Weg 280 m (Gleis 1 → 24 über den Querbahnsteig). Schaffhausen: Gleise
 1–6, jeder Wechsel durch die Unterführung, 50–80 m (dafür neu
@@ -541,7 +541,7 @@ Unterführung; `bin/close_walk_gaps.py` half nicht (über 50 gerade Brücken, un
 Gleis 1 blieb ein Umweg). Bis jemand sie einzeichnet, fehlt Gleis 1 dort
 in den Netzen (ebenso Karlsruhes „Gleis 21“).
 
-**25 weitere Entwürfe (5. Dezember 2026, noch nicht abgenommen).** Die großen
+**25 weitere Bahnhöfe (5. Dezember 2026, abgenommen).** Die großen
 Bahnhöfe ohne eigene U- oder S-Bahn-Station, für die es Bahnsteigdaten gibt:
 Basel Bad Bf, Berlin Hbf, Bielefeld, Bochum, Braunschweig, Bremen, Dortmund,
 Dresden, Düsseldorf, Duisburg, Erfurt, Essen, Fulda, Göttingen, Halle,
@@ -557,8 +557,8 @@ Freiburg 1 · Karlsruhe 1. Falsche „Gleise“ aus OSM ebenso: Halle „A“
 Würzburg Hbf (kein Bahnsteig an der Unterführung angeschlossen), Hamburg Hbf
 (Bahnsteige in OSM in Abschnitte A–C/D–F geteilt) und Ulm Hbf (siehe oben).
 
-**32 weitere Entwürfe, auch in Österreich und der Schweiz (5. Dezember
-2026, noch nicht abgenommen).** Neu mit Bahnsteigdaten (`platforms/`) und
+**32 weitere, auch in Österreich und der Schweiz (5. Dezember 2026,
+abgenommen).** Neu mit Bahnsteigdaten (`platforms/`) und
 Wegenetz: Aachen, Aschaffenburg, Bamberg, Chemnitz, Darmstadt, Erlangen,
 Hagen, Heidelberg, Heilbronn, Ingolstadt, Kaiserslautern, Koblenz, Lübeck,
 Mainz, Offenburg, Oldenburg, Potsdam, Regensburg, Rosenheim, Rostock,
@@ -574,7 +574,7 @@ Saarbrücken 2 · St. Gallen 6, 7 · Winterthur 2. Nur Bahnsteigdaten, kein
 Netz: Bonn (zerfällt in OSM in drei Teile), Wien Hbf (die oberen Bahnsteige
 tragen in OSM keine Gleisnummer) und Linz (nur zwei Gleise angeschlossen).
 
-**Zehn weitere in Österreich und der Schweiz (5. Dezember 2026, noch nicht
+**Zehn weitere in Österreich und der Schweiz (5. Dezember 2026,
 abgenommen).** Wien Meidling, Wörgl · Bern, Chur, Fribourg, Lausanne, Olten,
 Visp, Zürich Flughafen, Zürich Oerlikon; längster Weg 140 m (Chur). Ohne
 Gleis im Netz: Bern 1, 2, die RBS-Gleise 21–24 und 49/50 · Fribourg 1 (nur
