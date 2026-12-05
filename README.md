@@ -442,12 +442,12 @@ Unterführung; `bin/close_walk_gaps.py` half nicht (über 50 gerade Brücken, un
 Gleis 1 blieb ein Umweg). Bis jemand sie einzeichnet, fehlt Gleis 1 dort
 in den Netzen (ebenso Karlsruhes „Gleis 21“).
 
-**28 weitere Entwürfe (5. Dezember 2026, noch nicht abgenommen).** Die großen
+**25 weitere Entwürfe (5. Dezember 2026, noch nicht abgenommen).** Die großen
 Bahnhöfe ohne eigene U- oder S-Bahn-Station, für die es Bahnsteigdaten gibt:
 Basel Bad Bf, Berlin Hbf, Bielefeld, Bochum, Braunschweig, Bremen, Dortmund,
 Dresden, Düsseldorf, Duisburg, Erfurt, Essen, Fulda, Göttingen, Halle,
 Hannover, Hildesheim, Kassel-Wilhelmshöhe, Kiel, Köln, Leipzig, Magdeburg,
-Mannheim, Münster und Osnabrück, dazu die vier oben. Geprüft mit
+Mannheim, Münster und Osnabrück. Mit den vier oben 29 Bahnhöfe, alle geprüft mit
 `bin/walk_pairs.php`: jedes Gleis mit jedem verbunden (außer am selben
 Bahnsteig), kein Weg länger als dreimal die Luftlinie plus 80 m, der längste
 410 m (Berlin Hbf, tief nach oben). Gleise, die in OSM nicht ans Wegenetz
