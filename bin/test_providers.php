@@ -330,6 +330,32 @@ pruefe('Richtung mit Klammerzusatz ("Chur (GR)")',
 pruefe('andere Minute: kein Treffer',
     SwissOpenData::find($tafel, 'departure', $plan + 300, 'IR', ''), null);
 
+// IC 388 Schaffhausen - Stuttgart: die ÖBB-Auskunft hat dort kein Gleis.
+$chHttp = new class extends Http {
+    public array $gefragt = [];
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    {
+        $out = [];
+        foreach ($urls as $k => $u) {
+            $this->gefragt[] = $u;
+            $json = str_contains($u, 'id=8503424') ? ['stationboard' => [
+                ['category' => 'S', 'number' => '020433', 'to' => 'Zug', 'stop' => ['departure' => '2026-12-06T08:16:00+0100', 'platform' => '1A-C']],
+                ['category' => 'IC', 'number' => '000388', 'to' => 'Singen (Hohentwiel)', 'stop' => ['departure' => '2026-12-06T08:16:00+0100', 'platform' => '4']],
+            ]] : null;
+            $out[$k] = ['ok' => $json !== null, 'status' => $json ? 200 : 429, 'body' => '', 'error' => null, 'json' => $json];
+        }
+        return $out;
+    }
+};
+$ab = strtotime('2026-12-06T08:16:00+01:00');
+pruefe('Gleis von der SBB-Tafel: Zugnummer mit Nullen, gleiche Minute; ohne Tafel kein Schlüssel',
+    (new SwissOpenData($chHttp, []))->platforms([
+        'a' => ['id' => '8503424', 'kind' => 'departure', 't' => $ab, 'cat' => 'IC', 'num' => '388', 'dir' => 'Stuttgart Hbf'],
+        'b' => ['id' => '8503424', 'kind' => 'departure', 't' => $ab, 'cat' => 'RE', 'num' => '999', 'dir' => 'Zürich HB'],
+        'c' => ['id' => '8503000', 'kind' => 'arrival', 't' => $ab, 'cat' => 'IC', 'num' => '1', 'dir' => ''],
+    ]), ['a' => '4', 'b' => '']);
+pruefe('eine Tafel je Bahnhof und Stunde', count($chHttp->gefragt), 2);
+
 // ---------------------------------------------------------------------
 echo "\nAdressen - Kennung, Fahrplan-Ort, Fußwege\n";
 
