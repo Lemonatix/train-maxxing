@@ -1194,6 +1194,77 @@ function withArchivePlatforms(Http $http, array $config, Cache $cache, array $jo
 }
 
 /**
+ * Fehlt an einem Schweizer Halt (EVA 85…) das Gleis, das von der Tafel der
+ * SBB (opendata.ch). Die ÖBB-Auskunft liefert es für DB-Züge in der Schweiz
+ * oft nicht - der IC Schaffhausen-Stuttgart hatte überall ein Gleis außer
+ * in Schaffhausen. Je Halt eine Stunde gemerkt, auch wenn nichts kam.
+ */
+function withSwissPlatforms(Http $http, array $config, Cache $cache, array $journeys): array
+{
+    $cfg = $config['providers']['swiss'] ?? [];
+    if (($cfg['enabled'] ?? true) !== true) {
+        return $journeys;
+    }
+    $wants = [];
+    $stellen = [];
+    $fertig = [];
+    foreach ($journeys as $i => $j) {
+        foreach ($j['legs'] ?? [] as $k => $l) {
+            if (($l['mode'] ?? '') !== 'train') {
+                continue;
+            }
+            foreach (['from' => 'departure', 'to' => 'arrival'] as $seite => $kind) {
+                $id = ltrim((string) ($l[$seite]['id'] ?? ''), '0');
+                $t = strtotime((string) ($l[$kind] ?? ''));
+                if (!str_starts_with($id, '85') || strlen($id) !== 7 || $t === false
+                    || trim((string) ($l[$seite]['platform'] ?? '')) !== '') {
+                    continue;
+                }
+                $key = 'chgl:' . $id . ':' . $kind . ':' . $t . ':' . ($l['trainNumber'] ?? '');
+                $stellen[] = [$i, $k, $seite, $key];
+                $alt = $cache->get($key, 3600);
+                if (is_string($alt)) {
+                    $fertig[$key] = $alt;
+                    continue;
+                }
+                $wants[$key] = [
+                    'id' => $id, 'kind' => $kind, 't' => $t,
+                    'cat' => (string) ($l['category'] ?? ''),
+                    'num' => (string) ($l['trainNumber'] ?? ''),
+                    'dir' => (string) ($l['direction'] ?? ''),
+                ];
+            }
+        }
+    }
+    if ($wants !== []) {
+        try {
+            $neu = (new SwissOpenData($http, $cfg))->platforms($wants);
+        } catch (Throwable) {
+            $neu = [];
+        }
+        foreach ($neu as $key => $gl) {
+            $fertig[$key] = $gl;
+            $cache->set($key, $gl);
+        }
+    }
+    foreach ($stellen as [$i, $k, $seite, $key]) {
+        $gl = $fertig[$key] ?? '';
+        if ($gl !== '') {
+            $journeys[$i]['legs'][$k][$seite]['platform'] = $gl;
+            $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'sbb';
+            // Auch im Halt des Zuglaufs, sonst zeigt die Halteliste keins.
+            foreach ($journeys[$i]['legs'][$k]['stops'] ?? [] as $s => $stop) {
+                if (($stop['id'] ?? null) === ($journeys[$i]['legs'][$k][$seite]['id'] ?? '')
+                    && trim((string) ($stop['platform'] ?? '')) === '') {
+                    $journeys[$i]['legs'][$k]['stops'][$s]['platform'] = $gl;
+                }
+            }
+        }
+    }
+    return $journeys;
+}
+
+/**
  * Für jeden Zubringer die Verspätung AM UMSTIEGSBAHNHOF an den letzten 14
  * Tagen (DB-Archiv, nur deutsche Halte) - als history[Zug].stops[EVA].
  * Die App rechnet damit, wie oft der Umstieg gereicht hätte; ohne diese
@@ -3293,6 +3364,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     // dann aus dem DELFI-Sollfahrplan. Danach die Gehzeit von Gleis zu Gleis.
     $journeys = withMvgPlatforms($http, $config, $cache, $journeys);
     $journeys = withArchivePlatforms($http, $config, $cache, $journeys);
+    $journeys = withSwissPlatforms($http, $config, $cache, $journeys);
     $journeys = withDelfi($journeys);
 
     // --- 5. Abos anwenden bzw. schätzen ------------------------------
