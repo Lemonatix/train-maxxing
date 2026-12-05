@@ -1525,7 +1525,10 @@ export class RouteMap {
   renderStationWalk(g, toPx, aufEbene) {
     const walk = this.station?.walk;
     const pts = walk?.points || [];
-    if (pts.length < 2) return;
+    if (pts.length < 2) {
+      this.renderAcrossArrow(g, toPx, aufEbene);
+      return;
+    }
     // In Stücke je Ebene teilen: jedes Stück eine Linie.
     const stuecke = [];
     for (let i = 1; i < pts.length; i++) {
@@ -1564,6 +1567,44 @@ export class RouteMap {
     ganz.push(...stuecke);
     if (rolle['is-to']) ganz.push({ lv: pts[pts.length - 1][2], pts: [pts[pts.length - 1], rolle['is-to']] });
     this.renderWalkArrows(g, ganz, toPx, aufEbene);
+  }
+
+  /**
+   * GLEIS GEGENÜBER (2 -> 3): kein Weg, nur die Seite wechseln. Ein kurzer
+   * Pfeil vom Ankunfts- zum Abfahrtsgleis, gelb wie die Laufwege - sonst
+   * stehen die zwei Punkte ohne Richtung nebeneinander. Nur bei demselben
+   * Bahnsteig laut Server: zwischen zwei Bahnsteigen ohne Wegenetz wäre
+   * ein gerader Pfeil eine erfundene Abkürzung über die Gleise.
+   */
+  renderAcrossArrow(g, toPx, aufEbene) {
+    if (!this.station?.samePlatform) return;
+    const rolle = Object.fromEntries(this.gleispunkte().filter((gl) => gl.rolle).map((gl) => [gl.rolle, gl]));
+    const von = rolle['is-from'];
+    const nach = rolle['is-to'];
+    if (!von || !nach) return;
+    const [x0, y0] = toPx(von.pos);
+    const [x1, y1] = toPx(nach.pos);
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    // Unter 22 Bildpunkten berühren sich die Gleispunkte fast: kein Platz.
+    if (len < 22) return;
+    const ux = (x1 - x0) / len;
+    const uy = (y1 - y0) / len;
+    // Vom Rand des einen Gleispunkts (r = 7) bis kurz vor den anderen.
+    const a = [x0 + ux * 10, y0 + uy * 10];
+    const b = [x1 - ux * 13, y1 - uy * 13];
+    const blass = aufEbene(nach.level) ? '' : ' is-other-level';
+    for (const cls of ['map__xwalk-casing', 'map__xwalk']) {
+      const pl = document.createElementNS(NS, 'polyline');
+      pl.setAttribute('points', [a, b].map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' '));
+      pl.setAttribute('class', cls + blass);
+      g.append(pl);
+    }
+    const pfeil = document.createElementNS(NS, 'path');
+    pfeil.setAttribute('d', 'M 5 0 L -3.5 -4.5 L -3.5 4.5 Z');
+    pfeil.setAttribute('transform', `translate(${(b[0] + ux * 3).toFixed(1)},${(b[1] + uy * 3).toFixed(1)}) `
+      + `rotate(${((Math.atan2(uy, ux) * 180) / Math.PI).toFixed(1)}) scale(1.3)`);
+    pfeil.setAttribute('class', 'map__xwalk-arrow' + blass);
+    g.append(pfeil);
   }
 
   /**
