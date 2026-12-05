@@ -147,6 +147,7 @@ require __DIR__ . '/lib/Providers/Overpass.php';
 require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
+require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
 require __DIR__ . '/lib/Providers/SwissFare.php';
 require __DIR__ . '/lib/Providers/Weather.php';
@@ -762,9 +763,42 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         ok(['train' => $res['data'], 'cached' => false]);
     }
 
+    // Belgien: Echtzeit der SNCB über iRail, wenn HAFAS für einen
+    // belgischen Abschnitt nur den Fahrplan kennt. Ein- und Ausstieg kommen
+    // als Lage, nicht als Kennung - HAFAS und iRail nummerieren die
+    // Bahnhöfe verschieden (siehe BelgiumIrail).
+    $beFrom = trim((string) ($_GET['beFrom'] ?? ''));
+    if ($beFrom !== '') {
+        $punkt = '/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/';
+        $num = trim((string) ($_GET['num'] ?? ''));
+        $dep = trim((string) ($_GET['dep'] ?? ''));
+        $arr = trim((string) ($_GET['arr'] ?? ''));
+        if (!preg_match($punkt, $beFrom, $a) || !preg_match($punkt, trim((string) ($_GET['beTo'] ?? '')), $b)
+            || !preg_match('/^\d{0,6}$/', $num) || strtotime($dep) === false || strtotime($arr) === false) {
+            fail('Parameter für die belgische Echtzeit ungültig.', 400);
+        }
+        $be = new BelgiumIrail($http, $config['providers']['belgium'] ?? [], $cache);
+        if (!$be->isEnabled()) {
+            fail('Die belgische Quelle ist abgeschaltet.', 400);
+        }
+        $leg = ['num' => $num, 'dep' => $dep, 'arr' => $arr,
+            'fromLat' => (float) $a[1], 'fromLon' => (float) $a[2], 'toLat' => (float) $b[1], 'toLon' => (float) $b[2]];
+        $key = 'jdbe:' . md5(json_encode($leg));
+        $cached = $cache->get($key, 30);
+        if ($cached !== null) {
+            ok(['train' => $cached, 'cached' => true]);
+        }
+        $res = $be->trip($leg);
+        if (!$res['ok']) {
+            fail('Belgische Echtzeit nicht verfügbar: ' . $res['error'], 502);
+        }
+        $cache->set($key, $res['data']);
+        ok(['train' => $res['data'], 'cached' => false]);
+    }
+
     $jid = trim((string) ($_GET['jid'] ?? ''));
     if ($jid === '') {
-        fail('Parameter "jid", "db" oder "mvgFrom" fehlt.', 400);
+        fail('Parameter "jid", "db", "mvgFrom" oder "beFrom" fehlt.', 400);
     }
 
     // U-Bahn und Tram in München, nach Fahrplan gerechnet (siehe MvgRail):
