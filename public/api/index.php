@@ -149,6 +149,7 @@ require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
+require __DIR__ . '/lib/Providers/NetherlandsNs.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
 require __DIR__ . '/lib/Providers/SwissFare.php';
 require __DIR__ . '/lib/Providers/Weather.php';
@@ -764,6 +765,32 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         ok(['train' => $res['data'], 'cached' => false]);
     }
 
+    // Niederlande: Echtzeit und GPS-Position der NS (Schlüssel nötig), über
+    // die Zugnummer und die Planabfahrt am ersten niederländischen Halt.
+    $nlNum = trim((string) ($_GET['nlNum'] ?? ''));
+    if ($nlNum !== '') {
+        $dep = trim((string) ($_GET['dep'] ?? ''));
+        if (!preg_match('/^\d{1,6}$/', $nlNum) || strtotime($dep) === false) {
+            fail('Parameter für die niederländische Echtzeit ungültig.', 400);
+        }
+        $ns = new NetherlandsNs($http, $config['providers']['ns'] ?? [], $cache);
+        if (!$ns->isConfigured()) {
+            fail('Die niederländische Quelle hat keinen Schlüssel.', 400);
+        }
+        $leg = ['num' => $nlNum, 'dep' => $dep];
+        $key = 'jdnl:' . md5(json_encode($leg));
+        $cached = $cache->get($key, 30);
+        if ($cached !== null) {
+            ok(['train' => $cached, 'cached' => true]);
+        }
+        $res = $ns->trip($leg);
+        if (!$res['ok']) {
+            fail('Niederländische Echtzeit nicht verfügbar: ' . $res['error'], 502);
+        }
+        $cache->set($key, $res['data']);
+        ok(['train' => $res['data'], 'cached' => false]);
+    }
+
     // Frankreich: Echtzeit der SNCF aus dem offenen GTFS-RT-Feed, über die
     // Zugnummer und die Planabfahrt am ersten französischen Halt (siehe
     // FranceSncf). Der Feed gilt für alle eine Minute; die Antwort hier
@@ -827,7 +854,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
 
     $jid = trim((string) ($_GET['jid'] ?? ''));
     if ($jid === '') {
-        fail('Parameter "jid", "db", "mvgFrom", "beFrom" oder "frNum" fehlt.', 400);
+        fail('Parameter "jid", "db", "mvgFrom", "beFrom", "frNum" oder "nlNum" fehlt.', 400);
     }
 
     // U-Bahn und Tram in München, nach Fahrplan gerechnet (siehe MvgRail):
