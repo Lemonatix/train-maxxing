@@ -204,6 +204,59 @@ sind davon nicht betroffen.
 
 ---
 
+### Echtzeit und Preise in den Nachbarländern
+
+Suchen lässt sich in ganz Europa, nach Fahrplan der ÖBB. Echtzeit kommt
+in Deutschland von der DB, in Österreich und Liechtenstein von der ÖBB,
+in der Schweiz von der SBB (OJP oder opendata.ch), in Belgien von der SNCB
+über iRail. Echte Preise gibt es nur in DE/AT/CH. Stand der Prüfung
+je Land, Dezember 2026:
+
+| Land | Quelle | Stand | Echtzeit | Preise |
+|---|---|---|---|---|
+| **Belgien** | [iRail](https://docs.irail.be/) (`api.irail.be`), offen, ohne Schlüssel | **eingebaut** (`BelgiumIrail.php`) | Ist-Zeit je Halt, Ausfälle, Gleis und Gleiswechsel in der Live-Verfolgung | keine: weder iRail noch die offenen Daten der SNCB haben Tarife |
+| **Liechtenstein** | ÖBB-HAFAS und SBB, wie bisher | vorhanden | ja | wie Schweiz/Österreich |
+| **Frankreich** | [SNCF-API](https://numerique.sncf.com/startup/api/) (Navitia) | braucht einen Token, noch nicht eingebaut | möglich | keine: die SNCF-API liefert keine Tarife |
+| **Niederlande** | [NS API Portal](https://apiportal.ns.nl/), Reisinformatie-API | braucht einen Schlüssel, noch nicht eingebaut | möglich | nur mit eigenem Vertrag mit NS (`/v3/price`); NS prüft Apps mit Preisen vorher |
+| **Dänemark** | [Rejseplanen Labs](https://labs.rejseplanen.dk/), API 2.0 | braucht eine Zugangskennung; 50.000 Aufrufe im Monat gratis, nur nichtkommerziell | möglich | keine offene Tarifquelle |
+| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin (Live Departure Boards) | braucht ein Konto, noch nicht eingebaut | möglich | nein: Tarifdaten (RSP) nur mit Lizenz und als großer Datenimport |
+| **Italien** | ViaggiaTreno (Trenitalia) | **nicht eingebaut** | – | – |
+
+**Warum Italien nicht:** Trenitalia hat keine offene Schnittstelle. Die
+Daten von ViaggiaTreno lassen sich zwar ohne Schlüssel abfragen, aber die
+Bedingungen des Portals verbieten das Kopieren außer zum privaten Gebrauch.
+Für eine öffentliche Website reicht das nicht. Preise gibt es auch dort
+nicht.
+
+**Ticketshops** (SNCF Connect, NS, Trenitalia, SNCB) werden nicht
+abgefragt: Deren Preise kämen nur über nicht freigegebene
+Shop-Schnittstellen.
+
+#### Belgien über iRail
+
+HAFAS kennt belgische Züge nur nach Fahrplan. Die Live-Verfolgung fragt
+deshalb für den belgischen Teil eines Abschnitts bei iRail nach
+(`?action=traindetails&beFrom=lat,lon&beTo=lat,lon&num=..&dep=..&arr=..`):
+
+- **Zuerst über die Zugnummer** (`/v1/vehicle`). Das ist der Normalfall
+  bei allen Zügen der SNCB (IC, L, S, P). Der ganze Lauf mit Verspätung
+  je Halt.
+- **Sonst über die Tafeln** an Ein- und Ausstieg (`/v1/liveboard`). Für
+  Eurostar, ICE und EC gibt iRail den Lauf nicht heraus, die Tafel kennt
+  sie aber, mit derselben Zugnummer.
+- **Zugeordnet wird über die Lage**, nicht über die Nummer: HAFAS schreibt
+  Bruxelles-Midi als 8800004, iRail als 8814001.
+- **In Belgien gelten die Zeiten der SNCB vor denen der DB**, wie die der
+  SBB in der Schweiz.
+- **Grenzen:** iRail meldet „Verspätung 0“ auch für Züge, die erst in
+  Stunden fahren. Als Echtzeit zählt deshalb erst, was ab 30 Minuten vor
+  der Abfahrt läuft oder sich bewegt hat. Die Zugposition auf der Karte
+  bleibt eine Schätzung, denn iRail meldet nur den letzten Bahnhof, kein
+  GPS. iRail ist ein Gemeinschaftsprojekt ohne Zusage zur Verfügbarkeit.
+  Es drosselt mit HTTP 429 und bittet um einen User-Agent mit Kontakt
+  (`providers.belgium.user_agent` in `config.php`). Antworten gelten
+  dreißig Sekunden, die Bahnhofsliste sieben Tage.
+
 ## Android-App
 
 Im Ordner `app/` liegt train-maxxing als Android-App (Capacitor): dieselbe
@@ -3277,7 +3330,7 @@ Alles per GET auf `api/`:
 | `?action=journeys&from=…&to=…&date=…&time=…` | Verbindungen inklusive Preis (`&scroll=…` blättert; der Kontext trägt seine Richtung selbst — `scroll` aus der Antwort führt zu späteren, `scrollBack` zu früheren Abfahrten) |
 | `?action=livetrains&bbox=süd,west,nord,ost` | Züge, die dort gerade fahren — nur im Ausschnitt, in München plus U-Bahn und Tram nach Fahrplan (`counts.live`, `counts.plan`) |
 | `?action=trainline&from=…&to=…&num=…&dep=…` | Streckenverlauf eines DB-Abschnitts, über die Zugnummer bei der ÖBB gefunden |
-| `?action=traindetails&jid=…` | Zuglauf mit Halten und Verspätung — statt `jid` auch `db=<journeyId>` (Zuglauf bei der DB) oder `mvgFrom`, `mvgTo`, `line`, `dep`, `arr` (Echtzeit eines Münchner Abschnitts, erst über die MVV-Auskunft, sonst die MVG-Tafel; statt der Kennung auch `@lat,lon`) oder `chFrom`, `chTo`, `cat`, `dir`, `dep`, `arr` (Schweizer Prognose über opendata.ch) |
+| `?action=traindetails&jid=…` | Zuglauf mit Halten und Verspätung — statt `jid` auch `db=<journeyId>` (Zuglauf bei der DB) oder `mvgFrom`, `mvgTo`, `line`, `dep`, `arr` (Echtzeit eines Münchner Abschnitts, erst über die MVV-Auskunft, sonst die MVG-Tafel; statt der Kennung auch `@lat,lon`) oder `chFrom`, `chTo`, `cat`, `dir`, `dep`, `arr` (Schweizer Prognose über opendata.ch) oder `beFrom`, `beTo` (je `lat,lon`), `num`, `dep`, `arr` (belgische Echtzeit über iRail) |
 | `?action=bestprices&from=…&to=…&date=…` | Günstigste Zeitfenster am Tag |
 | `?action=nextconnection&from=…&to=…&date=…&time=…` | Nächster Anschluss nach einem knappen Umstieg oder Ausfall (mit Echtzeit) |
 | `?action=localroute&fromLat=…&fromLon=…&toLat=…&toLon=…&date=…&time=…` | Ersatzweg im MVV über die MVG |
