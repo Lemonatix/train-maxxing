@@ -1,9 +1,10 @@
 # Änderungen
 
-## 1.5.2 (Dezember 2026)
+## 1.6 (Dezember 2026)
 
-Fast alles hier läuft auf dem Server und gilt auch für ältere Apps, sobald
-die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
+Echtzeit, Wegnetze und Gleise laufen auf dem Server und gelten auch für
+ältere Apps, sobald die Website aktualisiert ist. Die neue Karte (Kontrast,
+Pfeile, NS-Züge an ihrer Position) kommt in der App mit dem Update.
 
 ### Neu
 
@@ -12,8 +13,34 @@ die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
   Gleiswechsel der SNCB (über iRail), für französische Ist-Zeiten und
   Ausfälle der SNCF (TGV, OUIGO, Intercités, TER), für niederländische
   die Daten der NS samt Gleis. NS-Züge stehen auf der Karte an ihrer
-  GPS-Position. Bisher gab es dort nur den Fahrplan. In der Android-App
-  erst mit dem nächsten Update.
+  GPS-Position. Bisher gab es dort nur den Fahrplan.
+- **Wege zwischen den Gleisen an rund 70 weiteren Bahnhöfen:** Aus den
+  Fußwegen in OpenStreetMap, jetzt auch in Österreich (Graz, Innsbruck,
+  Salzburg, Wien Meidling, Wörgl) und der Schweiz (Basel SBB, Bern, Chur,
+  Fribourg, Lausanne, Luzern, Olten, St. Gallen, Visp, Winterthur, Zürich
+  Flughafen und Oerlikon). Es sind Entwürfe; sie erscheinen, sobald sie
+  geprüft sind.
+- **Laufwege mit Richtung:** Der Weg zum Anschlussgleis ist jetzt eine
+  durchgehende Linie mit Pfeilen in Laufrichtung, alle Linien gleich dick.
+
+### Verbessert
+
+- **Karte im Dunkelmodus heller:** Straßen und Gleise sind besser zu
+  erkennen, vor allem auf dem iPad.
+
+### Behoben
+
+- **Kein Gleis an Schweizer Bahnhöfen bei DB-Zügen:** Der IC
+  Schaffhausen–Stuttgart hatte überall ein Gleis außer in Schaffhausen. Fehlt
+  es an einem Schweizer Halt, kommt es jetzt von der Abfahrtstafel der SBB.
+
+## 1.5.2 (Dezember 2026)
+
+Fast alles hier läuft auf dem Server und gilt auch für ältere Apps, sobald
+die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
+
+### Neu
+
 - **Pünktlichkeit der letzten 7 Tage, auch wenn das DB-Archiv Lücken hat:**
   Jeder Zug aus einer Suche wird zwei Wochen lang täglich direkt nach seiner
   Ankunft gemessen. Nach einer Woche hat so jeder Zug, der dich
@@ -22,9 +49,6 @@ die Website aktualisiert ist. Nur die Gleisanzeige kommt mit dem Update.
 
 ### Behoben
 
-- **Kein Gleis an Schweizer Bahnhöfen bei DB-Zügen:** Der IC
-  Schaffhausen–Stuttgart hatte überall ein Gleis außer in Schaffhausen. Fehlt
-  es an einem Schweizer Halt, kommt es jetzt von der Abfahrtstafel der SBB.
 - **Zugsuche fand den RE 3 aus Ulm nicht:** Gezeigt wurden nur Ersatzbusse
   „Bus RE3“ aus NRW und Niederbayern, und das bis zum nächsten Morgen. Jetzt
   ab einer Stunde vor jetzt bis Tagesende, Züge vor Ersatzbussen, und die
