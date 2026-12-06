@@ -325,14 +325,14 @@ console.log('\nBenachrichtigungen — was ist neu, was nur Rauschen?');
     LiveTracker.platformChange({ leg, data: lauf(0, '12') }), null);
 
   const t = tracker(lauf(3, '12'));
-  pruefe('drei Minuten sind keine Meldung', t.collectAlerts().length, 0);
+  pruefe('drei Minuten: nur als Änderung notiert', t.collectAlerts().map((x) => [x.key.split('|')[0], x.level, x.change]), [['delay', 3, true]]);
   t.legs[0].data = lauf(7, '14');
   const a = t.collectAlerts();
-  pruefe('ab fünf Minuten: Verspätung (Stufe 5) und Gleiswechsel',
-    a.map((x) => [x.key.split('|')[0], x.level]), [['delay', 5], ['gleis', 1]]);
+  pruefe('Verspätung als Änderung (7) und Gleiswechsel',
+    a.map((x) => [x.key.split('|')[0], x.level]), [['delay', 7], ['gleis', 1]]);
 
-  // Der erste Stand wird nur notiert; danach meldet nur, was neu ist oder
-  // eine höhere Stufe erreicht.
+  // Der erste Stand wird nur notiert; danach meldet, was neu ist oder eine
+  // höhere Stufe erreicht - die Verspätung, sobald sie sich um 5 min ändert.
   const gemeldet = [];
   const orig = LiveTracker.showNotification;
   LiveTracker.showNotification = (title) => { gemeldet.push(title); };
@@ -340,10 +340,16 @@ console.log('\nBenachrichtigungen — was ist neu, was nur Rauschen?');
   pruefe('erster Stand: nichts gemeldet', gemeldet.length, 0);
   t.legs[0].data = lauf(9, '14');
   t.checkAlerts();
-  pruefe('9 statt 7 min: dieselbe Stufe, keine neue Meldung', gemeldet.length, 0);
+  pruefe('9 statt 7 min: keine neue Meldung', gemeldet.length, 0);
   t.legs[0].data = lauf(11, '14');
   t.checkAlerts();
-  pruefe('11 min: nächste Stufe, eine Meldung', gemeldet, ['ICE 724: +11 min']);
+  pruefe('11 statt 7 min: noch keine (4 min Änderung)', gemeldet.length, 0);
+  t.legs[0].data = lauf(12, '14');
+  t.checkAlerts();
+  pruefe('12 statt 7 min: eine Meldung', gemeldet, ['ICE 724: +12 min']);
+  t.legs[0].data = lauf(6, '14');
+  t.checkAlerts();
+  pruefe('aufgeholt, 6 statt 12 min: auch das wird gemeldet', gemeldet, ['ICE 724: +12 min', 'ICE 724: +6 min']);
   LiveTracker.showNotification = orig;
 }
 
