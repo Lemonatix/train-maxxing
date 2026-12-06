@@ -1,24 +1,11 @@
 # Änderungen
 
-## Nächste Version
-
-### Verbessert
-
-- **Reisen kompakter:** Eine gemerkte Reise zeigt keinen Preis, keine
-  Tarife und kein „Buchen bei“ mehr - wer neu kaufen will, hat „Neu
-  suchen“. Statt „★ Gemerkt“ steht rechts wieder ein ✕ zum Entfernen.
-
-### Behoben
-
-- **Reise breiter als der Bildschirm:** Auf dem iPhone lief eine gemerkte
-  Reise rechts aus dem Bild, sobald man „Infos“ an einem Zug aufklappte.
-  Die Reiterleiste darin scrollt jetzt in sich, wie in der Trefferliste.
-
 ## 1.6.1 (Dezember 2026)
 
 Die Umstiegswege in Zürich und die Live-Karte kommen vom Server und gelten
 auch für ältere Apps, sobald die Website aktualisiert ist. Zugfenster,
-Lageplan, Farben und Aufklappen kommen mit dem Update.
+Lageplan, Farben, Aufklappen und die kompakteren Reisen kommen mit dem
+Update.
 
 ### Verbessert
 
@@ -42,12 +29,18 @@ Lageplan, Farben und Aufklappen kommen mit dem Update.
 - **Aufklappen auf iPhone und iPad** etwas ruhiger statt eines Sprungs.
 - **„Fahrrad nur mit Reservierung“** steht nur noch in der Fahrtinfo, nicht
   mehr an jedem IC in der Verbindung.
+- **Reisen kompakter:** Eine gemerkte Reise zeigt keinen Preis, keine
+  Tarife und kein „Buchen bei“ mehr - wer neu kaufen will, hat „Neu
+  suchen“. Statt „★ Gemerkt“ steht rechts wieder ein ✕ zum Entfernen.
 
 ### Behoben
 
 - **Keine Umstiegswege in Zürich:** Schweizer Gleise kommen oft mit
   Sektoren („7AB“), das Wegenetz kennt nur „7“. Jetzt werden die Sektoren
   dafür weggelassen, und die Gleise sind im Lageplan auch wieder markiert.
+- **Reise breiter als der Bildschirm:** Auf dem iPhone lief eine gemerkte
+  Reise rechts aus dem Bild, sobald man „Infos“ an einem Zug aufklappte.
+  Die Reiterleiste darin scrollt jetzt in sich, wie in der Trefferliste.
 
 ## 1.6 (Dezember 2026)
 
