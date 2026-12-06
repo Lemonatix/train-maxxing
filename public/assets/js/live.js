@@ -1466,13 +1466,16 @@ ${url.href}`);
     }
     const c = r.trainChoice ? this.choice : null;
     if (c?.loading) {
-      box.append(el('p', 'live__risk-note', `Suche frühere Wege ab ${c.anchor.station?.name || 'dem nächsten Halt'} …`));
+      box.append(el('p', 'live__risk-note', 'Suche frühere Wege …'));
     } else if (c?.options?.length) {
-      box.append(el('p', 'live__risk-note', c.anchor.stop
-        ? `Früher ans Ziel - umsteigen in ${c.anchor.station.name}:`
-        : `Früher ans Ziel ab ${c.anchor.station?.name}:`));
+      box.append(el('p', 'live__risk-note', 'Früher ans Ziel:'));
       const list = el('div', 'live__options');
-      for (const opt of c.options) list.append(this.renderOption(opt, () => this.switchToChoice(opt)));
+      for (const { opt, anchor } of c.options) {
+        const wo = anchor.stop
+          ? `in ${anchor.station.name} aussteigen`
+          : anchor.cut > 0 && anchor.stay ? `umsteigen in ${anchor.station.name}` : `ab ${anchor.station.name}`;
+        list.append(this.renderOption(opt, () => this.switchToChoice(opt, anchor), wo));
+      }
       box.append(list);
     }
     if (r.share) {
@@ -1823,23 +1826,30 @@ ${url.href}`);
    * denen man früher aussteigt, statt am Umsteigebahnhof eine Dreiviertel-
    * stunde zu warten. Bleibt bis zum Ausstieg kein Halt, dann der Ausstieg.
    *
-   * @returns {?{station:object, at:number, cut:number, stop:?object, entry:object}}
+   * SITZEN BLEIBEN ZUERST: Im Zug gibt es immer zwei Anker - das Ende des
+   * laufenden Zuges (man bleibt sitzen und steigt dort anders um) und den
+   * nächsten Halt (man steigt früher aus). Vorher gab es nur den zweiten,
+   * und so stand "umsteigen in Böblingen: RE14a" da, obwohl der pünktliche
+   * IC in Stuttgart genauso den ICE 1095 erreicht hätte.
+   *
+   * @returns {{station:object, at:number, cut:number, stop:?object, entry:object, stay:boolean}[]}
    *   cut: Index in journey.legs, ab dem ersetzt wird; stop: Zwischenhalt,
    *   an dem der laufende Abschnitt endet (null = ganzer Abschnitt bleibt
-   *   bzw. fällt weg)
+   *   bzw. fällt weg); stay: man bleibt im laufenden Zug
    */
-  choiceAnchor() {
+  choiceAnchors() {
     const now = Date.now();
     const legs = this.journey?.legs || [];
     for (const entry of this.legs) {
       const an = LiveTracker.legTime(entry, 'arrival');
       if (!an || an.at <= now) continue;
       const cut = legs.indexOf(entry.leg);
-      if (cut < 0) return null;
+      if (cut < 0) return [];
       const ab = LiveTracker.legTime(entry, 'departure');
       if (!ab || ab.at > now) {
-        return { station: entry.leg.from, at: now, cut, stop: null, entry };
+        return [{ station: entry.leg.from, at: now, cut, stop: null, entry, stay: true }];
       }
+      const ende = { station: entry.leg.to, at: an.at + 60_000, cut: cut + 1, stop: null, entry, stay: true };
       const alle = entry.data?.stops || [];
       const [von, bis] = LiveTracker.ownSection(entry.leg, alle);
       if (von >= 0) {
@@ -1848,13 +1858,13 @@ ${url.href}`);
           if (h.cancelled || !h.id) continue;
           const t = Date.parse(h.departureReal || h.departure || '');
           if (Number.isFinite(t) && t > now + 2 * 60_000) {
-            return { station: { id: h.id, name: h.name, lat: h.lat, lon: h.lon }, at: t, cut, stop: h, entry };
+            return [ende, { station: { id: h.id, name: h.name, lat: h.lat, lon: h.lon }, at: t, cut, stop: h, entry, stay: false }];
           }
         }
       }
-      return { station: entry.leg.to, at: an.at + 60_000, cut: cut + 1, stop: null, entry };
+      return [ende];
     }
-    return null;
+    return [];
   }
 
   /** Wann ist man nach heutigem Stand am Ziel? Infinity, wenn so gar nicht. */
@@ -1876,23 +1886,23 @@ ${url.href}`);
    */
   async loadChoiceOptions() {
     if (!this.journey || !this.rights()?.trainChoice) { this.choice = null; return; }
-    const anker = this.choiceAnchor();
     const trains = LiveTracker.trackableLegs(this.journey);
     const dest = trains[trains.length - 1]?.to?.id;
-    if (!anker?.station?.id || !dest || String(anker.station.id) === String(dest)) { this.choice = null; return; }
+    const anker = this.choiceAnchors()
+      .filter((a) => a.station?.id && String(a.station.id) !== String(dest));
+    if (!anker.length || !dest) { this.choice = null; return; }
 
-    const key = `${anker.station.id}|${Math.round(anker.at / 300_000)}`;
+    const key = anker.map((a) => `${a.station.id}|${Math.round(a.at / 300_000)}`).join('/');
     if (this.choice?.key === key) return;
-    this.choice = { key, anchor: anker, options: [], loading: true };
+    this.choice = { key, options: [], loading: true, near: anker[anker.length - 1].station };
     this.render();
 
-    const at = new Date(anker.at);
     const p = (n) => String(n).padStart(2, '0');
     const ctx = this.context();
-    let liste = [];
-    try {
-      const res = await api.nextConnection({
-        from: anker.station.id,
+    const suche = (a) => {
+      const at = new Date(a.at);
+      return api.nextConnection({
+        from: a.station.id,
         to: dest,
         date: `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`,
         time: `${p(at.getHours())}:${p(at.getMinutes())}`,
@@ -1900,19 +1910,27 @@ ${url.href}`);
         discounts: ctx.discounts,
         products: ctx.products,
         limit: 4,
-      });
-      liste = res.connections || [];
-    } catch { /* dann eben keine */ }
+      }).then((res) => (res.connections || []).map((opt) => ({ opt, anchor: a }))).catch(() => []);
+    };
+    const listen = await Promise.all(anker.map(suche));
     if (this.choice?.key !== key) return;
 
+    const an = (o) => Date.parse(o.opt.arrivalReal || o.opt.arrival || '');
+    const kennung = (o) => `${(o.departure || '').slice(0, 16)}|${(o.trains || []).join(',')}`;
+    const schon = new Set((this.options || []).map(kennung));
     // Nur was wirklich früher da ist - fünf Minuten müssen es schon sein.
     const bisher = this.expectedArrival();
-    const schon = new Set((this.options || []).map((o) => `${(o.departure || '').slice(0, 16)}|${(o.trains || []).join(',')}`));
-    this.choice.options = mergeAlternatives(liste, 4).filter((o) => {
-      const an = Date.parse(o.arrivalReal || o.arrival || '');
-      return Number.isFinite(an) && an <= bisher - 5 * 60_000
-        && !schon.has(`${(o.departure || '').slice(0, 16)}|${(o.trains || []).join(',')}`);
-    }).slice(0, 3);
+    const alle = listen.flat().filter((o) => Number.isFinite(an(o)) && !schon.has(kennung(o.opt)));
+    const sitzen = alle.filter((o) => o.anchor.stay && an(o) <= bisher - 5 * 60_000);
+    // Früher aussteigen lohnt nur, wenn es gegenüber dem Sitzenbleiben
+    // noch einmal fünf Minuten bringt.
+    const besteSitzen = Math.min(bisher, ...alle.filter((o) => o.anchor.stay).map(an));
+    const raus = alle.filter((o) => !o.anchor.stay && an(o) <= besteSitzen - 5 * 60_000);
+    const gesehen = new Set();
+    this.choice.options = [...sitzen, ...raus]
+      .sort((a, b) => an(a) - an(b) || (a.opt.changes ?? 0) - (b.opt.changes ?? 0))
+      .filter((o) => !gesehen.has(kennung(o.opt)) && gesehen.add(kennung(o.opt)))
+      .slice(0, 3);
     this.choice.loading = false;
     this.render();
   }
@@ -1922,8 +1940,7 @@ ${url.href}`);
    * laufende Abschnitt am Wechselhalt; ist der erste Zug der Alternative
    * derselbe, in dem man sitzt, wird er nur verlängert.
    */
-  switchToChoice(option) {
-    const a = this.choice?.anchor;
+  switchToChoice(option, a) {
     if (!this.journey || !a) return;
     let journey = this.journey;
     let cut = a.cut;
@@ -2572,7 +2589,7 @@ ${url.href}`);
   }
 
   /** Eine Alternative als anklickbarer Vorschlag. */
-  renderOption(opt, take = () => this.switchTo(opt)) {
+  renderOption(opt, take = () => this.switchTo(opt), wo = null) {
     const btn = el('button', 'live__option');
     btn.type = 'button';
 
@@ -2591,6 +2608,7 @@ ${url.href}`);
     btn.append(el('span', 'live__option-meta', meta.join(' · ')));
     // Nur das Stück um den Ausfall ist neu, danach geht es wie geplant weiter.
     if (opt.bridged) btn.append(el('span', 'live__option-note', 'weiter wie geplant'));
+    if (wo) btn.append(el('span', 'live__option-note', wo));
 
     // Wie viel später als ursprünglich geplant — die Zahl, die zählt.
     const lost = Math.round(
