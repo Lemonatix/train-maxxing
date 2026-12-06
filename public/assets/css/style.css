@@ -2583,6 +2583,9 @@ details.live__msg .live__msg-text {
 }
 .live__stop-tline { display: flex; gap: 0.35rem; align-items: baseline; }
 .live__stop-kind { color: var(--text-muted); font-size: 0.66rem; width: 1.3em; }
+/* "Einstieg ab 13:31" über der Abfahrt: eigene, leisere Zeile. */
+.live__stop-tline--board { font-size: 0.8em; margin-bottom: 0.1rem; }
+.live__stop-tline--board .live__stop-kind { width: auto; white-space: nowrap; }
 .live__stop-time { font-variant-numeric: tabular-nums; color: var(--text-dim); }
 .live__stop-time.is-shifted { text-decoration: line-through; opacity: 0.6; }
 .live__stop-time.is-live { color: var(--green); }
@@ -4008,6 +4011,13 @@ details.live__msg .live__msg-text {
 }
 
 .stop__meta--bad { color: var(--rose); }
+/* Mit Verspätung ist die Zeit zweizeilig (Plan, darunter Ist). Sie läuft
+   dann über zwei Rasterzeilen, und "2 min Halt" steht neben der Ist-Zeit
+   statt eine Zeile tiefer. */
+.stop.is-shifted { grid-template-rows: auto auto; }
+.stop.is-shifted > .stop__time { grid-row: 1 / span 2; }
+.stop.is-shifted > .stop__name { grid-row: 1; }
+.stop.is-shifted > .stop__name + .stop__meta { grid-row: 2; }
 
 .stop.is-cancelled .stop__name { text-decoration: line-through; opacity: 0.6; }
 .stop.is-cancelled::before { border-color: var(--rose); }
@@ -4088,6 +4098,9 @@ dialog.info[open] { display: flex; flex-direction: column; }
 
 /* Gleis aus dem Fahrplan der letzten Tage (Rückfall): gedämpft, gestrichelt. */
 .leg__platform.is-planned { opacity: 0.75; border-style: dashed; }
+/* "Ausstieg rechts" neben dem Gleis am Ausstieg. */
+.leg__exit { font-size: 0.68rem; color: var(--text-dim); white-space: nowrap; }
+.live__stop .leg__exit { margin-left: 0.4rem; align-self: center; }
 
 /* Wetter am Ziel, Warnungen an Ziel und Umstiegen (Bright Sky / DWD). */
 .wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
@@ -5471,6 +5484,42 @@ dialog.info[open] { display: flex; flex-direction: column; }
 }
 
 .trips__empty, .trips__note { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--text-muted); }
+
+/* "Wichtig für deine Reisen": Änderungen an den kommenden Reisen oben auf
+   einen Blick. Links ein Farbstreifen nach Schwere, der Text höchstens zwei
+   Zeilen - wer mehr will, tippt zur Reise. */
+.trips__alerts {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface, transparent);
+  min-width: 0;
+}
+.trips__alerts-title { margin: 0 0 0.4rem; font-size: 0.8rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.trips__alerts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.trips__alert {
+  display: grid;
+  gap: 0.05rem;
+  padding: 0.15rem 0 0.15rem 0.55rem;
+  border-left: 3px solid var(--text-muted);
+  cursor: pointer;
+  min-width: 0;
+}
+.trips__alert.is-l2 { border-left-color: var(--amber); }
+.trips__alert.is-l3 { border-left-color: var(--rose); }
+.trips__alert-trip { font-size: 0.72rem; color: var(--text-muted); }
+.trips__alert-text {
+  font-size: 0.86rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.trips__alerts-more { margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted); }
+.trips__alerts-more > ul { margin-top: 0.35rem; }
 
 /* --- Zubringer am Startbahnhof (inbound.js) ------------------------
    Kursiv und leise: eine Schätzung, keine Meldung der Bahn. Bernstein nur,
