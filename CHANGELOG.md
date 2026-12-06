@@ -1,6 +1,6 @@
 # Änderungen
 
-## Nächste Version (1.6.2)
+## 1.6.2 (Dezember 2026)
 
 Umstiegswege in Zürich, Ausstiegsseite, Auslastung und die
 Push-Benachrichtigungen kommen vom Server und gelten auch für ältere Apps,
