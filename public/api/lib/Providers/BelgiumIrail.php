@@ -103,6 +103,63 @@ final class BelgiumIrail
     }
 
     /**
+     * Verspätungen für die Live-Karte: Zugnummer -> Minuten (null: keine
+     * Echtzeit). iRail hat keine Sammelabfrage, gefragt wird je Zug über
+     * /vehicle. Deshalb höchstens $max neue Züge je Aufruf, vier
+     * gleichzeitig; jedes Ergebnis gilt zwei Minuten (auch "keine
+     * Echtzeit"). Was diesmal nicht drankommt, kommt bei der nächsten
+     * Kartenabfrage dran.
+     *
+     * @param array<string,array{0:float,1:float,2:?string}> $wanted Zugnummer -> aktuelle Lage
+     *        und Starttag (ddmmyy; null = heute). Nach Mitternacht fährt
+     *        der Zug noch unter dem Datum von gestern.
+     * @return array<string,?int>
+     */
+    public function liveDelays(array $wanted, int $now, int $max = 8): array
+    {
+        $out = [];
+        $urls = [];
+        $heute = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone(self::TZ))->format('dmy');
+        foreach ($wanted as $num => $lage) {
+            $num = (string) $num;
+            $datum = $lage[2] ?? $heute;
+            $hit = $this->cache?->get('irail:live:' . $num . ':' . $datum, 120);
+            if (is_array($hit)) {
+                $out[$num] = $hit['delay'];
+                continue;
+            }
+            if (count($urls) < $max) {
+                $urls[$num] = self::BASE . '/vehicle/?' . http_build_query([
+                    'id' => $num, 'date' => $datum, 'format' => 'json', 'lang' => 'en',
+                ]);
+            }
+        }
+        if ($urls === []) {
+            return $out;
+        }
+        foreach ($this->http->getJsonAll($urls, $this->headers(), 4) as $num => $res) {
+            $num = (string) $num;
+            if (($res['status'] ?? 0) === 429) {
+                break;                      // gedrosselt: diesmal nichts merken
+            }
+            $lauf = is_array($res['json'] ?? null) ? self::parseVehicle($res['json'], $now) : null;
+            [$lat, $lon] = $wanted[$num];
+            // Derselbe Zug? Ein Halt seines Laufs muss in der Nähe liegen.
+            $nah = false;
+            foreach ($lauf['stops'] ?? [] as $st) {
+                if ($st['lat'] !== null && self::meters($st['lat'], $st['lon'], $lat, $lon) < 40000) {
+                    $nah = true;
+                    break;
+                }
+            }
+            $delay = $nah && !empty($lauf['hasRealtime']) && !$lauf['cancelled'] ? $lauf['delay'] : null;
+            $out[$num] = $delay;
+            $this->cache?->set('irail:live:' . $num . ':' . ($wanted[$num][2] ?? $heute), ['delay' => $delay]);
+        }
+        return $out;
+    }
+
+    /**
      * Den Zuglauf von /vehicle übersetzen. null, wenn die Antwort keinen
      * Lauf enthält.
      */
