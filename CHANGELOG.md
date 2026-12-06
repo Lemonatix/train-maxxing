@@ -15,9 +15,11 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
   Bahnsteig in OpenStreetMap und der Fahrtrichtung des Zuges; wo die
   Richtung nicht sicher ist, steht nichts.
 - **Früher ans Ziel bei aufgehobener Zugbindung:** Ist die Zugbindung
-  aufgehoben, sucht die Live-Verfolgung ab dem nächsten Halt nach Wegen,
-  die früher ankommen - auch mit früherem Aussteigen, statt eine
-  Dreiviertelstunde am Umsteigebahnhof zu warten. Ein Tipp übernimmt sie.
+  aufgehoben, sucht die Live-Verfolgung Wege, die mindestens 5 Minuten
+  früher ankommen - zuerst mit Sitzenbleiben bis zum Umsteigebahnhof und
+  einem anderen Anschluss dort, statt eine Dreiviertelstunde zu warten.
+  Früheres Aussteigen wird nur vorgeschlagen, wenn es noch einmal 5 Minuten
+  bringt. Ein Tipp übernimmt den Weg.
 - **Wichtig für deine Reisen:** Oben im Reisen-Tab stehen die Änderungen
   an den kommenden gemerkten Reisen auf einen Blick: Ausfall, geplatzter
   oder knapper Umstieg, Gleiswechsel, Verspätung ab 5 Minuten und
