@@ -13,10 +13,11 @@ sofort. Der Rest kommt in der App mit dem nächsten Update.
   NS. In Belgien füllt sich die Karte nach und nach, acht Züge je
   Abfrage. Die Farben kommen vom Server und gelten sofort, das Zugfenster
   kommt mit dem App-Update.
-- **Live-Karte gleichmäßiger:** Weit herausgezoomt zeigt sie nur Züge.
-  Vorher gingen die Plätze in einer Region an die Stadtbusse (um Innsbruck
-  ein Klumpen, daneben kaum ein Zug). Busse, Trams und U-Bahnen kommen beim
-  Hineinzoomen.
+- **Live-Karte gleichmäßiger:** Je weiter herausgezoomt, desto größer die
+  Züge: ganz weit nur Fernverkehr, dann dazu Regionalzüge und S-Bahnen,
+  Busse und Trams erst beim Hineinzoomen. Vorher gingen die Plätze einer
+  Region an die Stadtbusse (um Innsbruck ein Klumpen, daneben kaum ein Zug).
+  Insgesamt zeigt die Karte so viele Punkte wie bisher.
 - **Bahnsteig gegenüber:** Ein kurzer Pfeil im Lageplan zeigt, von welchem
   Gleis zu welchem man wechselt (etwa 2 → 3).
 - **Farben im Lageplan:** Treppen, Rolltreppen und Aufzüge sind grau, die
