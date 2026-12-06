@@ -9,9 +9,9 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
 ### Neu
 
 - **Ausstieg links oder rechts:** Am Ausstieg jedes Zuges steht, auf
-  welcher Seite in Fahrtrichtung der Bahnsteig liegt, etwa „Gl. 13 ·
-  Ausstieg rechts“ - in der Verbindung, in der Live-Verfolgung und in der
-  Erinnerung vor Umstieg und Ankunft. Berechnet aus der Lage von Gleis und
+  welcher Seite in Fahrtrichtung der Bahnsteig liegt, etwa „Ausstieg
+  rechts · Gl. 13“ (das Gleis bleibt ganz rechts) - in der Verbindung, in
+  der Live-Verfolgung und in der Erinnerung vor Umstieg und Ankunft. Berechnet aus der Lage von Gleis und
   Bahnsteig in OpenStreetMap und der Fahrtrichtung des Zuges; wo die
   Richtung nicht sicher ist, steht nichts.
 - **Früher ans Ziel bei aufgehobener Zugbindung:** Ist die Zugbindung
