@@ -1,9 +1,10 @@
 # Änderungen
 
-## Nächste Version
+## 1.6.1 (Dezember 2026)
 
 Die Umstiegswege in Zürich und die Live-Karte kommen vom Server und gelten
-sofort. Der Rest kommt in der App mit dem nächsten Update.
+auch für ältere Apps, sobald die Website aktualisiert ist. Zugfenster,
+Lageplan, Farben und Aufklappen kommen mit dem Update.
 
 ### Verbessert
 
@@ -12,8 +13,7 @@ sofort. Der Rest kommt in der App mit dem nächsten Update.
   SNCF, SNCB und NS die Verspätung nach, und das Zugfenster zeigt ihre
   Ist-Zeiten. NS-Züge stehen an ihrer GPS-Position. In Belgien und den
   Niederlanden füllt sich die Karte nach und nach (acht bzw. vier Züge je
-  Abfrage). Die Farben kommen vom Server und gelten sofort, das Zugfenster
-  kommt mit dem App-Update.
+  Abfrage).
 - **Live-Karte gleichmäßiger:** Je weiter herausgezoomt, desto größer die
   Züge: ganz weit nur Fernverkehr, dann dazu Regionalzüge und S-Bahnen,
   Busse und Trams erst beim Hineinzoomen. Vorher gingen die Plätze einer
