@@ -2865,7 +2865,15 @@ ${url.href}`);
         const ab = Date.parse(s.departureReal || s.departure || '');
         if (Number.isFinite(an) && Number.isFinite(ab) && ab - an >= 60000) {
           zeile('Einstieg ab', s.arrival, s.arrivalReal);
-          zeiten.lastElementChild?.classList.add('live__stop-tline--board');
+          // Eigene Zeile über der ganzen Reihe, nicht in der Zeitenspalte:
+          // dort machte sie die Spalte breiter und schob den Namen aus der
+          // Flucht der anderen Halte.
+          const board = zeiten.lastElementChild;
+          if (board) {
+            board.classList.add('live__stop-tline--board');
+            li.classList.add('has-board');
+            li.append(board);
+          }
         }
       }
       if (i > 0) zeile('an', s.arrival, s.arrivalReal);
