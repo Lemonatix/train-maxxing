@@ -484,7 +484,16 @@ ${url.href}`);
       const wann = Date.parse(s.arrivalReal || s.departureReal || s.arrival || s.departure || '');
       if (wann > jetzt) break;
     }
-    return { ...run, stops, delay };
+    // DIE MELDUNGEN DER DB DAZU: Sie nennt oft den Grund ("Unbefugte
+    // Personen auf der Strecke"), wo HAFAS für denselben Zug nichts hat -
+    // ICE 919 stand mit +49 ohne Grund in "Wichtig für deine Reisen".
+    const messages = [...(run.messages || [])];
+    const text = (m) => (typeof m === 'string' ? m : m?.text) || '';
+    const da = new Set(messages.map(text));
+    for (const m of db.messages || []) {
+      if (text(m) && !da.has(text(m))) { da.add(text(m)); messages.push(m); }
+    }
+    return { ...run, stops, delay, messages };
   }
 
   /** Den Zuglauf eines Abschnitts aus seiner Quelle holen. */
