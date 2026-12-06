@@ -25,6 +25,74 @@ const LIVE_TTL_MS = 60_000;
  * "Vergangen" da, während man noch im Zug saß.
  */
 const RECHECK_AFTER_MS = 6 * 3600_000;
+/**
+ * Bis so kurz vor der Abfahrt werden ALLE Züge einer Reise nachgeladen, nicht
+ * nur der erste - für den Kasten "Wichtig für deine Reisen": eine Störung auf
+ * dem zweiten Abschnitt will man vor dem Losfahren wissen.
+ */
+const ALL_RUNS_BEFORE_MS = 3 * 3600_000;
+/** So viele Hinweise stehen sofort da, der Rest ist einen Tipp entfernt. */
+const ALERTS_VISIBLE = 4;
+
+/**
+ * Was ist an einer gemerkten Reise gerade wichtig? Aus den nachgeladenen
+ * Zugläufen: Ausfall, Umstieg geplatzt oder knapp, Gleiswechsel am Einstieg,
+ * Verspätung ab 5 min, Störungsmeldungen auf dem eigenen Abschnitt
+ * ("Unbefugte Personen auf der Strecke"). Schwerstes zuerst.
+ *
+ * @returns {{level:number, text:string}[]}
+ */
+function tripAlerts(journey, runs) {
+  const legs = LiveTracker.trackableLegs(journey);
+  const out = [];
+  const jetzt = Date.now();
+  legs.forEach((leg, i) => {
+    const run = runs?.[i];
+    if (!run) return;
+    const an = Date.parse(leg.arrivalReal || leg.arrival || '');
+    if (Number.isFinite(an) && an < jetzt) return; // liegt hinter einem
+    const label = trainLabel(leg);
+    const entry = { leg, data: run };
+    if (LiveTracker.isCancelled(entry)) {
+      out.push({ level: 3, text: `${label} fällt aus (ab ${leg.from?.name || '?'})` });
+      return;
+    }
+    const delay = run.hasRealtime ? LiveTracker.liveDelay(entry) : null;
+    if (delay >= 5) out.push({ level: 2, text: `${label}: +${delay} min` });
+    const gleis = LiveTracker.platformChange(entry);
+    if (gleis) out.push({ level: 2, text: `${label} in ${leg.from?.name}: Gleis ${gleis.now} statt ${gleis.planned}` });
+
+    // Meldungen nur, wenn sie den eigenen Abschnitt betreffen - wie in der
+    // Live-Verfolgung (renderLeg in live.js).
+    const [von, bis] = LiveTracker.ownSection(leg, run.stops || []);
+    for (const m of run.messages || []) {
+      const text = typeof m === 'string' ? m : m?.text;
+      if (!text) continue;
+      if (von >= 0 && typeof m === 'object' && Number.isInteger(m.from) && Number.isInteger(m.to)
+        && (Math.max(m.from, m.to) < von || Math.min(m.from, m.to) > bis)) continue;
+      out.push({ level: 1, text: `${label}: ${text}` });
+    }
+
+    // Umstieg auf den nächsten Zug noch zu schaffen?
+    const naechster = legs[i + 1];
+    const runN = runs?.[i + 1];
+    if (naechster && runN) {
+      const a = LiveTracker.stopTime(run, leg.to, 'arrival');
+      const d = LiveTracker.stopTime(runN, naechster.from, 'departure');
+      if (a && d && (a.live || d.live)) {
+        const luecke = Math.round((d.at - a.at) / 60000);
+        if (luecke < 2) {
+          out.push({ level: 3, text: luecke < 0
+            ? `Anschluss ${trainLabel(naechster)} in ${naechster.from?.name} ist weg`
+            : `Umstieg in ${naechster.from?.name} wird knapp (${luecke} min)` });
+        }
+      }
+    }
+  });
+  const gesehen = new Set();
+  return out.filter((h) => !gesehen.has(h.text) && gesehen.add(h.text))
+    .sort((a, b) => b.level - a.level);
+}
 
 /**
  * Die Ist-Zeiten der nachgeladenen Zugläufe in die gemerkte Verbindung
@@ -122,7 +190,7 @@ export function initTrips(root, actions) {
       const runs = legs.map((l, i) => (i === 0 ? res.train : null));
       // Unterwegs: auch die übrigen Züge, damit jeder Halt seine Ist-Zeit
       // hat und die Ankunft am Ziel stimmt.
-      if (Date.parse(t.journey.departure) < Date.now() + 3600_000) {
+      if (Date.parse(t.journey.departure) < Date.now() + ALL_RUNS_BEFORE_MS) {
         await Promise.all(legs.map(async (l, i) => {
           const s = LiveTracker.sourceOf(l);
           if (i === 0 || !s) return;
@@ -160,6 +228,7 @@ export function initTrips(root, actions) {
     const letzter = zuege[zuege.length - 1];
     if (letzter && j.legs[j.legs.length - 1] === letzter && letzter.arrivalReal) j.arrivalReal = letzter.arrivalReal;
     const li = el('li', 'trip');
+    li.dataset.trip = t.key;
     const vorbei = isPast(t);
     if (vorbei) li.classList.add('is-past');
 
@@ -212,6 +281,54 @@ export function initTrips(root, actions) {
     return li;
   }
 
+  /**
+   * "Wichtig für deine Reisen": was sich an den kommenden Reisen geändert
+   * hat, oben auf einen Blick - die Karten darunter bleiben kompakt. Ein
+   * Tipp auf einen Hinweis springt zur Reise.
+   */
+  function renderAlerts(kommend, jetzt) {
+    const zeilen = [];
+    for (const t of kommend) {
+      if (Date.parse(t.journey.departure) - jetzt > LIVE_WINDOW_MS) continue;
+      const s = live.get(t.key);
+      for (const h of tripAlerts(t.journey, s?.runs)) zeilen.push({ ...h, t });
+    }
+    if (!zeilen.length) return null;
+    zeilen.sort((a, b) => b.level - a.level);
+
+    const box = el('section', 'trips__alerts');
+    box.append(el('h3', 'trips__alerts-title', 'Wichtig für deine Reisen'));
+    const zeile = (h) => {
+      const li = el('li', `trips__alert is-l${h.level}`);
+      const j = h.t.journey;
+      const von = h.t.from?.name || j.legs[0]?.from?.name || '?';
+      const nach = h.t.to?.name || j.legs[j.legs.length - 1]?.to?.name || '?';
+      const ab = new Date(j.departure);
+      const wann = `${dayLabel(j.departure)} ${ab.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+      li.append(el('span', 'trips__alert-trip', `${wann} · ${von} → ${nach}`), el('span', 'trips__alert-text', h.text));
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      const hin = () => root.querySelector(`[data-trip="${CSS.escape(h.t.key)}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      li.addEventListener('click', hin);
+      li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hin(); } });
+      return li;
+    };
+    const ul = el('ul', 'trips__alerts-list');
+    zeilen.slice(0, ALERTS_VISIBLE).forEach((h) => ul.append(zeile(h)));
+    box.append(ul);
+    if (zeilen.length > ALERTS_VISIBLE) {
+      const mehr = el('details', 'trips__alerts-more');
+      const rest = zeilen.length - ALERTS_VISIBLE;
+      mehr.append(el('summary', null, rest === 1 ? 'ein weiterer Hinweis' : `${rest} weitere Hinweise`));
+      const ul2 = el('ul', 'trips__alerts-list');
+      zeilen.slice(ALERTS_VISIBLE).forEach((h) => ul2.append(zeile(h)));
+      mehr.append(ul2);
+      box.append(mehr);
+    }
+    return box;
+  }
+
   function render() {
     const alle = trips.all();
     const jetzt = Date.now();
@@ -219,6 +336,8 @@ export function initTrips(root, actions) {
     const vorbei = alle.filter((t) => isPast(t, jetzt)).reverse();
 
     const out = [...pendeln.render()];
+    const wichtig = renderAlerts(kommend, jetzt);
+    if (wichtig) out.push(wichtig);
     if (alle.length === 0) {
       // Den Hinweis aufs Pendeln nur, solange es keine Pendelstrecke gibt.
       out.push(el('p', 'trips__empty',
