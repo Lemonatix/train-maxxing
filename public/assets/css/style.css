@@ -4105,7 +4105,10 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .leg__platform.is-planned { opacity: 0.75; border-style: dashed; }
 /* "Ausstieg rechts" neben dem Gleis am Ausstieg. */
 .leg__exit { font-size: 0.68rem; color: var(--text-dim); white-space: nowrap; }
-.live__stop .leg__exit { margin-left: 0.4rem; align-self: center; }
+/* Vor dem Gleis: sie schiebt nach rechts, das Gleis folgt dicht dahinter. */
+.live__stop .leg__exit { margin-left: auto; align-self: center; }
+.live__stop .leg__exit + .live__stop-platform { margin-left: 0.4rem; }
+.leg__line > .leg__exit { flex: none; }
 
 /* Wetter am Ziel, Warnungen an Ziel und Umstiegen (Bright Sky / DWD). */
 .wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
