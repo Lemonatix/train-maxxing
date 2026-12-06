@@ -7,11 +7,12 @@ sofort. Der Rest kommt in der App mit dem nächsten Update.
 
 ### Verbessert
 
-- **Pünktlichkeit auf der Live-Karte auch in Belgien und Frankreich:** Die
-  Züge dort waren grau (nur Fahrplan). Jetzt tragen SNCF und SNCB die
-  Verspätung nach, und das Zugfenster zeigt Ist-Zeiten der SNCB, SNCF und
-  NS. In Belgien füllt sich die Karte nach und nach, acht Züge je
-  Abfrage. Die Farben kommen vom Server und gelten sofort, das Zugfenster
+- **Pünktlichkeit auf der Live-Karte auch in Belgien, Frankreich und den
+  Niederlanden:** Die Züge dort waren grau (nur Fahrplan). Jetzt tragen
+  SNCF, SNCB und NS die Verspätung nach, und das Zugfenster zeigt ihre
+  Ist-Zeiten. NS-Züge stehen an ihrer GPS-Position. In Belgien und den
+  Niederlanden füllt sich die Karte nach und nach (acht bzw. vier Züge je
+  Abfrage). Die Farben kommen vom Server und gelten sofort, das Zugfenster
   kommt mit dem App-Update.
 - **Live-Karte gleichmäßiger:** Je weiter herausgezoomt, desto größer die
   Züge: ganz weit nur Fernverkehr, dann dazu Regionalzüge und S-Bahnen,
