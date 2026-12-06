@@ -5387,6 +5387,13 @@ dialog.info[open] { display: flex; flex-direction: column; }
 }
 .trips__day:first-child { margin-top: 0; }
 .trips__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+/* EINE SPALTE, DIE NICHT WÄCHST: Ein Grid-Eintrag ist sonst mindestens so
+   breit wie sein breitester Inhalt. Mit aufgeklappter Fahrtinfo war das die
+   Reiterleiste (Wagenreihung, Zuglauf, Zug, Pünktlichkeit, Wetter …) - die
+   Reise wurde auf dem iPhone 443 statt 321 px breit und lief rechts aus dem
+   Bild. Die Leiste scrollt in sich, wie in der Trefferliste. */
+.trips__list { grid-template-columns: minmax(0, 1fr); }
+.trips__list > .trip { min-width: 0; }
 .trip {
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border);
