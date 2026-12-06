@@ -25,7 +25,9 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
   oder knapper Umstieg, Gleiswechsel, Verspätung ab 5 Minuten und
   Störungsmeldungen auf dem eigenen Abschnitt (etwa „Unbefugte Personen
   auf der Strecke“). Bei Verspätung und Ausfall steht der Grund gleich
-  dabei, wenn der Zug einen nennt. Ein Tipp springt zur Reise.
+  dabei, etwa „ICE 517 fällt aus – Streckensperrung“: aus den Meldungen
+  von ÖBB und DB zum Zug, bei einem Ausfall notfalls von der
+  Abfahrtstafel. Ein Tipp springt zur Reise.
 - **„Einstieg ab …“:** Steht der Zug am Einstieg schon vor der Abfahrt
   bereit, zeigt die Live-Verfolgung über „ab 13:36“, ab wann man
   einsteigen kann.
