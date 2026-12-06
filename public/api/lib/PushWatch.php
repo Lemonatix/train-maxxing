@@ -11,12 +11,13 @@
  *
  * WAS GEMELDET WIRD:
  *   Erinnerungen, zeitgesteuert:
- *     Abfahrt  - 10 Min vor dem ersten Zug (Nahverkehr 5)
+ *     Abfahrt  - 15 Min vor dem ersten Zug
  *     Umstieg  - 5 Min vor der Ankunft am Umsteigebahnhof (Nahverkehr 2),
  *                mit Gleis, Anschlusszug und der Zeit zum Umsteigen
  *     Ankunft  - ebenso vor dem Ziel
  *   Änderungen, sobald sie auftauchen:
- *     Verspätung ab 5 Min, in Fünferstufen
+ *     Verspätung, sobald sie sich um 5 Min oder mehr geändert hat - nach
+ *              oben wie nach unten (+5, +12, wieder +3 …)
  *     Gleiswechsel am Einstieg
  *     Ausfall eines Zuges
  *     Anschluss knapp (unter 2 Min) oder weg
@@ -33,7 +34,9 @@
 final class PushWatch
 {
     /** Vorlauf der Erinnerungen in Minuten: [Fernverkehr, Nahverkehr]. */
-    public const LEAD_START    = [10, 5];
+    // 15 Minuten in beiden Fällen: bis man aus der Tür und am Gleis ist,
+    // reichten 5 bzw. 10 oft nicht.
+    public const LEAD_START    = [15, 15];
     public const LEAD_ALIGHT   = [5, 2];
 
     /** Wie im Frontend (live.js): darunter wird ein Umstieg knapp. */
@@ -177,13 +180,15 @@ final class PushWatch
                 // als gesehen. Erinnerungen bleiben - die sind zeitgesteuert.
                 foreach ($meldungen as $m) {
                     if (!$m['reminder']) {
-                        $gesendet[$m['key']] = max($gesendet[$m['key']] ?? 0, $m['level']);
+                        $gesendet[$m['key']] = !empty($m['change'])
+                            ? $m['level']
+                            : max($gesendet[$m['key']] ?? 0, $m['level']);
                     }
                 }
                 $s['baseline'] = true;
             }
             foreach ($meldungen as $m) {
-                if (($gesendet[$m['key']] ?? 0) >= $m['level']) {
+                if (!self::isNew($m, $gesendet[$m['key']] ?? null)) {
                     continue;
                 }
                 $r = $send($s['sub'], [
@@ -248,11 +253,28 @@ final class PushWatch
                 'platPlanned' => self::platform($leg['from']['platform'] ?? null),
                 'plat'        => null,
                 'arrPlat'     => self::platform($leg['to']['platform'] ?? null),
+                // Ausstieg links/rechts, siehe withExitSides() in index.php.
+                'exitSide'    => in_array($leg['to']['exitSide'] ?? null, ['links', 'rechts', 'beidseitig'], true)
+                    ? $leg['to']['exitSide'] : null,
                 'cancelled'   => !empty($leg['cancelled']),
                 'walkAfter'   => 0,
             ];
         }
         return $out;
+    }
+
+    /**
+     * Ist diese Meldung neu? Erinnerungen und Störungen, sobald ihre Stufe
+     * höher ist als die gemeldete; Änderungen (Verspätung), sobald sie um
+     * DELAY_STEP_MIN vom zuletzt Gemeldeten abweichen - ohne Vorgeschichte
+     * gilt 0, also erst ab +5.
+     */
+    public static function isNew(array $m, ?int $vorher): bool
+    {
+        if (!empty($m['change'])) {
+            return abs($m['level'] - ($vorher ?? 0)) >= self::DELAY_STEP_MIN;
+        }
+        return $vorher === null || $vorher < $m['level'];
     }
 
     /**
@@ -270,8 +292,9 @@ final class PushWatch
             ->setTimezone(new DateTimeZone('Europe/Berlin'))->format('H:i');
         $minuten = static fn(int $t): int => max(0, (int) round(($t - $now) / 60));
         $gl = static fn(?string $p): string => $p !== null && $p !== '' ? ' · Gl. ' . $p : '';
-        $add = static function (string $key, int $level, string $title, string $body, bool $reminder) use (&$out): void {
-            $out[] = ['key' => $key, 'level' => $level, 'title' => $title, 'body' => $body,
+        $seite = static fn(array $l): string => ($l['exitSide'] ?? null) !== null ? ' · Ausstieg ' . $l['exitSide'] : '';
+        $add = static function (string $key, int $level, string $title, string $body, bool $reminder, bool $change = false) use (&$out): void {
+            $out[] = ['key' => $key, 'level' => $level, 'title' => $title, 'body' => $body, 'change' => $change,
                 // Eine Sorte ersetzt die vorige auf dem Sperrbildschirm.
                 'tag' => 'train-maxxing-' . explode('|', $key)[0] . (str_contains($key, '|') ? '-' . explode('|', $key)[1] : ''),
                 'reminder' => $reminder];
@@ -295,7 +318,7 @@ final class PushWatch
                     $weiter = $legs[$i + 1];
                     $weiterAb = $weiter['depReal'] ?? $weiter['dep'];
                     $zeit = (int) floor(($weiterAb - $an) / 60) - $l['walkAfter'];
-                    $body = 'Ankunft ' . $uhr($an) . $gl($l['arrPlat'])
+                    $body = 'Ankunft ' . $uhr($an) . $gl($l['arrPlat']) . $seite($l)
                         . ($l['walkAfter'] > 0 ? ' · ' . $l['walkAfter'] . ' Min zu Fuß nach ' . $weiter['fromName'] : '')
                         . ' → ' . $weiter['label'] . ($weiter['direction'] !== '' ? ' nach ' . $weiter['direction'] : '')
                         . ' um ' . $uhr($weiterAb) . $gl($weiter['plat'] ?? $weiter['platPlanned'])
@@ -303,7 +326,7 @@ final class PushWatch
                             : ' (' . max(0, $zeit) . ' Min zum Umsteigen)');
                     $add('umstieg|' . $i, 1, 'Umstieg ' . $wann . ': ' . $l['toName'], $body, true);
                 } else {
-                    $add('ziel', 1, 'Ankunft ' . $wann . ': ' . $l['toName'], $uhr($an) . $gl($l['arrPlat']), true);
+                    $add('ziel', 1, 'Ankunft ' . $wann . ': ' . $l['toName'], $uhr($an) . $gl($l['arrPlat']) . $seite($l), true);
                 }
             }
 
@@ -318,10 +341,15 @@ final class PushWatch
             }
             $verspaetung = $l['arrReal'] !== null ? (int) round(($l['arrReal'] - $l['arr']) / 60)
                 : ($l['depReal'] !== null ? (int) round(($l['depReal'] - $l['dep']) / 60) : 0);
-            if ($verspaetung >= self::DELAY_STEP_MIN) {
-                $add('delay|' . $i, intdiv($verspaetung, self::DELAY_STEP_MIN) * self::DELAY_STEP_MIN,
-                    $l['label'] . ': +' . $verspaetung . ' Min',
-                    'Ankunft ' . $l['toName'] . ' jetzt ' . $uhr($an) . '.', false);
+            // VERSPÄTUNG ALS ÄNDERUNG: Stufe ist die Verspätung selbst, gemeldet
+            // wird, sobald sie um DELAY_STEP_MIN vom zuletzt Gemeldeten
+            // abweicht - auch nach unten. Vorher kamen nur steigende
+            // Fünferstufen; dass ein Zug aufgeholt hat, erfuhr man nicht.
+            if ($l['arrReal'] !== null || $l['depReal'] !== null) {
+                $verspaetung = max(0, $verspaetung);
+                $add('delay|' . $i, $verspaetung,
+                    $l['label'] . ($verspaetung > 0 ? ': +' . $verspaetung . ' Min' : ': wieder pünktlich'),
+                    'Ankunft ' . $l['toName'] . ' jetzt ' . $uhr($an) . '.', false, true);
             }
             if ($now < $ab && $l['plat'] !== null && $l['platPlanned'] !== null && $l['plat'] !== $l['platPlanned']) {
                 $add('gleis|' . $i . '|' . $l['plat'], 1, 'Gleiswechsel: ' . $l['label'],
