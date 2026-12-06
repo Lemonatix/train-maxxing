@@ -279,6 +279,8 @@ const BOARD_LOOKBACK_MIN = 60;
  */
 const LIVE_TRAINS_CELL_DEG = [1.0, 1.5];
 const LIVE_TRAINS_PER_CELL = 40;
+/** Ab dieser Höhe bzw. Breite (Grad) zeigt die Live-Karte nur Fernverkehr. */
+const LIVE_LONG_DISTANCE_DEG = [2.5, 4.0];
 
 /** So weit darf ein mitgelieferter Bahnhof von der Anfrage entfernt sein. */
 const BUNDLED_STATION_M = 400;
@@ -543,14 +545,13 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
             }
         }
     }
-    // WEIT HERAUSGEZOOMT NUR ZÜGE (siehe liveTrainProducts): die 40 Plätze
-    // eines Feldes gingen sonst um Innsbruck an die Stadtbusse.
-    if (count(liveTrainCells($south, $west, $north, $east)) > 1 && $products === []) {
-        // Ersetzt den Münchner Hinweis "U-Bahn und Tram ... beim
-        // Hineinzoomen" - zwei Sätze mit derselben Aussage standen sonst da.
-        if ($planHinweis === null || str_contains($planHinweis, 'beim Hineinzoomen')) {
-            $planHinweis = 'Busse, Trams und U-Bahnen erscheinen beim Hineinzoomen.';
-        }
+    // JE WEITER DRAUSSEN, DESTO GRÖSSER DIE ZÜGE (siehe liveTrainProducts):
+    // die Plätze eines Feldes gingen sonst um Innsbruck an die Stadtbusse.
+    [$liveProdukte, $stufenHinweis] = liveTrainProducts($products, $south, $west, $north, $east);
+    // Ersetzt den Münchner Hinweis "U-Bahn und Tram ... beim Hineinzoomen" -
+    // zwei Sätze mit derselben Aussage standen sonst da.
+    if ($stufenHinweis !== null && ($planHinweis === null || str_contains($planHinweis, 'beim Hineinzoomen'))) {
+        $planHinweis = $stufenHinweis;
     }
 
     $antwort = static fn(array $zuege, bool $cached, ?string $fehler = null): array => array_filter([
@@ -583,7 +584,7 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
     $oebb = new OebbHafas($http, $config['providers']['oebb']);
     $zellen = liveTrainCells($south, $west, $north, $east);
     $je = count($zellen) === 1 ? 120 : LIVE_TRAINS_PER_CELL;
-    $maske = Products::bitmask(liveTrainProducts($products, count($zellen)));
+    $maske = Products::bitmask($liveProdukte);
     $jetzt = time();
     $laden = static function () use ($oebb, $zellen, $je, $maske, $jetzt): array {
         return array_map(static fn(array $z) => $oebb->liveTrains($z[0], $z[1], $z[2], $z[3], $je, $maske, $jetzt), $zellen);
@@ -622,22 +623,34 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
 }
 
 /**
- * Welche Verkehrsmittel die Live-Karte abfragt. Weit herausgezoomt (mehr als
- * ein Rasterfeld) und ohne eigene Auswahl NUR ZÜGE: HAFAS liefert je Feld
- * höchstens LIVE_TRAINS_PER_CELL Fahrten, und wo viele Busse fahren, gingen
- * die Plätze an sie - um Innsbruck klumpten die Punkte, und im Rest des
- * Feldes fehlten die Züge. Beim Hineinzoomen (ein Feld, 120 Plätze) kommt
- * wieder alles.
+ * Welche Verkehrsmittel die Live-Karte abfragt - ohne eigene Auswahl in
+ * STUFEN NACH KARTENGRÖSSE:
+ *
+ *   ganz weit (mehr als LIVE_LONG_DISTANCE_DEG): nur Fernverkehr
+ *   weit (mehr als ein Rasterfeld):              dazu Regionalzüge und S-Bahn
+ *   nah (ein Feld):                              alles, auch Bus und Tram
+ *
+ * WARUM: HAFAS liefert je Feld höchstens LIVE_TRAINS_PER_CELL Fahrten, und
+ * wo viele Busse fahren, gingen die Plätze an sie - um Innsbruck klumpten
+ * die Punkte, und im Rest des Feldes fehlten die Züge. Wie viele Punkte es
+ * insgesamt sind, ändert sich nicht (bis zu 16 Felder zu je 40).
  *
  * @param string[] $products die Auswahl des Nutzers, leer = alles
- * @return string[] leer = alles
+ * @return array{0:string[],1:?string} Verkehrsmittel (leer = alles), Hinweis
  */
-function liveTrainProducts(array $products, int $zellen): array
+function liveTrainProducts(array $products, float $south, float $west, float $north, float $east): array
 {
-    if ($products !== [] || $zellen <= 1) {
-        return $products;
+    if ($products !== []) {
+        return [$products, null];
     }
-    return ['highspeed', 'longdistance', 'night', 'regional', 'suburban'];
+    $fern = ['highspeed', 'longdistance', 'night'];
+    if (($north - $south) > LIVE_LONG_DISTANCE_DEG[0] || ($east - $west) > LIVE_LONG_DISTANCE_DEG[1]) {
+        return [$fern, 'Regionalzüge, S-Bahnen und Busse erscheinen beim Hineinzoomen.'];
+    }
+    if (count(liveTrainCells($south, $west, $north, $east)) > 1) {
+        return [[...$fern, 'regional', 'suburban'], 'Busse, Trams und U-Bahnen erscheinen beim Hineinzoomen.'];
+    }
+    return [[], null];
 }
 
 /**
