@@ -1,6 +1,6 @@
 <?php
 /**
- * Pünktlichkeit für die Live-Karte in Belgien und Frankreich.
+ * Pünktlichkeit für die Live-Karte in Belgien, Frankreich und den Niederlanden.
  *
  * WOZU: Die Positionen der Live-Karte kommen von HAFAS (ÖBB). Für Züge in
  * Belgien und Frankreich kennt HAFAS nur den Fahrplan - die Punkte standen
@@ -12,6 +12,9 @@
  *               nichts.
  *   Belgien:    iRail je Zug (BelgiumIrail::liveDelays), höchstens acht
  *               neue je Kartenabfrage, jedes Ergebnis zwei Minuten im Cache.
+ *   Niederlande: NS je Zug (NetherlandsNs::liveDelays), ebenso gedeckelt;
+ *               nur mit Schlüssel. Dazu ersetzt die GPS-Position der NS
+ *               den aus dem Fahrplan gerechneten Punkt ('gps' => true).
  *
  * Ergänzt wird nur, wo HAFAS selbst keine Verspätung hat. Die Abfragen
  * laufen mit kurzem Timeout: eine langsame Quelle darf die Karte nicht
@@ -36,6 +39,7 @@ final class LiveDelays
     {
         $fr = [];
         $be = [];
+        $nl = [];
         foreach ($zuege as $i => $t) {
             if (($t['delay'] ?? null) !== null || !preg_match('/^\d{1,6}$/', (string) ($t['trainNumber'] ?? ''))) {
                 continue;
@@ -47,6 +51,9 @@ final class LiveDelays
             }
             if (self::inBelgium($lat, $lon) && self::belgianRun((string) ($t['jid'] ?? ''))) {
                 $be[$i] = (string) $t['trainNumber'];
+            }
+            if (self::inNetherlands($lat, $lon) && self::dutchRun((string) ($t['jid'] ?? ''))) {
+                $nl[$i] = (string) $t['trainNumber'];
             }
         }
 
@@ -75,7 +82,63 @@ final class LiveDelays
                 }
             }
         }
+        if ($nl !== [] && (new NetherlandsNs(new Http(4), $p['ns'] ?? []))->isConfigured()) {
+            $ns = new NetherlandsNs(new Http(4), $p['ns'], $this->cache);
+            // DIE ECHTE POSITION: HAFAS rechnet den Punkt aus dem Fahrplan,
+            // die NS meldet GPS. Nur übernehmen, wenn beide nah beieinander
+            // liegen - sonst ist es nicht derselbe Zug.
+            $gps = $ns->livePositions();
+            $wanted = [];
+            foreach ($nl as $i => $num) {
+                $g = $gps[$num] ?? null;
+                if ($g !== null && self::meters($g['lat'], $g['lon'], (float) $zuege[$i]['lat'], (float) $zuege[$i]['lon']) < 15000) {
+                    $zuege[$i]['lat'] = $g['lat'];
+                    $zuege[$i]['lon'] = $g['lon'];
+                    $zuege[$i]['gps'] = true;
+                }
+                $wanted[$num] = self::startTime((string) ($zuege[$i]['jid'] ?? ''));
+            }
+            // Vier je Abfrage: eine NS-Antwort ist 25 kB groß, mehr bremst die Karte.
+            $delays = $ns->liveDelays($wanted, $now, 4);
+            foreach ($nl as $i => $num) {
+                if (($delays[$num] ?? null) !== null) {
+                    $zuege[$i]['delay'] = $delays[$num];
+                    $zuege[$i]['delaySource'] = 'NS';
+                }
+            }
+        }
         return $zuege;
+    }
+
+    public static function inNetherlands(float $lat, float $lon): bool
+    {
+        return $lat >= 50.7 && $lat <= 53.6 && $lon >= 3.3 && $lon <= 7.25;
+    }
+
+    /** Beginnt oder endet der Lauf in den Niederlanden (84… in der jid)? */
+    public static function dutchRun(string $jid): bool
+    {
+        return (bool) preg_match('/#(1S|LS|FR|TO)#84\d{5}#/', $jid);
+    }
+
+    /**
+     * Abfahrt am Start aus der HAFAS-jid: "#DA#51226#...#1T#2350#" ->
+     * "2026-12-05T23:50:00+01:00". null, wenn die jid das nicht hergibt.
+     */
+    public static function startTime(string $jid): ?string
+    {
+        $tag = self::startDay($jid);
+        if ($tag === null || !preg_match('/#1T#(\d{3,4})#/', $jid, $m)) {
+            return null;
+        }
+        $hm = str_pad($m[1], 4, '0', STR_PAD_LEFT);
+        $t = DateTimeImmutable::createFromFormat('dmyHi', $tag . $hm, new DateTimeZone('Europe/Amsterdam'));
+        return $t === false ? null : $t->format('Y-m-d\TH:i:00P');
+    }
+
+    private static function meters(float $a1, float $o1, float $a2, float $o2): float
+    {
+        return hypot(($a1 - $a2) * 111320, ($o1 - $o2) * 111320 * cos(deg2rad(($a1 + $a2) / 2)));
     }
 
     /** Der Starttag aus der HAFAS-jid ("#DA#51226#" -> "051226"), null wenn keiner drinsteht. */
