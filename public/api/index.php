@@ -150,6 +150,7 @@ require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
 require __DIR__ . '/lib/Providers/NetherlandsNs.php';
+require __DIR__ . '/lib/LiveDelays.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
 require __DIR__ . '/lib/Providers/SwissFare.php';
 require __DIR__ . '/lib/Providers/Weather.php';
@@ -612,7 +613,10 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
         // Live-Positionen sind Beiwerk - ein Fehler darf die Karte nicht stören.
         ok($antwort([], false, $fehler));
     }
-    $zuege = array_values($zuege);
+    // PÜNKTLICHKEIT IN BELGIEN UND FRANKREICH: HAFAS kennt dort nur den
+    // Fahrplan. SNCF (Feed) und SNCB (iRail) tragen nach - mit kurzem
+    // Timeout und gedeckelt, siehe LiveDelays.
+    $zuege = (new LiveDelays($config, $cache))->fill(array_values($zuege), $jetzt);
     $cache->set($key, $zuege);
     ok($antwort($zuege, false));
 }
