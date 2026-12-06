@@ -1,5 +1,52 @@
 # Änderungen
 
+## Nächste Version (1.6.2)
+
+Umstiegswege in Zürich, Ausstiegsseite, Auslastung und die
+Push-Benachrichtigungen kommen vom Server und gelten auch für ältere Apps,
+sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
+
+### Neu
+
+- **Ausstieg links oder rechts:** Am Ausstieg jedes Zuges steht, auf
+  welcher Seite in Fahrtrichtung der Bahnsteig liegt, etwa „Gl. 13 ·
+  Ausstieg rechts“ - in der Verbindung, in der Live-Verfolgung und in der
+  Erinnerung vor Umstieg und Ankunft. Berechnet aus der Lage von Gleis und
+  Bahnsteig in OpenStreetMap und der Fahrtrichtung des Zuges; wo die
+  Richtung nicht sicher ist, steht nichts.
+- **Früher ans Ziel bei aufgehobener Zugbindung:** Ist die Zugbindung
+  aufgehoben, sucht die Live-Verfolgung ab dem nächsten Halt nach Wegen,
+  die früher ankommen - auch mit früherem Aussteigen, statt eine
+  Dreiviertelstunde am Umsteigebahnhof zu warten. Ein Tipp übernimmt sie.
+- **Wichtig für deine Reisen:** Oben im Reisen-Tab stehen die Änderungen
+  an den kommenden gemerkten Reisen auf einen Blick: Ausfall, geplatzter
+  oder knapper Umstieg, Gleiswechsel, Verspätung ab 5 Minuten und
+  Störungsmeldungen auf dem eigenen Abschnitt (etwa „Unbefugte Personen
+  auf der Strecke“). Ein Tipp springt zur Reise.
+- **„Einstieg ab …“:** Steht der Zug am Einstieg schon vor der Abfahrt
+  bereit, zeigt die Live-Verfolgung über „ab 13:36“, ab wann man
+  einsteigen kann.
+
+### Verbessert
+
+- **Umstiege in Zürich HB zu den tiefen Gleisen:** Die Gleise 31-34
+  (Löwenstrasse) und 41-44 (Museumstrasse) haben jetzt Wege, etwa 16 → 31
+  in 150 m statt keinem. Die Passagen darunter sind in OpenStreetMap
+  Flächen; die Wege führen gerade durch sie hindurch. Noch in Erprobung.
+- **Verspätung als Push, sobald sie sich ändert:** Gemeldet wird jede
+  Änderung um 5 Minuten oder mehr, auch wenn der Zug aufholt (+12, dann
+  wieder +6). Vorher kamen nur steigende Fünferstufen.
+- **Abfahrts-Erinnerung 15 Minuten vorher** statt 10 (Fernverkehr) bzw. 5
+  (Nahverkehr).
+- **„2 min Halt“ neben der neuen Zeit:** Bei Verspätung steht die Haltezeit
+  eines Zwischenhalts auf der Höhe der verspäteten Uhrzeit, nicht darunter.
+
+### Behoben
+
+- **„Stufe 99“ statt „ausgebucht“:** Ist ein Zug voll ausgebucht, meldet die
+  DB Stufe 99. Das stand so in der Auslastung; jetzt steht dort
+  „ausgebucht“.
+
 ## 1.6.1 (Dezember 2026)
 
 Die Umstiegswege in Zürich und die Live-Karte kommen vom Server und gelten
