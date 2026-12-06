@@ -2858,9 +2858,16 @@ export class RouteMap {
       return { trains, own: null, focus };
     }
 
-    // Schon gemeldet? Dann ist das die genauere Position.
+    // Schon gemeldet? Dann ist das die genauere Position - außer man fährt
+    // mit (GPS): dann ist die eigene Position die des Zuges, und der Punkt
+    // der Live-Ebene wird an sie versetzt statt doppelt gezeichnet.
     const ident = this.tracked.train;
     const found = ident ? trains.find((t) => sameTrain(ident, t)) : null;
+    if (found && pos.own) {
+      const own = { ...found, lat: pos.lat, lon: pos.lon, estimated: false };
+      trains[trains.indexOf(found)] = own;
+      return { trains, own, focus: focus === found ? own : focus };
+    }
     if (found) {
       return { trains, own: found, focus };
     }
