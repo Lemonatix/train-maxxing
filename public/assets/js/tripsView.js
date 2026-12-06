@@ -172,6 +172,7 @@ export function initTrips(root, actions) {
       toggle: (x) => { actions.track(x); render(); },
       isSaved: () => true,
       toggleSave: () => { trips.remove(t.key); return false; },
+      compact: true,
     });
     karte.classList.add('trip__card');
     karte.querySelector('.journey__details')?.addEventListener('toggle', (e) => {
@@ -202,7 +203,9 @@ export function initTrips(root, actions) {
     neu.type = 'button';
     neu.title = 'Dieselbe Strecke zur selben Zeit suchen - mit aktuellen Preisen und Alternativen.';
     neu.addEventListener('click', (e) => { e.stopPropagation(); actions.search(t); });
-    knoepfe.append(neu);
+    // Das ✕ bleibt ganz rechts (margin-left: auto), "Neu suchen" davor.
+    const weg = knoepfe.querySelector('.trip__remove');
+    if (weg) weg.before(neu); else knoepfe.append(neu);
     if (!knoepfe.parentNode) karte.querySelector('.chain')?.after(knoepfe);
 
     li.append(karte);
