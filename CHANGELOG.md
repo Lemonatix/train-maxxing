@@ -1,5 +1,19 @@
 # Änderungen
 
+## Nächste Version
+
+### Verbessert
+
+- **Reisen kompakter:** Eine gemerkte Reise zeigt keinen Preis, keine
+  Tarife und kein „Buchen bei“ mehr - wer neu kaufen will, hat „Neu
+  suchen“. Statt „★ Gemerkt“ steht rechts wieder ein ✕ zum Entfernen.
+
+### Behoben
+
+- **Reise breiter als der Bildschirm:** Auf dem iPhone lief eine gemerkte
+  Reise rechts aus dem Bild, sobald man „Infos“ an einem Zug aufklappte.
+  Die Reiterleiste darin scrollt jetzt in sich, wie in der Trefferliste.
+
 ## 1.6.1 (Dezember 2026)
 
 Die Umstiegswege in Zürich und die Live-Karte kommen vom Server und gelten
