@@ -277,11 +277,12 @@ nennt die Live-Verfolgung „SNCF (transport.data.gouv.fr)“ als Quelle.
   gleichzeitig. Ein TGV in zwei Stunden fehlt dort noch, dann bleibt es
   beim Fahrplan. Gleise und Zugpositionen enthält der Feed nicht.
 
-#### Pünktlichkeit auf der Live-Karte (Belgien, Frankreich)
+#### Pünktlichkeit auf der Live-Karte (Belgien, Frankreich, Niederlande)
 
 Die Punkte der Live-Karte kommen von HAFAS. In Belgien und Frankreich
 kennt HAFAS nur den Fahrplan, die Punkte waren dort grau. `LiveDelays`
-trägt die Verspätung nach, aber nur, wo HAFAS selbst keine hat:
+trägt die Verspätung nach, aber nur, wo HAFAS selbst keine hat
+(Niederlande: auch dort, wo HAFAS den Punkt nur schätzt):
 
 - **Frankreich:** aus dem GTFS-RT-Feed der SNCF (eine Minute im Cache, für
   alle). Das kostet je Zug nichts. Gesucht wird die Fahrt mit der
@@ -297,8 +298,16 @@ trägt die Verspätung nach, aber nur, wo HAFAS selbst keine hat:
 - **Zugfenster:** Ein Tipp auf den Punkt holt den Lauf von HAFAS und
   ergänzt ihn wie die Live-Verfolgung um SNCB, SNCF und NS
   (`LiveTracker.addNeighbours`).
-- **Niederlande:** Die Punkte bleiben vorerst grau. Die GPS-Positionen der
-  NS enthalten keine Verspätung, die NS hätte sie nur je Zug.
+- **Niederlande** (nur mit NS-Schlüssel): die Verspätung je Zug über den
+  NS-Zuglauf, höchstens vier neue je Kartenabfrage, denn eine Antwort ist
+  rund 25 kB groß. Jedes Ergebnis gilt zwei Minuten. Die NS findet einen
+  Zug nur über seinen Betriebstag, gefragt wird deshalb mit Datum und
+  Uhrzeit der Abfahrt am Start aus der jid (`DA`, `1T`). Liefert die NS
+  einen Lauf von einem anderen Tag, wird er verworfen (`sameRun`).
+  Zusätzlich setzt die **GPS-Position** der NS den Punkt dorthin, wo der
+  Zug wirklich ist, statt ihn aus dem Fahrplan zu rechnen. Das gilt nur,
+  wenn beide höchstens 15 km auseinanderliegen; sonst ist es nicht
+  derselbe Zug.
 
 #### Belgien über iRail
 
