@@ -27,15 +27,23 @@ const OCCUPANCY_LABELS = {
 /** Kurzform neben dem Pegel; die lange steht im Tooltip. */
 const OCCUPANCY_SHORT = { 1: 'wenig los', 2: 'mäßig voll', 3: 'sehr voll', 4: 'ausgebucht' };
 
+/**
+ * Stufe auf 1-4 bringen. Ist ein Zug voll ausgebucht, meldet die DB nicht 4,
+ * sondern 99 - das stand dann als "Stufe 99" da. Alles über 4 ist ausgebucht.
+ */
+function occLevel(v) {
+  return typeof v === 'number' && v > 0 ? Math.min(v, 4) : 0;
+}
+
 function occupancyOf(journey, travelClass) {
   let level = 0;
   for (const leg of journey.legs || []) {
     const o = leg.occupancy;
     if (!o) continue;
-    const v = travelClass === 1 ? o.first : o.second;
-    if (typeof v === 'number' && v > level) level = v;
+    const v = occLevel(travelClass === 1 ? o.first : o.second);
+    if (v > level) level = v;
   }
-  return level > 0 ? { level, label: OCCUPANCY_LABELS[level] || `Stufe ${level}` } : null;
+  return level > 0 ? { level, label: OCCUPANCY_LABELS[level] } : null;
 }
 
 /**
@@ -343,6 +351,19 @@ function renderGroupHead(group) {
  * Gleis-Pille. Kommt das Gleis aus dem Fahrplan der letzten Tage (DB-Archiv,
  * weil die Auskunft keines nannte), steht es gedämpft da und sagt das.
  */
+/**
+ * "Ausstieg rechts" am Ausstieg eines Zuges - in Fahrtrichtung, berechnet
+ * aus der Lage von Gleis und Bahnsteig in OpenStreetMap (siehe
+ * withExitSides() in api/index.php).
+ */
+export function exitSideBadge(ort) {
+  const s = ort?.exitSide;
+  if (!s) return null;
+  const b = el('span', 'leg__exit', s === 'beidseitig' ? 'Ausstieg beidseitig' : `Ausstieg ${s}`);
+  b.title = 'In Fahrtrichtung, aus der Lage von Gleis und Bahnsteig berechnet (OpenStreetMap) - vor Ort auf die Ansage achten.';
+  return b;
+}
+
 function platformPill(leg, ort) {
   const pill = el('span', 'leg__platform', `Gl. ${platformText(leg, ort.platform, ort)}`);
   if (ort.platformSource === 'archiv') {
@@ -2184,6 +2205,7 @@ function stopRow(s, nerd, land) {
   if (spaet != null && spaet !== 0) {
     // Plan UND erwartete Zeit: "+7" allein hieß Kopfrechnen am Bahnsteig.
     zeit.classList.add('is-shifted');
+    li.classList.add('is-shifted');
     const ist = el('span', 'stop__real' + (spaet >= 5 ? ' is-bad' : spaet > 0 ? ' is-warn' : ''), formatTime(real));
     ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
     zeit.append(ist);
@@ -2634,7 +2656,7 @@ function trainFacts(journey, leg, comfortEntry, state) {
     zeile('Fahrzeug', leg.seriesName || `Baureihe ${leg.series}`);
   }
   if (leg.occupancy) {
-    const k = (v) => (typeof v === 'number' && v > 0 ? OCCUPANCY_LABELS[v] || `Stufe ${v}` : '—');
+    const k = (v) => (occLevel(v) ? OCCUPANCY_LABELS[occLevel(v)] : '—');
     zeile('Auslastung', `1. Kl. ${k(leg.occupancy.first)} · 2. Kl. ${k(leg.occupancy.second)}`);
   }
   if (comfortEntry && state.mode === 'nerd') zeile('Komfort', String(comfortEntry.comfort));
@@ -2813,9 +2835,9 @@ function renderLegs(journey, entry, state, actions) {
 
     // Auslastung dieses Abschnitts.
     if (leg.occupancy) {
-      const v = state.travelClass === 1 ? leg.occupancy.first : leg.occupancy.second;
-      if (typeof v === 'number' && v > 0) {
-        const o = el('span', `leg__occ leg__occ--${v}`, OCCUPANCY_LABELS[v] || `Stufe ${v}`);
+      const v = occLevel(state.travelClass === 1 ? leg.occupancy.first : leg.occupancy.second);
+      if (v) {
+        const o = el('span', `leg__occ leg__occ--${v}`, OCCUPANCY_LABELS[v]);
         info.append(o);
       }
     }
@@ -2866,6 +2888,8 @@ function renderLegs(journey, entry, state, actions) {
     appendLegTime(line2, leg.arrival, leg.arrivalReal, journey.departure);
     line2.append(el('span', 'leg__station', leg.to?.name || '?'));
     if (leg.to?.platform) line2.append(platformPill(leg, leg.to));
+    const seite = exitSideBadge(leg.to);
+    if (seite) line2.append(seite);
     row.append(line2);
     row.append(...zugang(leg, 'to'));
 
