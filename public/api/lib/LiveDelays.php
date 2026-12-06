@@ -1,0 +1,106 @@
+<?php
+/**
+ * Pünktlichkeit für die Live-Karte in Belgien und Frankreich.
+ *
+ * WOZU: Die Positionen der Live-Karte kommen von HAFAS (ÖBB). Für Züge in
+ * Belgien und Frankreich kennt HAFAS nur den Fahrplan - die Punkte standen
+ * dort ohne Verspätung ("delay": null). Hier wird sie aus denselben
+ * Quellen nachgetragen wie in der Live-Verfolgung:
+ *
+ *   Frankreich: der GTFS-RT-Feed der SNCF (FranceSncf). Eine Datei für das
+ *               ganze Land, ohnehin eine Minute im Cache - kostet je Zug
+ *               nichts.
+ *   Belgien:    iRail je Zug (BelgiumIrail::liveDelays), höchstens acht
+ *               neue je Kartenabfrage, jedes Ergebnis zwei Minuten im Cache.
+ *
+ * Ergänzt wird nur, wo HAFAS selbst keine Verspätung hat. Die Abfragen
+ * laufen mit kurzem Timeout: eine langsame Quelle darf die Karte nicht
+ * aufhalten - dann fehlt die Pünktlichkeit eben bis zum nächsten Mal.
+ */
+final class LiveDelays
+{
+    private array $config;
+    private Cache $cache;
+
+    public function __construct(array $config, Cache $cache)
+    {
+        $this->config = $config;
+        $this->cache  = $cache;
+    }
+
+    /**
+     * @param list<array> $zuege Züge aus OebbHafas::liveTrains()
+     * @return list<array> dieselben, wo möglich mit 'delay' und 'delaySource'
+     */
+    public function fill(array $zuege, int $now): array
+    {
+        $fr = [];
+        $be = [];
+        foreach ($zuege as $i => $t) {
+            if (($t['delay'] ?? null) !== null || !preg_match('/^\d{1,6}$/', (string) ($t['trainNumber'] ?? ''))) {
+                continue;
+            }
+            $lat = (float) $t['lat'];
+            $lon = (float) $t['lon'];
+            if (self::inFrance($lat, $lon)) {
+                $fr[$i] = (string) $t['trainNumber'];
+            }
+            if (self::inBelgium($lat, $lon) && self::belgianRun((string) ($t['jid'] ?? ''))) {
+                $be[$i] = (string) $t['trainNumber'];
+            }
+        }
+
+        $p = $this->config['providers'] ?? [];
+        if ($fr !== [] && ($p['france']['enabled'] ?? false) === true) {
+            $index = (new FranceSncf(new Http(6), $p['france'], $this->cache))->liveIndex();
+            foreach ($fr as $i => $num) {
+                $d = $index !== null ? FranceSncf::activeDelay($index, $num, $now) : null;
+                if ($d !== null) {
+                    $zuege[$i]['delay'] = $d;
+                    $zuege[$i]['delaySource'] = 'SNCF';
+                    unset($be[$i]);
+                }
+            }
+        }
+        if ($be !== [] && ($p['belgium']['enabled'] ?? false) === true) {
+            $wanted = [];
+            foreach ($be as $i => $num) {
+                $wanted[$num] = [(float) $zuege[$i]['lat'], (float) $zuege[$i]['lon'], self::startDay((string) ($zuege[$i]['jid'] ?? ''))];
+            }
+            $delays = (new BelgiumIrail(new Http(4), $p['belgium'], $this->cache))->liveDelays($wanted, $now);
+            foreach ($be as $i => $num) {
+                if (($delays[$num] ?? null) !== null) {
+                    $zuege[$i]['delay'] = $delays[$num];
+                    $zuege[$i]['delaySource'] = 'SNCB';
+                }
+            }
+        }
+        return $zuege;
+    }
+
+    /** Der Starttag aus der HAFAS-jid ("#DA#51226#" -> "051226"), null wenn keiner drinsteht. */
+    public static function startDay(string $jid): ?string
+    {
+        return preg_match('/#DA#(\d{5,6})#/', $jid, $m) ? str_pad($m[1], 6, '0', STR_PAD_LEFT) : null;
+    }
+
+    /** Grobes Rechteck um Frankreich (ohne Korsika). Überschneidungen klärt die Quelle. */
+    public static function inFrance(float $lat, float $lon): bool
+    {
+        return $lat >= 42.3 && $lat <= 51.1 && $lon >= -4.8 && $lon <= 8.25;
+    }
+
+    public static function inBelgium(float $lat, float $lon): bool
+    {
+        return $lat >= 49.45 && $lat <= 51.55 && $lon >= 2.5 && $lon <= 6.45;
+    }
+
+    /**
+     * Beginnt oder endet der Lauf in Belgien (Halte 88… in der HAFAS-jid)?
+     * Sonst wäre jeder Zug um Aachen oder Lille ein Kandidat für iRail.
+     */
+    public static function belgianRun(string $jid): bool
+    {
+        return (bool) preg_match('/#(1S|LS|FR|TO)#88\d{5}#/', $jid);
+    }
+}
