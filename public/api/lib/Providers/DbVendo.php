@@ -987,6 +987,9 @@ final class DbVendo
             if (!is_int($stufe) || $stufe <= 0) {
                 continue;
             }
+            // Ein voll ausgebuchter Zug kommt als Stufe 99, nicht als 4 -
+            // in der App stand dann "Stufe 99". Alles über 4 ist ausgebucht.
+            $stufe = min($stufe, 4);
             $any = true;
             if (($m['klasse'] ?? '') === 'KLASSE_1') {
                 $out['first'] = $stufe;
