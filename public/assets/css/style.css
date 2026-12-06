@@ -2607,7 +2607,16 @@ details.live__msg .live__msg-text {
   white-space: nowrap;
 }
 .live__stop-badge.is-bad { background: transparent; color: var(--rose); }
-.live__stop-platform { margin-left: auto; color: var(--text-muted); font-size: 0.7rem; }
+.live__stop-platform {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  /* Nie umbrechen ("Gl." / "4") und "Gl." in einer Flucht, ob Gleis 2
+     oder 15. */
+  white-space: nowrap;
+  min-width: 6ch;
+}
 
 /* Verfolgte Verbindung, die nicht in der Trefferliste steht. */
 .tracked-bar {
@@ -3880,6 +3889,10 @@ details.live__msg .live__msg-text {
 .leg__station { font-size: 0.9rem; color: var(--text-dim); }
 
 .leg__platform {
+  /* "Gl. 4" unter "Gl. 15": gleiche Mindestbreite, links bündig - wie
+     .stop__platform und .live__stop-platform. */
+  min-width: calc(6ch + 0.6rem + 2px);
+  white-space: nowrap;
   padding: 0.05rem 0.3rem;
   border: 1px solid var(--border);
   border-radius: 3px;
@@ -3995,17 +4008,24 @@ details.live__msg .live__msg-text {
 .stop__real.is-bad { color: var(--rose); }
 
 .stop__name { min-width: 0; overflow-wrap: anywhere; }
+/* Mit Gleis: der Name links, das Gleis ganz rechts - in einer Flucht mit
+   den Gleisen am Ein- und Ausstieg (.leg__platform). */
+.stop__name:has(> .stop__platform) { display: flex; align-items: baseline; gap: 0.4rem; }
 .stop__platform {
   display: inline-block;
-  margin-left: 0.4rem;
+  flex: none;
+  margin-left: auto;
   padding: 0 0.3rem;
   border: 1px solid var(--border);
   border-radius: 3px;
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   color: var(--text-muted);
   white-space: nowrap;
   vertical-align: 0.05em;
+  /* Gleiche Mindestbreite wie .leg__platform: "Gl." steht untereinander,
+     ob ein- oder zweistellig. Mit Polster und Rand, falls border-box. */
+  min-width: calc(6ch + 0.6rem + 2px);
 }
 
 .stop__meta {
@@ -4109,6 +4129,31 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .live__stop .leg__exit { margin-left: auto; align-self: center; }
 .live__stop .leg__exit + .live__stop-platform { margin-left: 0.4rem; }
 .leg__line > .leg__exit { flex: none; }
+/* "Gl." links, Nummer rechts (platformLabel in render.js): bei gleicher
+   Mindestbreite steht die 2 von "Gl. 2" unter der 5 von "Gl. 15". */
+.leg__platform, .stop__platform, .live__stop-platform {
+  display: inline-flex;
+  justify-content: space-between;
+  gap: 0.3em;
+}
+/* AUF DEM HANDY reicht eine Zeile nicht für Name, Ausstiegsseite und Gleis:
+   der Name brach mitten im Wort um ("Augsb/urg/Hbf"). Dort rutscht die
+   Ausstiegsseite in eine eigene Zeile, rechtsbündig unter das Gleis - das
+   Gleis bleibt in der Flucht. */
+@media (max-width: 640px) {
+  .leg__line:has(> .leg__exit),
+  .live__stop:has(> .leg__exit) { flex-wrap: wrap; }
+  .leg__line > .leg__platform,
+  .live__stop > .live__stop-platform { order: 1; }
+  .leg__line > .leg__exit,
+  .live__stop > .leg__exit {
+    order: 2;
+    flex: 0 0 100%;
+    margin: -0.15rem 0 0;
+    text-align: right;
+  }
+  .live__stop .leg__exit + .live__stop-platform { margin-left: auto; }
+}
 
 /* Wetter am Ziel, Warnungen an Ziel und Umstiegen (Bright Sky / DWD). */
 .wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
