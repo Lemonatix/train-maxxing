@@ -1587,6 +1587,11 @@ pruefe('NS: Ist-Zeit auf die Sekunde, Verspätung am nächsten Halt',
 pruefe('NS: Gleiswechsel erkannt, deutscher Halt ohne Ist-Zeit und Gleis',
     [$nsLauf['stops'][2]['platform'], $nsLauf['stops'][2]['platformChanged'], $nsLauf['stops'][0]['departureReal'], $nsLauf['stops'][0]['platform']],
     ['11', true, null, null]);
+pruefe('NS: Lauf vom Vortag wird verworfen, ICE aus Frankfurt (Start unbekannt) passt',
+    [NetherlandsNs::sameRun($nsLauf['stops'], strtotime('2026-12-05T14:50:00+01:00')),
+     NetherlandsNs::sameRun($nsLauf['stops'], strtotime('2026-12-06T14:50:00+01:00')),
+     NetherlandsNs::sameRun([['departure' => '2026-12-04T23:19:00+01:00']], strtotime('2026-12-05T23:19:00+01:00'))],
+    [true, false, false]);
 pruefe('NS: Lauf passt nur zur eigenen Planabfahrt',
     [NetherlandsNs::matches($nsLauf['stops'], strtotime('2026-12-05T16:28:00+01:00')),
      NetherlandsNs::matches($nsLauf['stops'], strtotime('2026-12-06T16:28:00+01:00'))], [true, false]);
@@ -1602,6 +1607,33 @@ $gps = NetherlandsNs::parsePositions(['payload' => ['treinen' => [
 pruefe('NS: GPS-Position je Zugnummer, unvollständige fallen weg',
     [array_map('strval', array_keys($gps)), $gps[654]['lat'], $gps[654]['speed'], $gps[654]['heading']],
     [['654'], 52.088787, 98, 150]);
+
+// Live-Karte: GPS ersetzt den Fahrplanpunkt (nur in der Nähe), Verspätung
+// aus dem Zuglauf - hier aus einem vorbefüllten Cache, ohne Netz.
+$nsDir = sys_get_temp_dir() . '/tm-ns-' . getmypid();
+@mkdir($nsDir);
+$nsCache = new Cache($nsDir);
+$nsCache->set('ns:positions', [
+    '654' => ['lat' => 52.0888, 'lon' => 5.1111, 'time' => 'x'],
+    '2183' => ['lat' => 52.70, 'lon' => 4.80, 'time' => 'x'],
+]);
+$jid654 = '2|#VN#1#DA#61226#1S#8400387#1T#1446#LS#8400282#LT#1720#';
+$nsCache->set('ns:live:654:' . LiveDelays::startTime($jid654), ['delay' => 3]);
+$nsCache->set('ns:live:2183:2026-12-05T23:50:00+01:00', ['delay' => null]);   // kein Netz im Test
+$karte = (new LiveDelays(['providers' => ['ns' => ['api_key' => 'x']]], $nsCache))->fill([
+    ['name' => 'IC 654', 'trainNumber' => '654', 'lat' => 52.10, 'lon' => 5.15, 'delay' => null, 'jid' => $jid654],
+    ['name' => 'IC 2183', 'trainNumber' => '2183', 'lat' => 52.30, 'lon' => 4.70, 'delay' => null,
+     'jid' => '2|#VN#1#DA#51226#1S#8400058#1T#2350#LS#8400282#'],
+], strtotime('2026-12-06T16:00:00+01:00'));
+pruefe('Live-Karte NL: GPS nah dran übernommen, 30 km weg nicht; Verspätung der NS',
+    [$karte[0]['lat'], $karte[0]['gps'] ?? false, $karte[0]['delay'], $karte[0]['delaySource'] ?? null, $karte[1]['lat'], $karte[1]['gps'] ?? false],
+    [52.0888, true, 3, 'NS', 52.30, false]);
+pruefe('Live-Karte NL: Abfahrt am Start aus der jid (Betriebstag von gestern)',
+    [LiveDelays::startTime('2|#VN#1#DA#51226#1S#8400058#1T#2350#LS#8400282#'), LiveDelays::startTime('#DA#51226#1S#8400058#'),
+     LiveDelays::dutchRun('#1S#8400058#1T#2350#'), LiveDelays::dutchRun('#1S#8000105#LS#8000261#'), LiveDelays::inNetherlands(52.09, 5.11)],
+    ['2026-12-05T23:50:00+01:00', null, true, false, true]);
+array_map('unlink', glob("$nsDir/*") ?: []);
+@rmdir($nsDir);
 
 // ---------------------------------------------------------------------
 echo "\nDELFI (Wegenetz der Bahnhöfe, Gleise je Zug)\n";
