@@ -46,6 +46,7 @@ require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
 require $lib . '/Providers/FranceSncf.php';
 require $lib . '/Providers/NetherlandsNs.php';
+require $lib . '/LiveDelays.php';
 require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
 require $lib . '/Punctuality.php';
@@ -1550,6 +1551,16 @@ pruefe('SNCF: Fahrt über Nummer und Planabfahrt, auch mit Nachbarnummer (7692)'
     [FranceSncf::pick($index, '7693', $t0) !== null, FranceSncf::pick($index, '7692', $t0 + 112 * 60) !== null,
      FranceSncf::pick($index, '7693', $t0 + 600), FranceSncf::pick($index, '7695', $t0)],
     [true, true, null, null]);
+pruefe('Live-Karte: Verspätung nur für die Fahrt, die gerade läuft',
+    [FranceSncf::activeDelay($index, '7693', $t0 + 100 * 60), FranceSncf::activeDelay($index, '7693', $t0 + 600 * 60),
+     FranceSncf::activeDelay($index, '96223', $t0), FranceSncf::activeDelay($index, '1234', $t0)],
+    [10, null, null, null]);
+pruefe('Live-Karte: Starttag aus der jid, belgischer Lauf, grobe Ländergrenzen',
+    [LiveDelays::startDay('2|#VN#1#ST#1796294320#PI#0#ZI#910705#TA#0#DA#51226#1S#8800020#1T#2232#'),
+     LiveDelays::startDay('2|#VN#1#DA#151226#1S#8000105#'), LiveDelays::startDay('mvgplan:U6'),
+     LiveDelays::belgianRun('#1S#8000105#1T#2014#LS#8800004#LT#2335#'), LiveDelays::belgianRun('#1S#8000105#LS#8000261#'),
+     LiveDelays::inFrance(48.88, 2.36), LiveDelays::inFrance(52.37, 4.9), LiveDelays::inBelgium(50.84, 4.34)],
+    ['051226', '151226', null, true, false, true, false, true]);
 pruefe('SNCF: kaputter Feed wirft, statt Unsinn zu liefern',
     (static function () { try { FranceSncf::parseFeed("\x12\x7f"); return 'kein Fehler'; } catch (RuntimeException) { return 'Fehler'; } })(),
     'Fehler');
