@@ -24,7 +24,8 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
   an den kommenden gemerkten Reisen auf einen Blick: Ausfall, geplatzter
   oder knapper Umstieg, Gleiswechsel, Verspätung ab 5 Minuten und
   Störungsmeldungen auf dem eigenen Abschnitt (etwa „Unbefugte Personen
-  auf der Strecke“). Ein Tipp springt zur Reise.
+  auf der Strecke“). Bei Verspätung und Ausfall steht der Grund gleich
+  dabei, wenn der Zug einen nennt. Ein Tipp springt zur Reise.
 - **„Einstieg ab …“:** Steht der Zug am Einstieg schon vor der Abfahrt
   bereit, zeigt die Live-Verfolgung über „ab 13:36“, ab wann man
   einsteigen kann.
