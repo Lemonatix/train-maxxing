@@ -2583,8 +2583,13 @@ details.live__msg .live__msg-text {
 }
 .live__stop-tline { display: flex; gap: 0.35rem; align-items: baseline; }
 .live__stop-kind { color: var(--text-muted); font-size: 0.66rem; width: 1.3em; }
-/* "Einstieg ab 13:31" über der Abfahrt: eigene, leisere Zeile. */
-.live__stop-tline--board { font-size: 0.8em; margin-bottom: 0.1rem; }
+/* "Einstieg ab 13:31" über der Abfahrt: eigene, leisere Zeile über der
+   ganzen Reihe - Zeiten und Name darunter bleiben in der Flucht der
+   anderen Halte, der Name auf Höhe von "ab". */
+.live__stop.has-board { flex-wrap: wrap; row-gap: 0.1rem; }
+.live__stop.has-board > .live__stop-tline--board { flex: 0 0 100%; }
+.live__stop.has-board > .live__stop-name { flex: 1 1 0; }
+.live__stop-tline--board { font-size: 0.8em; }
 .live__stop-tline--board .live__stop-kind { width: auto; white-space: nowrap; }
 .live__stop-time { font-variant-numeric: tabular-nums; color: var(--text-dim); }
 .live__stop-time.is-shifted { text-decoration: line-through; opacity: 0.6; }
