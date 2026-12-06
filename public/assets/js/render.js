@@ -364,8 +364,19 @@ export function exitSideBadge(ort) {
   return b;
 }
 
+/**
+ * "Gl. 15" als Kästchen: "Gl." links, die Nummer rechts - mit gleicher
+ * Mindestbreite (CSS) stehen so "Gl." UND die Endziffern untereinander,
+ * die 2 von "Gl. 2" unter der 5 von "Gl. 15".
+ */
+export function platformLabel(className, nr) {
+  const n = el('span', className, 'Gl. ');
+  n.append(el('span', 'gl__nr', String(nr)));
+  return n;
+}
+
 function platformPill(leg, ort) {
-  const pill = el('span', 'leg__platform', `Gl. ${platformText(leg, ort.platform, ort)}`);
+  const pill = platformLabel('leg__platform', platformText(leg, ort.platform, ort));
   if (ort.platformSource === 'archiv') {
     pill.classList.add('is-planned');
     pill.title = 'Gleis laut Fahrplan der letzten Tage - die Auskunft nennt gerade keines. Vor Ort prüfen.';
@@ -2224,7 +2235,7 @@ function stopRow(s, nerd, land) {
   if (s.country) land.last = s.country;
   // Gleis direkt hinter den Namen, wie bei Ein- und Ausstieg - nicht in
   // die Zeile darunter, wo es bei Verspätung neben der Echtzeit landete.
-  if (nerd && s.platform) name.append(el('span', 'stop__platform', `Gl. ${s.platform}`));
+  if (nerd && s.platform) name.append(platformLabel('stop__platform', s.platform));
   li.append(name);
 
   const halt = s.arrival && s.departure ? lateBy(s.arrival, s.departure) : null;
