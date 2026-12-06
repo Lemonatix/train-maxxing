@@ -41,6 +41,10 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
 - **Verspätung als Push, sobald sie sich ändert:** Gemeldet wird jede
   Änderung um 5 Minuten oder mehr, auch wenn der Zug aufholt (+12, dann
   wieder +6). Vorher kamen nur steigende Fünferstufen.
+- **Beim Mitfahren ist der Zug, wo du bist:** Mit „Mitfahren (GPS)“
+  steht der Zugpunkt auf der Karte an deiner eigenen Position auf der
+  Strecke, statt aus dem Fahrplan geschätzt davonzulaufen - etwa wenn der
+  Zug unterwegs steht, ohne dass eine Verspätung gemeldet ist.
 - **Abfahrts-Erinnerung 15 Minuten vorher** statt 10 (Fernverkehr) bzw. 5
   (Nahverkehr).
 - **„2 min Halt“ neben der neuen Zeit:** Bei Verspätung steht die Haltezeit
