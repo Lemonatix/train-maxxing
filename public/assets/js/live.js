@@ -2088,6 +2088,23 @@ ${url.href}`);
 
     const label = trainLabel(current.leg);
 
+    // 0. MITFAHREN: Sitzt man im Zug, ist die eigene Position die des
+    // Zuges - genauer als jede Hochrechnung. Die lief sonst weiter, während
+    // der ICE 1095 planmäßig "pünktlich" in Wendlingen stand, und der Zug
+    // auf der Karte war dem eigenen Punkt voraus. Nur, wenn man auf der
+    // Strecke ist (höchstens 500 m daneben) und der Fix frisch und genau.
+    const ich = this.gps ? this.position : null;
+    if (ich && now - (ich.at || 0) < 60_000 && (ich.acc ?? Infinity) < 300) {
+      const strecke = Array.isArray(current.leg.geometry) && current.leg.geometry.length > 1
+        ? [current.leg.geometry] : [];
+      const auf = strecke.length ? snapToLine([ich.lat, ich.lon], strecke) : null;
+      // Vor der gemeldeten Position: die der Live-Ebene ist für deutsche
+      // Züge selbst nur aus dem Fahrplan gerechnet.
+      if (auf && distance(ich.lat, ich.lon, auf[0], auf[1]) < 500) {
+        return { lat: auf[0], lon: auf[1], label, estimated: false, own: true };
+      }
+    }
+
     // 1. Gemeldete Position aus den Live-Zügen der Karte.
     //
     // sameTrain() war hier lange benutzt, ohne importiert zu sein: jede
@@ -2209,9 +2226,11 @@ ${url.href}`);
     this.watchId = navigator.geolocation.watchPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
-        this.position = { lat: latitude, lon: longitude, acc: accuracy };
+        this.position = { lat: latitude, lon: longitude, acc: accuracy, at: pos.timestamp || Date.now() };
         this.error = null;
         this.map?.setUserLocation(latitude, longitude, accuracy);
+        // Der Zugpunkt folgt der eigenen Position - siehe trainPosition().
+        this.pushToMap();
         // Mitziehen, aber den Zoom des Nutzers respektieren.
         if (this.map) {
           this.map.center = { lat: latitude, lon: longitude };
