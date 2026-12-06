@@ -1140,6 +1140,121 @@ function withMvgPlatforms(Http $http, array $config, Cache $cache, array $journe
  * offiziellen Wegenetz des Bahnhofs - als transferWalkSec am abgehenden
  * Zug. Die App zieht sie statt pauschaler zwei Minuten vom Puffer ab.
  */
+/**
+ * Ausstieg links oder rechts, in Fahrtrichtung - an jedem Ausstieg eines
+ * Zuges (`to.exitSide`: links, rechts, beidseitig).
+ *
+ * Keine Auskunft nennt die Seite. bin/build_exit_sides.py legt sie je Gleis
+ * aus OpenStreetMap ab: in welcher Richtung das Gleis liegt und auf welcher
+ * Seite der Bahnsteig. Hier kommt die Fahrtrichtung dazu - aus dem
+ * Streckenverlauf die Stelle gut 300 m vor dem Halt, sonst der Halt davor.
+ *
+ * LIEBER NICHTS ALS FALSCH: Steht die Anfahrt quer zum Gleis (60 bis 120
+ * Grad), lässt sich die Richtung nicht sicher sagen - dann bleibt das Feld
+ * leer. Eine falsche Seite wäre schlimmer als keine.
+ */
+function withExitSides(array $journeys): array
+{
+    static $seiten = null;
+    if ($seiten === null) {
+        $seiten = json_decode((string) @file_get_contents(__DIR__ . '/data/exit_sides.json'), true) ?: [];
+        // Teilbahnhöfe wie "München Hbf Gl.5-10" (8098262) unter dem
+        // Hauptbahnhof - dieselbe Liste wie bei den Wegenetzen.
+        $alias = json_decode((string) @file_get_contents(__DIR__ . '/data/walks/aliases.json'), true) ?: [];
+        foreach ($alias as $von => $nach) {
+            if (!isset($seiten[$von]) && isset($seiten[$nach])) {
+                $seiten[$von] = $seiten[$nach];
+            }
+        }
+    }
+    if ($seiten === []) {
+        return $journeys;
+    }
+    foreach ($journeys as $ji => $j) {
+        foreach (($j['legs'] ?? []) as $li => $leg) {
+            if (($leg['mode'] ?? '') !== 'train') {
+                continue;
+            }
+            $seite = exitSide($leg, $seiten);
+            if ($seite !== null) {
+                $journeys[$ji]['legs'][$li]['to']['exitSide'] = $seite;
+            }
+        }
+    }
+    return $journeys;
+}
+
+/** Siehe withExitSides(). */
+function exitSide(array $leg, array $seiten): ?string
+{
+    $to = $leg['to'] ?? [];
+    $gleise = $seiten[(string) ($to['id'] ?? '')] ?? null;
+    $gleis = trim((string) ($to['platformReal'] ?? $to['platform'] ?? ''));
+    if ($gleise === null || $gleis === '' || !is_numeric($to['lat'] ?? null) || !is_numeric($to['lon'] ?? null)) {
+        return null;
+    }
+    $eintrag = $gleise[trackWithoutSectors($gleis, $gleise)] ?? null;
+    if (!is_array($eintrag) || count($eintrag) < 2) {
+        return null;
+    }
+    $ziel = [(float) $to['lat'], (float) $to['lon']];
+    $kx = cos(deg2rad($ziel[0]));
+    $meter = static fn(array $a, array $b): float =>
+        hypot(($a[0] - $b[0]) * 111320, ($a[1] - $b[1]) * 111320 * $kx);
+
+    // Woher kommt der Zug? Vom Ende des Streckenverlaufs rückwärts die
+    // erste Stelle, die 300 m vor dem Halt liegt (höchstens 5 km).
+    $von = null;
+    $geo = $leg['geometry'] ?? [];
+    if (is_array($geo) && count($geo) > 1) {
+        $ende = null;
+        for ($i = count($geo) - 1; $i >= 0; $i--) {
+            $p = [(float) ($geo[$i][0] ?? 0), (float) ($geo[$i][1] ?? 0)];
+            $d = $meter($p, $ziel);
+            if ($ende === null) {
+                if ($d > 1000) {
+                    continue; // der Verlauf reicht über den Halt hinaus
+                }
+                $ende = $i;
+            }
+            if ($d >= 300) {
+                $von = $d <= 5000 ? $p : null;
+                break;
+            }
+        }
+    }
+    if ($von === null) {
+        $halte = array_values(array_filter($leg['stops'] ?? [],
+            static fn($h) => is_numeric($h['lat'] ?? null) && is_numeric($h['lon'] ?? null)));
+        for ($i = count($halte) - 1; $i >= 0; $i--) {
+            $p = [(float) $halte[$i]['lat'], (float) $halte[$i]['lon']];
+            if ($meter($p, $ziel) >= 300) {
+                $von = $p;
+                break;
+            }
+        }
+        if ($von === null && is_numeric($leg['from']['lat'] ?? null) && is_numeric($leg['from']['lon'] ?? null)) {
+            $von = [(float) $leg['from']['lat'], (float) $leg['from']['lon']];
+        }
+    }
+    if ($von === null || $meter($von, $ziel) < 300) {
+        return null;
+    }
+    $richtung = fmod(rad2deg(atan2(($ziel[1] - $von[1]) * $kx, $ziel[0] - $von[0])) + 360, 360);
+    $abweichung = abs(fmod($richtung - (float) $eintrag[0] + 540, 360) - 180);
+    if ($abweichung > 60 && $abweichung < 120) {
+        return null;
+    }
+    if ($eintrag[1] === 'B') {
+        return 'beidseitig';
+    }
+    $links = $eintrag[1] === 'L';
+    if ($abweichung >= 120) {
+        $links = !$links;
+    }
+    return $links ? 'links' : 'rechts';
+}
+
 function withDelfi(array $journeys): array
 {
     $delfi = new DelfiData(__DIR__ . '/data/delfi');
@@ -3448,6 +3563,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     $journeys = withArchivePlatforms($http, $config, $cache, $journeys);
     $journeys = withSwissPlatforms($http, $config, $cache, $journeys);
     $journeys = withDelfi($journeys);
+    $journeys = withExitSides($journeys);
 
     // --- 5. Abos anwenden bzw. schätzen ------------------------------
     foreach ($journeys as $i => $j) {
