@@ -33,7 +33,7 @@ import { geometryOf, legGeometryFromRun, trainLabel, sameTrain, snapToLine, geoE
 import { spliceJourney, bridgeOption, mergeAlternatives } from './scoring.js';
 import { typeOf } from './data/trains.js';
 import { affectsWindow } from './mvgTicker.js';
-import { exitSideBadge } from './render.js';
+import { exitSideBadge, platformLabel } from './render.js';
 
 const REFRESH_MS = 30_000;
 
@@ -2926,7 +2926,7 @@ ${url.href}`);
         const b = exitSideBadge(leg.to);
         if (b) li.append(b);
       }
-      if (s.platform) li.append(el('span', 'live__stop-platform', `Gl. ${s.platform}`));
+      if (s.platform) li.append(platformLabel('live__stop-platform', s.platform));
       list.append(li);
     });
     return list;
