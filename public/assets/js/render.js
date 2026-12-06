@@ -2887,9 +2887,11 @@ function renderLegs(journey, entry, state, actions) {
     const line2 = el('div', 'leg__line');
     appendLegTime(line2, leg.arrival, leg.arrivalReal, journey.departure);
     line2.append(el('span', 'leg__station', leg.to?.name || '?'));
-    if (leg.to?.platform) line2.append(platformPill(leg, leg.to));
+    // Ausstiegsseite vor dem Gleis: das Gleis bleibt ganz rechts, in einer
+    // Flucht mit dem Gleis am Einstieg.
     const seite = exitSideBadge(leg.to);
     if (seite) line2.append(seite);
+    if (leg.to?.platform) line2.append(platformPill(leg, leg.to));
     row.append(line2);
     row.append(...zugang(leg, 'to'));
 
