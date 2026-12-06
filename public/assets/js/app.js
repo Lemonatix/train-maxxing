@@ -3087,6 +3087,11 @@ async function showTrainDetails(train, { focus = false } = {}) {
       if (trainAbort.signal.aborted) return;
     } else {
       res = await api.trainDetails(train.jid, { signal: trainAbort.signal });
+      // Belgien, Frankreich, Niederlande: HAFAS kennt dort nur den Fahrplan,
+      // die Landesquellen (SNCB, SNCF, NS) tragen Ist-Zeiten nach - wie in
+      // der Live-Verfolgung. Der Punkt auf der Karte hat nur die Zugnummer.
+      await LiveTracker.addNeighbours({ trainNumber: train.trainNumber }, res);
+      if (trainAbort.signal.aborted) return;
     }
     renderTrainPanel(panel, head, res.train);
     // Der Zuglauf ist genauer als die Positionsmeldung: seine Verspätung am
