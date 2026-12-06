@@ -125,6 +125,37 @@ final class FranceSncf
         ];
     }
 
+    /**
+     * Verspätung eines Zuges, der GERADE fährt - für die Live-Karte, wo nur
+     * die Zugnummer bekannt ist. Gesucht wird die Fahrt mit dieser Nummer,
+     * deren erster Halt höchstens 30 Minuten voraus und deren letzter
+     * höchstens 30 Minuten zurück liegt. null: keine Meldung.
+     */
+    public static function activeDelay(array $index, string $num, int $now): ?int
+    {
+        foreach ($index[(string) (int) $num] ?? [] as $fahrt) {
+            $zeiten = [];
+            foreach ($fahrt['stops'] as $s) {
+                foreach (['dep', 'arr', 'depReal', 'arrReal'] as $k) {
+                    if ($s[$k] !== null) {
+                        $zeiten[] = $s[$k];
+                    }
+                }
+            }
+            if ($zeiten === [] || $now < min($zeiten) - 1800 || $now > max($zeiten) + 1800) {
+                continue;
+            }
+            return $fahrt['cancelled'] ? null : self::toRun($fahrt, $now)['delay'];
+        }
+        return null;
+    }
+
+    /** Das Verzeichnis für die Live-Karte (siehe LiveDelays). null: Feed nicht erreichbar. */
+    public function liveIndex(): ?array
+    {
+        return $this->index();
+    }
+
     /** Das Verzeichnis Zugnummer -> Fahrten, höchstens eine Minute alt. */
     private function index(): ?array
     {
