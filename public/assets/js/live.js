@@ -33,6 +33,7 @@ import { geometryOf, legGeometryFromRun, trainLabel, sameTrain, snapToLine, geoE
 import { spliceJourney, bridgeOption, mergeAlternatives } from './scoring.js';
 import { typeOf } from './data/trains.js';
 import { affectsWindow } from './mvgTicker.js';
+import { exitSideBadge } from './render.js';
 
 const REFRESH_MS = 30_000;
 
@@ -81,8 +82,8 @@ const NOTIFY_KEY = 'train-maxxing:notify';
  *
  * Jede Minute zu melden wäre Lärm: bei einer Verspätung, die langsam
  * anwächst, klingelte das Telefon im Halbminutentakt. Gemeldet wird deshalb
- * erst ab fünf Minuten und danach nur, wenn die nächste Fünferstufe
- * erreicht ist.
+ * erst ab fünf Minuten und danach, sobald sie sich um mindestens fünf
+ * Minuten geändert hat - nach oben wie nach unten (+5, +12, wieder +3).
  */
 const DELAY_STEP_MIN = 5;
 
@@ -230,6 +231,8 @@ export class LiveTracker {
     this.taktFor = null;     // zu welchem risk.key die Tafel gefragt wurde
     this.taktNext = null;    // nächste Fahrt derselben Linie, siehe loadTakt()
     this.optionsLoading = false;
+    /** Frühere Wege bei aufgehobener Zugbindung - siehe loadChoiceOptions(). */
+    this.choice = null;      // {key, anchor, options, loading}
     /** Liefert Klasse, Abos und Verkehrsmittel für Folgeabfragen. */
     this.context = () => ({ travelClass: 2, discounts: [], products: [] });
     /** Wird gerufen, wenn sich der Zustand ändert (für die Buttons in der Liste). */
@@ -971,6 +974,7 @@ ${url.href}`);
     this.optionsFor = null;
     this.taktFor = null;
     this.taktNext = null;
+    this.choice = null;
     this.updatedAt = null;
     this.error = null;
     this.alerted = new Map();
@@ -1129,6 +1133,7 @@ ${url.href}`);
     // aufgefangen wird, steht erst fest, wenn die Tafel geantwortet hat -
     // siehe collectAlerts().
     Promise.allSettled([this.loadOptions(), this.loadMvgMessages()])
+      .then(() => this.loadChoiceOptions())
       .then(() => {
         if (!this.journey) return;
         this.render();
@@ -1279,14 +1284,17 @@ ${url.href}`);
       if (LiveTracker.isCancelled(entry)) return;   // steht schon als Ausfall da
       const label = trainLabel(entry.leg);
 
-      const delay = LiveTracker.liveDelay(entry);
-      if (delay >= DELAY_STEP_MIN) {
-        const stufe = Math.floor(delay / DELAY_STEP_MIN) * DELAY_STEP_MIN;
-        const ankunft = LiveTracker.legTime(entry, 'arrival');
+      // VERSPÄTUNG ALS ÄNDERUNG, wie in PushWatch.php: gemeldet wird, sobald
+      // sie um DELAY_STEP_MIN vom zuletzt Gemeldeten abweicht - auch wenn der
+      // Zug aufholt. Ohne Echtzeit gibt es nichts zu melden.
+      const ankunft = LiveTracker.legTime(entry, 'arrival');
+      const delay = Math.max(0, LiveTracker.liveDelay(entry) || 0);
+      if (ankunft?.live || entry.data) {
         out.push({
           key: `delay|${i}|${entry.leg.from?.id}|${entry.leg.trainNumber || label}`,
-          level: stufe,
-          title: `${label}: +${delay} min`,
+          level: delay,
+          change: true,
+          title: delay > 0 ? `${label}: +${delay} min` : `${label}: wieder pünktlich`,
           body: ankunft
             ? `Ankunft ${entry.leg.to?.name} jetzt ${fmtTime(new Date(ankunft.at).toISOString())}.`
             : `${label} ist ${delay} Minuten verspätet.`,
@@ -1326,7 +1334,8 @@ ${url.href}`);
 
     for (const a of alerts) {
       const vorher = this.alerted.get(a.key);
-      if (vorher != null && vorher >= a.level) continue;
+      if (a.change ? Math.abs(a.level - (vorher ?? 0)) < DELAY_STEP_MIN
+        : vorher != null && vorher >= a.level) continue;
       this.alerted.set(a.key, a.level);
       LiveTracker.showNotification(a.title, a.body, a.key.split('|')[0]);
     }
@@ -1454,6 +1463,17 @@ ${url.href}`);
         'Die Zugbindung ist aufgehoben: mit Sparpreis oder Super Sparpreis darfst du '
         + 'einen anderen Zug zum selben Ziel nehmen'
         + (r.national ? ' (DB, ab 20 Minuten erwarteter Verspätung).' : ' (DB, international ab 60 Minuten).')));
+    }
+    const c = r.trainChoice ? this.choice : null;
+    if (c?.loading) {
+      box.append(el('p', 'live__risk-note', `Suche frühere Wege ab ${c.anchor.station?.name || 'dem nächsten Halt'} …`));
+    } else if (c?.options?.length) {
+      box.append(el('p', 'live__risk-note', c.anchor.stop
+        ? `Früher ans Ziel - umsteigen in ${c.anchor.station.name}:`
+        : `Früher ans Ziel ab ${c.anchor.station?.name}:`));
+      const list = el('div', 'live__options');
+      for (const opt of c.options) list.append(this.renderOption(opt, () => this.switchToChoice(opt)));
+      box.append(list);
     }
     if (r.share) {
       box.append(el('p', 'live__rights-text',
@@ -1786,6 +1806,150 @@ ${url.href}`);
     if (cut < 0) return;
 
     const merged = spliceJourney(this.journey, cut, option);
+    const wasGps = this.gps;
+    this.start(merged);
+    if (wasGps) this.startGps();
+  }
+
+  // -------------------------------------------------------------------
+  // Zugbindung aufgehoben: früher ans Ziel
+  // -------------------------------------------------------------------
+
+  /**
+   * Wo kann man gerade auf einen anderen Zug wechseln?
+   *
+   * Noch nicht eingestiegen: am Einstieg, ab jetzt. Im Zug: am nächsten
+   * Halt, der noch kommt - von dort findet die Suche auch die Wege, bei
+   * denen man früher aussteigt, statt am Umsteigebahnhof eine Dreiviertel-
+   * stunde zu warten. Bleibt bis zum Ausstieg kein Halt, dann der Ausstieg.
+   *
+   * @returns {?{station:object, at:number, cut:number, stop:?object, entry:object}}
+   *   cut: Index in journey.legs, ab dem ersetzt wird; stop: Zwischenhalt,
+   *   an dem der laufende Abschnitt endet (null = ganzer Abschnitt bleibt
+   *   bzw. fällt weg)
+   */
+  choiceAnchor() {
+    const now = Date.now();
+    const legs = this.journey?.legs || [];
+    for (const entry of this.legs) {
+      const an = LiveTracker.legTime(entry, 'arrival');
+      if (!an || an.at <= now) continue;
+      const cut = legs.indexOf(entry.leg);
+      if (cut < 0) return null;
+      const ab = LiveTracker.legTime(entry, 'departure');
+      if (!ab || ab.at > now) {
+        return { station: entry.leg.from, at: now, cut, stop: null, entry };
+      }
+      const alle = entry.data?.stops || [];
+      const [von, bis] = LiveTracker.ownSection(entry.leg, alle);
+      if (von >= 0) {
+        for (let k = von + 1; k < bis; k++) {
+          const h = alle[k];
+          if (h.cancelled || !h.id) continue;
+          const t = Date.parse(h.departureReal || h.departure || '');
+          if (Number.isFinite(t) && t > now + 2 * 60_000) {
+            return { station: { id: h.id, name: h.name, lat: h.lat, lon: h.lon }, at: t, cut, stop: h, entry };
+          }
+        }
+      }
+      return { station: entry.leg.to, at: an.at + 60_000, cut: cut + 1, stop: null, entry };
+    }
+    return null;
+  }
+
+  /** Wann ist man nach heutigem Stand am Ziel? Infinity, wenn so gar nicht. */
+  expectedArrival() {
+    const r = this.risk;
+    if (r && (r.status === 'missed' || r.status === 'cancelled')) {
+      const opts = this.optionsFor === r.key ? (this.options || []) : [];
+      const t = opts.map((o) => Date.parse(o.arrivalReal || o.arrival || '')).filter(Number.isFinite);
+      return t.length ? Math.min(...t) : Infinity;
+    }
+    const ziel = this.legs[this.legs.length - 1];
+    return ziel ? (LiveTracker.legTime(ziel, 'arrival')?.at ?? Infinity) : Infinity;
+  }
+
+  /**
+   * Ist die Zugbindung aufgehoben, darf man jeden Zug nehmen. Dann suchen
+   * wir ab dem nächsten Halt nach Wegen, die FRÜHER ankommen als der
+   * gebuchte - vorher stand nur der Satz, dass man dürfte.
+   */
+  async loadChoiceOptions() {
+    if (!this.journey || !this.rights()?.trainChoice) { this.choice = null; return; }
+    const anker = this.choiceAnchor();
+    const trains = LiveTracker.trackableLegs(this.journey);
+    const dest = trains[trains.length - 1]?.to?.id;
+    if (!anker?.station?.id || !dest || String(anker.station.id) === String(dest)) { this.choice = null; return; }
+
+    const key = `${anker.station.id}|${Math.round(anker.at / 300_000)}`;
+    if (this.choice?.key === key) return;
+    this.choice = { key, anchor: anker, options: [], loading: true };
+    this.render();
+
+    const at = new Date(anker.at);
+    const p = (n) => String(n).padStart(2, '0');
+    const ctx = this.context();
+    let liste = [];
+    try {
+      const res = await api.nextConnection({
+        from: anker.station.id,
+        to: dest,
+        date: `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`,
+        time: `${p(at.getHours())}:${p(at.getMinutes())}`,
+        travelClass: ctx.travelClass,
+        discounts: ctx.discounts,
+        products: ctx.products,
+        limit: 4,
+      });
+      liste = res.connections || [];
+    } catch { /* dann eben keine */ }
+    if (this.choice?.key !== key) return;
+
+    // Nur was wirklich früher da ist - fünf Minuten müssen es schon sein.
+    const bisher = this.expectedArrival();
+    const schon = new Set((this.options || []).map((o) => `${(o.departure || '').slice(0, 16)}|${(o.trains || []).join(',')}`));
+    this.choice.options = mergeAlternatives(liste, 4).filter((o) => {
+      const an = Date.parse(o.arrivalReal || o.arrival || '');
+      return Number.isFinite(an) && an <= bisher - 5 * 60_000
+        && !schon.has(`${(o.departure || '').slice(0, 16)}|${(o.trains || []).join(',')}`);
+    }).slice(0, 3);
+    this.choice.loading = false;
+    this.render();
+  }
+
+  /**
+   * Einen früheren Weg übernehmen. Steigt man unterwegs um, endet der
+   * laufende Abschnitt am Wechselhalt; ist der erste Zug der Alternative
+   * derselbe, in dem man sitzt, wird er nur verlängert.
+   */
+  switchToChoice(option) {
+    const a = this.choice?.anchor;
+    if (!this.journey || !a) return;
+    let journey = this.journey;
+    let cut = a.cut;
+    const legs = [...(journey.legs || [])];
+    const erster = (option.legs || [])[0];
+    const gleicherZug = a.stop && erster?.mode === 'train'
+      && String(erster.trainNumber || '') !== '' && String(erster.trainNumber) === String(a.entry.leg.trainNumber || '');
+
+    if (a.stop && gleicherZug) {
+      // Sitzen bleiben, dann anders weiter: der Abschnitt beginnt wie gehabt.
+      const verlaengert = { ...erster, from: a.entry.leg.from, departure: a.entry.leg.departure,
+        departureReal: a.entry.leg.departureReal ?? null };
+      option = { ...option, legs: [verlaengert, ...option.legs.slice(1)] };
+    } else if (a.stop) {
+      const h = a.stop;
+      legs[a.cut] = {
+        ...a.entry.leg,
+        to: { ...a.entry.leg.to, id: h.id, name: h.name, lat: h.lat, lon: h.lon, platform: h.platform || null },
+        arrival: h.arrival || h.departure,
+        arrivalReal: h.arrivalReal ?? null,
+        geometry: undefined,
+      };
+      journey = { ...journey, legs };
+      cut = a.cut + 1;
+    }
+    const merged = spliceJourney(journey, cut, option);
     const wasGps = this.gps;
     this.start(merged);
     if (wasGps) this.startGps();
@@ -2341,8 +2505,8 @@ ${url.href}`);
     if (this.notify) {
       let text;
       if (this.push?.on && this.push?.running) {
-        text = 'Auch bei gesperrtem Bildschirm: Umstieg 5 Min vorher (Nahverkehr 2), Ankunft, '
-          + 'Verspätung, Gleiswechsel, Ausfall.';
+        text = 'Auch bei gesperrtem Bildschirm: Abfahrt 15 Min vorher, Umstieg 5 Min vorher (Nahverkehr 2), '
+          + 'Ankunft, Verspätung (sobald sie sich um 5 Min ändert), Gleiswechsel, Ausfall.';
       } else if (this.push?.on) {
         text = 'Hinweise vorerst nur, solange diese Seite offen ist — der Server-Takt für den '
           + 'gesperrten Bildschirm läuft gerade nicht.';
@@ -2408,7 +2572,7 @@ ${url.href}`);
   }
 
   /** Eine Alternative als anklickbarer Vorschlag. */
-  renderOption(opt) {
+  renderOption(opt, take = () => this.switchTo(opt)) {
     const btn = el('button', 'live__option');
     btn.type = 'button';
 
@@ -2437,7 +2601,7 @@ ${url.href}`);
     }
 
     btn.append(el('span', 'live__option-take', 'übernehmen'));
-    btn.addEventListener('click', () => this.switchTo(opt));
+    btn.addEventListener('click', take);
     return btn;
   }
 
@@ -2675,6 +2839,17 @@ ${url.href}`);
         }
         zeiten.append(z);
       };
+      // EINSTIEG AB: Am Einstieg zählt sonst nur die Abfahrt. Steht der Zug
+      // dort schon vorher (Ankunft vor Abfahrt), steht darüber, ab wann man
+      // einsteigen kann - mit Echtzeit, wenn es eine gibt.
+      if (i === 0 && slice.length > 1 && s.arrival) {
+        const an = Date.parse(s.arrivalReal || s.arrival);
+        const ab = Date.parse(s.departureReal || s.departure || '');
+        if (Number.isFinite(an) && Number.isFinite(ab) && ab - an >= 60000) {
+          zeile('Einstieg ab', s.arrival, s.arrivalReal);
+          zeiten.lastElementChild?.classList.add('live__stop-tline--board');
+        }
+      }
       if (i > 0) zeile('an', s.arrival, s.arrivalReal);
       if (i < slice.length - 1 || slice.length === 1) zeile('ab', s.departure, s.departureReal);
       if (!zeiten.childElementCount) zeiten.append(el('span', 'live__stop-time', '--:--'));
@@ -2689,6 +2864,14 @@ ${url.href}`);
       if (s.cancelled) name.append(el('span', 'live__stop-badge is-bad', 'entfällt'));
       li.append(name);
       if (s.platform) li.append(el('span', 'live__stop-platform', `Gl. ${s.platform}`));
+      // Ausstiegsseite am eigenen Ausstieg - nur für das Gleis, für das sie
+      // berechnet wurde; nach einem Gleiswechsel stimmt sie nicht mehr.
+      const geplant = String(leg.to?.platformReal || leg.to?.platform || '');
+      if (i === slice.length - 1 && slice.length > 1 && leg.to?.exitSide
+        && (!s.platform || String(s.platform) === geplant)) {
+        const b = exitSideBadge(leg.to);
+        if (b) li.append(b);
+      }
       list.append(li);
     });
     return list;
