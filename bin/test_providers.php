@@ -589,20 +589,29 @@ $reise = ['id' => 'x', 'legs' => [
 $legs = PushWatch::normalize($reise);
 $schluesselVon = static fn(array $ev): array => array_column($ev, 'key');
 pruefe('Namen wie in der App', array_column($legs, 'label'), ['ICE 522', 'RE10']);
-pruefe('09:52: Abfahrt in 8 Min (Fernverkehr: 10 Min vorher)', array_map(static fn($e) => $e['title'], PushWatch::events($legs, $t('09:52'))), ['Abfahrt in 8 Min']);
-pruefe('09:49: noch nichts', PushWatch::events($legs, $t('09:49')), []);
+pruefe('09:52: Abfahrt in 8 Min', array_map(static fn($e) => $e['title'], PushWatch::events($legs, $t('09:52'))), ['Abfahrt in 8 Min']);
+pruefe('09:45: Abfahrt in 15 Min (15 Min vorher)', array_map(static fn($e) => $e['title'], PushWatch::events($legs, $t('09:45'))), ['Abfahrt in 15 Min']);
+pruefe('09:44: noch nichts', PushWatch::events($legs, $t('09:44')), []);
 pruefe('10:57: Umstieg noch nicht (ICE: 5 Min vorher)', $schluesselVon(PushWatch::events($legs, $t('10:57'))), []);
 $um = PushWatch::events($legs, $t('10:58'));
 pruefe('10:58: Umstieg in 5 Min, mit Gleis und Anschluss', [$um[0]['title'] ?? null, str_contains($um[0]['body'] ?? '', 'RE10 nach Bamberg um 11:15 · Gl. 9 (12 Min zum Umsteigen)')],
     ['Umstieg in 5 Min: Nürnberg Hbf', true]);
 pruefe('Nahverkehr am Ziel: 2 Min vorher', [PushWatch::events($legs, $t('11:52')), PushWatch::events($legs, $t('11:53'))[0]['title'] ?? null],
     [[], 'Ankunft in 2 Min: Bamberg']);
+$mitSeite = $legs;
+$mitSeite[1]['exitSide'] = 'rechts';
+pruefe('Ankunft mit Ausstiegsseite', PushWatch::events($mitSeite, $t('11:53'))[0]['body'] ?? null, '11:55 · Gl. 3 · Ausstieg rechts');
 pruefe('Fünf-Minuten-Cron: Erinnerung darf 4 Min früher', $schluesselVon(PushWatch::events($legs, $t('10:54'), 240)), ['umstieg|0']);
 
 $spaet = $legs;
 $spaet[0]['arrReal'] = $t('11:14');
 $ev = PushWatch::events($spaet, $t('10:30'));
-pruefe('+11 Min: Verspätung Stufe 10, Anschluss knapp', array_map(static fn($e) => [$e['key'], $e['level']], $ev), [['delay|0', 10], ['risk|0', 1]]);
+pruefe('+11 Min: Verspätung 11 als Änderung, Anschluss knapp', array_map(static fn($e) => [$e['key'], $e['level'], $e['change']], $ev), [['delay|0', 11, true], ['risk|0', 1, false]]);
+$d = static fn(int $v): array => ['key' => 'delay|0', 'level' => $v, 'change' => true];
+pruefe('Verspätung: +4 ohne Vorgeschichte nicht, +5 schon', [PushWatch::isNew($d(4), null), PushWatch::isNew($d(5), null)], [false, true]);
+pruefe('Verspätung: von +10 auf +14 nicht, auf +15 und zurück auf +5 schon', [PushWatch::isNew($d(14), 10), PushWatch::isNew($d(15), 10), PushWatch::isNew($d(5), 10)], [false, true, true]);
+pruefe('Verspätung: von +8 wieder pünktlich wird gemeldet', PushWatch::isNew($d(0), 8), true);
+pruefe('Störung: gleiche Stufe nicht noch einmal', [PushWatch::isNew(['level' => 1], 1), PushWatch::isNew(['level' => 2], 1)], [false, true]);
 $spaet[0]['arrReal'] = $t('11:17');
 $ev = PushWatch::events($spaet, $t('10:30'));
 pruefe('+14 Min: Anschluss weg', array_values(array_filter(array_map(static fn($e) => $e['key'] === 'risk|0' ? [$e['title'], $e['level']] : null, $ev)))[0] ?? null, ['Anschluss weg', 2]);
@@ -643,9 +652,13 @@ pruefe('erster Takt: Umstieg ja, die schon bekannte Verspätung nicht', $gesende
 $gesendet = [];
 $watch->tick($echtzeit, $senden, $t('11:06'));
 pruefe('zweiter Takt: nichts doppelt', $gesendet, []);
-$lage = ['arrReal' => $t('11:14')];     // +11 -> Stufe 10, Anschluss knapp
+$lage = ['arrReal' => $t('11:14')];     // +11: nur 4 Min mehr als die bekannten +7, Anschluss knapp
 $watch->tick($echtzeit, $senden, $t('11:07'));
-pruefe('neue Stufe: Verspätung und knapper Anschluss', $gesendet, ['ICE 522: +11 Min', 'Anschluss wird knapp']);
+pruefe('+7 -> +11: Anschluss knapp, die Verspätung noch nicht', $gesendet, ['Anschluss wird knapp']);
+$gesendet = [];
+$lage = ['arrReal' => $t('11:08')];     // +5: zwei Minuten aufgeholt seit den gemeldeten +7 - nichts
+$watch->tick($echtzeit, $senden, $t('11:07'));
+pruefe('+7 -> +5: zu wenig für eine Meldung', $gesendet, []);
 $weg = static fn(array $sub, array $m): array => ['ok' => false, 'gone' => true];
 $lage = ['arrReal' => $t('11:20')];
 $watch->tick($echtzeit, $weg, $t('11:08'));
@@ -1223,7 +1236,12 @@ pruefe('Pasing: abgenommen, also auch ohne Prüfmodus', $pasing->route('2', '9')
 $zh = StationWalks::load($wd, '8503000');
 $w = $zh->route('4', '16', true);
 pruefe('Zürich 4 -> 16: an den Bahnsteigköpfen entlang, unter 200 m', $w !== null && $w['meters'] < 200, true);
-pruefe('Zürich: Gleise unter der Halle noch nicht im Netz', $zh->route('8', '33', true), null);
+$w = $zh->route('8', '33');
+pruefe('Zürich 8 -> 33 (Löwenstrasse): über die Passage, unter 200 m, in Erprobung', [$w !== null && $w['meters'] < 200, $w['trial'] ?? null], [true, true]);
+$w = $zh->route('16', '41');
+pruefe('Zürich 16 -> 41 (Museumstrasse): unter 150 m', $w !== null && $w['meters'] < 150, true);
+$w = $zh->route('31', '43');
+pruefe('Zürich 31 -> 43: unter 250 m', $w !== null && $w['meters'] < 250, true);
 
 // ---------------------------------------------------------------------
 echo "\nWegenetze - kein Umweg über 700 m in irgendeinem Bahnhof\n";
