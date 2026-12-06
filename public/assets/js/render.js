@@ -517,7 +517,11 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
     right.append(el('div', 'journey__price-label', 'kein Preis'));
   }
 
-  head.append(left, right);
+  // KOMPAKT (gemerkte Reise unter "Reisen"): ohne Preis. Gebucht ist meist
+  // schon, und der Preis von damals stimmt heute ohnehin nicht mehr - wer
+  // neu kaufen will, hat "Neu suchen".
+  if (liveCtl?.compact) head.append(left);
+  else head.append(left, right);
   card.append(head);
 
   // --- Badges ---
@@ -796,8 +800,19 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
     aktionen.append(back);
   }
   // Merken: die Verbindung unter "Reisen" ablegen - für die Fahrt am
-  // Freitag, die man am Dienstag aussucht. Siehe trips.js.
-  if (liveCtl?.toggleSave) {
+  // Freitag, die man am Dienstag aussucht. Siehe trips.js. Unter "Reisen"
+  // selbst ein schlichtes ✕ statt "★ Gemerkt": dort ist alles gemerkt.
+  if (liveCtl?.compact && liveCtl?.toggleSave) {
+    const weg = el('button', 'live-btn trip__remove', '✕');
+    weg.type = 'button';
+    weg.title = 'Aus „Reisen" entfernen';
+    weg.setAttribute('aria-label', 'Aus „Reisen" entfernen');
+    weg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      liveCtl.toggleSave(j);
+    });
+    aktionen.append(weg);
+  } else if (liveCtl?.toggleSave) {
     const gemerkt = liveCtl.isSaved(j);
     const merk = el('button', 'live-btn save-btn' + (gemerkt ? ' is-on' : ''), gemerkt ? '★ Gemerkt' : '☆ Merken');
     merk.type = 'button';
@@ -848,11 +863,12 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   card.append(details);
 
   // --- Alle Tarife der DB ---
-  const fares = renderFares(j, state, liveCtl);
+  // Kompakt (Reisen): keine Tarife, kein Buchen - siehe oben beim Preis.
+  const fares = liveCtl?.compact ? null : renderFares(j, state, liveCtl);
   if (fares) card.append(fares);
 
   // --- Schweizer Teil: Preis der SBB-Preisauskunft ---
-  const chFares = renderSwissFare(j, state, liveCtl);
+  const chFares = liveCtl?.compact ? null : renderSwissFare(j, state, liveCtl);
   if (chFares) card.append(chFares);
 
   // --- Buchen: Shops der berührten Länder, Startland zuerst ---
@@ -861,7 +877,7 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   // nicht weiter.
   const stadt = (j.legs || []).filter((l) => l.mode === 'train')
     .every((l) => ['U', 'S', 'Tram', 'Bus'].includes(typeOf(l)?.label));
-  const shops = stadt ? [] : j.shops || [];
+  const shops = stadt || liveCtl?.compact ? [] : j.shops || [];
   if (shops.length > 0) {
     const box = el('div', 'shops');
     box.append(el('span', 'shops__label', 'Buchen bei'));
