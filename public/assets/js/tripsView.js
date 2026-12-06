@@ -34,6 +34,9 @@ const ALL_RUNS_BEFORE_MS = 3 * 3600_000;
 /** So viele Hinweise stehen sofort da, der Rest ist einen Tipp entfernt. */
 const ALERTS_VISIBLE = 4;
 
+/** Meldungen, die eine Verspätung oder einen Ausfall begründen. */
+const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|\btiere?\b|baum|oberleitung/iu;
+
 /**
  * Was ist an einer gemerkten Reise gerade wichtig? Aus den nachgeladenen
  * Zugläufen: Ausfall, Umstieg geplatzt oder knapp, Gleiswechsel am Einstieg,
@@ -53,23 +56,35 @@ function tripAlerts(journey, runs) {
     if (Number.isFinite(an) && an < jetzt) return; // liegt hinter einem
     const label = trainLabel(leg);
     const entry = { leg, data: run };
-    if (LiveTracker.isCancelled(entry)) {
-      out.push({ level: 3, text: `${label} fällt aus (ab ${leg.from?.name || '?'})` });
-      return;
-    }
-    const delay = run.hasRealtime ? LiveTracker.liveDelay(entry) : null;
-    if (delay >= 5) out.push({ level: 2, text: `${label}: +${delay} min` });
-    const gleis = LiveTracker.platformChange(entry);
-    if (gleis) out.push({ level: 2, text: `${label} in ${leg.from?.name}: Gleis ${gleis.now} statt ${gleis.planned}` });
 
     // Meldungen nur, wenn sie den eigenen Abschnitt betreffen - wie in der
     // Live-Verfolgung (renderLeg in live.js).
     const [von, bis] = LiveTracker.ownSection(leg, run.stops || []);
+    const meldungen = [];
     for (const m of run.messages || []) {
       const text = typeof m === 'string' ? m : m?.text;
       if (!text) continue;
       if (von >= 0 && typeof m === 'object' && Number.isInteger(m.from) && Number.isInteger(m.to)
         && (Math.max(m.from, m.to) < von || Math.min(m.from, m.to) > bis)) continue;
+      meldungen.push(text);
+    }
+    // Der Grund steht direkt bei Ausfall oder Verspätung, statt als eigene
+    // Zeile weiter unten - dieselbe Auswahl wie recordRunDelay() in api/index.php.
+    const grund = meldungen.find((t) => GRUND_RE.test(t)) || null;
+    const mitGrund = (t) => (grund ? `${t} – ${grund}` : t);
+
+    if (LiveTracker.isCancelled(entry)) {
+      out.push({ level: 3, text: mitGrund(`${label} fällt aus (ab ${leg.from?.name || '?'})`) });
+      return;
+    }
+    const delay = run.hasRealtime ? LiveTracker.liveDelay(entry) : null;
+    const grundGenannt = delay >= 5 && grund;
+    if (delay >= 5) out.push({ level: 2, text: mitGrund(`${label}: +${delay} min`) });
+    const gleis = LiveTracker.platformChange(entry);
+    if (gleis) out.push({ level: 2, text: `${label} in ${leg.from?.name}: Gleis ${gleis.now} statt ${gleis.planned}` });
+
+    for (const text of meldungen) {
+      if (grundGenannt && text === grund) continue;
       out.push({ level: 1, text: `${label}: ${text}` });
     }
 
