@@ -32,6 +32,7 @@ require $lib . '/Text.php';
 require $lib . '/Walks.php';
 require $lib . '/Products.php';
 require $lib . '/Fares.php';
+require $lib . '/GbFares.php';
 require $lib . '/Providers/OebbHafas.php';
 require $lib . '/Providers/DbVendo.php';
 require $lib . '/Providers/Mvg.php';
@@ -1693,6 +1694,28 @@ pruefe('GB: Halte vor dem Einstieg über Mitternacht zurück, Start ohne Ankunft
 pruefe('GB: Grund eines Halts davor kommt zu den Meldungen, Ausstieg fehlt: nichts',
     [$dLauf['messages'], GreatBritainDarwin::parseService($mitDavor, $hit, $kgx, strtotime('2026-12-10T00:10:00Z'), 0)],
     [[['text' => 'This service has been delayed by a fault on this train']], null]);
+// Britische Preise aus einem kleinen Auszug, wie ihn import_gb_fares.php schreibt:
+// Kings Cross (6121) gehört zu London Terminals (1072); ein Preis gilt nur
+// über Greater Anglia, einer über beliebige Route.
+$gfDir = sys_get_temp_dir() . '/tm-gbf-' . getmypid();
+@mkdir($gfDir);
+file_put_contents("$gfDir/_stations.json", json_encode(['KGX' => ['6121', '1072'], 'CBG' => ['7022'], 'EUS' => ['1444', '1072']]));
+file_put_contents("$gfDir/_meta.json", json_encode(['generated' => '2026-12-09T20:00:00+01:00',
+    'tickets' => [['name' => 'Off-Peak Day Single', 'class' => 2, 'return' => false], ['name' => 'Anytime Day Single', 'class' => 2, 'return' => false]],
+    'routes' => ['00020' => 'Greater Ang Only']]));
+file_put_contents("$gfDir/1072.json", json_encode(['7022' => [[0, 2740, '00020'], [1, 2940, '00020', 3190]]]));
+file_put_contents("$gfDir/6121.json", json_encode(['7022' => [[1, 3300]]]));
+$gf = new GbFares($gfDir);
+$kc = $gf->prices('KGX', 'CBG');
+pruefe('GB-Preise: Gruppe London Terminals zählt, günstigster je Fahrkarte, Route und freie Route daneben',
+    array_map(fn($f) => [$f['name'], $f['amount'], $f['route'], $f['anyPermitted']], $kc),
+    [['Off-Peak Day Single', 27.4, 'Greater Ang Only', null], ['Anytime Day Single', 29.4, 'Greater Ang Only', 31.9]]);
+pruefe('GB-Preise: unbekannter Bahnhof oder gleicher Bahnhof: nichts, Stand der Daten',
+    [$gf->prices('KGX', 'XXX'), $gf->prices('KGX', 'KGX'), $gf->generated(), (new GbFares($gfDir . '/fehlt'))->isAvailable()],
+    [[], [], '2026-12-09T20:00:00+01:00', false]);
+array_map('unlink', glob("$gfDir/*.json"));
+@rmdir($gfDir);
+
 $gbOhne = new GreatBritainDarwin(new Http(5), ['api_key' => '']);
 pruefe('GB: ohne Schlüssel nicht eingerichtet', $gbOhne->isConfigured(), false);
 
