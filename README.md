@@ -109,6 +109,39 @@ Das schreibt `public/api/data/delfi/` (`walks/`, `platforms/`, `meta.json`
 mit Gültigkeit). Bei jedem neuen DELFI-Stand wiederholen, spätestens zum Ende
 der Gültigkeit. Fehlt der Ordner, tut `DelfiData` nichts.
 
+### Britische Preise (Tarifdaten der Rail Delivery Group)
+
+Aus dem Rail Data Marketplace, Produkt „Fares - Full Refresh - Weekly“
+(kostenlos). Die ZIP (50 MB, entpackt 300 MB, RSP-Format) lokal umwandeln
+und nur das Ergebnis hochladen:
+
+```bash
+php bin/import_gb_fares.php ~/Downloads/fares_full.zip
+```
+
+Das schreibt `public/api/data/gb_fares/` (rund 45 MB in 4.000 Dateien, je
+Tarifpunkt eine), dauert wenige Sekunden und gehört wie DELFI nicht ins
+Repository. Jede Woche mit der neuen Datei wiederholen. Fehlt der Ordner,
+sagt `?action=gbfare`, dass keine Preise eingespielt sind.
+
+- **Was:** Fahrkarten vom Automaten: Anytime, Off-Peak, Super Off-Peak (je
+  auch als Day), einfach und hin und zurück, 1. und 2. Klasse. Keine
+  Advance-, Gruppen-, Travelcard- oder Railcard-Preise.
+- **Wie:** Ein Preis gilt von Tarifpunkt zu Tarifpunkt. Ein Bahnhof gehört zu
+  mehreren: zu sich, zu Gruppen (London Kings Cross zu „London Terminals“)
+  und zu Clustern. Je Fahrkarte zählt der günstigste Preis. Schreibt er eine
+  Route vor („Greater Ang Only“), zeigt die App als Hauptpreis den über
+  beliebige Route und den gebundenen daneben.
+- **In der App:** aufklappbar unter der Verbindung, „Preise von National
+  Rail“ bzw. „Preis für den britischen Teil“ (`?action=gbfare&from=lat,lon&to=lat,lon`).
+  Der Preis der Verbindung oben bleibt die Schätzung bzw. der Preis der DB.
+- **Grenzen:** Ob ein Zug als Off-Peak gilt, prüft die App nicht; die
+  Zeitregeln je Strecke sind verwinkelt. Non-Flow-Fares (Sonderpreise
+  außerhalb der Flows) fehlen.
+- **Lizenz:** kostenlos, aber Weitergabe nur „not for commercial gain“.
+  train-maxxing verdient kein Geld; mit Werbung, Bezahlteil oder
+  Provisionslinks dürften diese Preise nicht mehr gezeigt werden.
+
 ### Warum ÖBB HAFAS den Fahrplan liefert und die DB nur die Preise
 
 Nachgemessen für fünf Relationen, jeweils dieselbe Abfrage an beide Quellen:
@@ -211,7 +244,8 @@ in Deutschland von der DB, in Österreich und Liechtenstein von der ÖBB,
 in der Schweiz von der SBB (OJP oder opendata.ch), in Belgien von der SNCB
 über iRail, in Frankreich aus dem offenen Feed der SNCF, in den
 Niederlanden von der NS und in Großbritannien von National Rail (beide mit
-Schlüssel). Echte Preise gibt es nur in DE/AT/CH. Stand der Prüfung
+Schlüssel). Echte Preise gibt es in DE/AT/CH und, aus den Tarifdaten der
+Rail Delivery Group, in Großbritannien. Stand der Prüfung
 je Land, Dezember 2026:
 
 | Land | Quelle | Stand | Echtzeit | Preise |
@@ -221,7 +255,7 @@ je Land, Dezember 2026:
 | **Frankreich** | [GTFS-RT der SNCF](https://transport.data.gouv.fr/datasets?q=sncf) auf transport.data.gouv.fr, offen, ohne Schlüssel, Lizenz ODbL | **eingebaut** (`FranceSncf.php`) | Ist-Zeit je Halt, Ausfälle, ausgelassene Halte; TGV INOUI, OUIGO, Intercités, TER, Lyria, ICE | keine: weder der Feed noch die SNCF-API haben Tarife |
 | **Niederlande** | [NS API Portal](https://apiportal.ns.nl/), Reisinformatie- und Virtual-Train-API | **eingebaut** (`NetherlandsNs.php`), braucht einen Schlüssel | Ist-Zeit je Halt, Gleise und Gleiswechsel, Ausfälle, **GPS-Position** jedes NS-Zuges | nur mit eigenem Vertrag mit NS (`/v3/price`); NS prüft Apps mit Preisen vorher. Deshalb nicht eingebaut |
 | **Dänemark** | [Rejseplanen Labs](https://labs.rejseplanen.dk/), API 2.0 | braucht eine Zugangskennung; 50.000 Aufrufe im Monat gratis, nur nichtkommerziell | möglich | keine offene Tarifquelle |
-| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin, Produkt „Live Departure Board“ (National Rail), kostenlos | **eingebaut** (`GreatBritainDarwin.php`), braucht einen Schlüssel | Ist- und erwartete Zeit je Halt ab dem Einstieg, Gleis am Einstieg, Ausfälle samt Grund; keine Positionen | nein: Tarifdaten (RSP) nur mit Lizenz und als großer Datenimport |
+| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin, Produkt „Live Departure Board“ (National Rail), kostenlos | **eingebaut** (`GreatBritainDarwin.php`), braucht einen Schlüssel | Ist- und erwartete Zeit je Halt, auch vor dem Einstieg, Gleis am Einstieg, Ausfälle samt Grund; keine Positionen | **eingebaut** (`GbFares.php`): Anytime, Off-Peak, Super Off-Peak aus dem wöchentlichen Tarifdatensatz; Weitergabe nur ohne Gewinnabsicht |
 | **Italien** | ViaggiaTreno (Trenitalia) | **nicht eingebaut** | – | – |
 
 **Warum Italien nicht:** Trenitalia hat keine offene Schnittstelle. Die
