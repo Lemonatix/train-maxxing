@@ -41,6 +41,11 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
   Thameslink ab St Pancras. Der Zuglauf zeigt auch die Halte vor dem
   Einstieg mit Ist-Zeiten, und Fahrten über zwei Stunden bleiben bis zum
   Ziel in Echtzeit.
+- **Preise in Großbritannien:** Unter Verbindungen mit britischem Teil
+  stehen aufklappbar die Preise von National Rail: Anytime, Off-Peak und
+  Super Off-Peak, einfach und hin und zurück, etwa London Kings Cross -
+  Cambridge Super Off-Peak Single £25,00. Ist eine Fahrkarte nur über einen
+  Betreiber oder Weg günstiger, steht das daneben.
 
 ### Verbessert
 
