@@ -1638,7 +1638,7 @@ $gbTafel = ['trainServices' => [
     ['std' => '16:54', 'etd' => 'On time', 'platform' => '9', 'operator' => 'Great Northern',
      'destination' => [['locationName' => 'Cambridge', 'crs' => 'CBG']],
      'subsequentCallingPoints' => [['callingPoint' => [
-         ['locationName' => 'Hitchin', 'crs' => 'HIT', 'st' => '17:23', 'at' => '17:30'],
+         ['locationName' => 'Hitchin', 'crs' => 'HIT', 'st' => '17:23', 'at' => '17:30', 'delayReason' => 'This service has been delayed by a speed restriction'],
          ['locationName' => 'Royston', 'crs' => 'RYS', 'st' => '17:42', 'et' => '17:48'],
          ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => '18:06', 'et' => '18:09'],
          ['locationName' => 'Cambridge North', 'crs' => 'CMB', 'st' => '18:12', 'et' => 'Delayed']]]]],
@@ -1654,12 +1654,15 @@ pruefe('GB: Zug über die Planabfahrt, Halte bis zum Ausstieg, Gleis am Einstieg
     [array_column($gbLauf['stops'], 'id'), $gbLauf['stops'][0]['platform'], $gbLauf['stops'][0]['delay'], $gbLauf['realtimeSource']],
     [['KGX', 'HIT', 'RYS', 'CBG'], '9', 0, 'National Rail']);
 pruefe('GB: Ist- und erwartete Zeit, Verspätung am nächsten Halt, Ausstieg ohne Abfahrt',
-    [$gbLauf['stops'][1]['arrivalReal'], $gbLauf['stops'][2]['departureReal'], $gbLauf['stops'][3]['departure'], $gbLauf['delay']],
-    ['2026-12-09T17:30:00+00:00', '2026-12-09T17:48:00+00:00', null, 6]);
+    [$gbLauf['stops'][1]['arrivalReal'], $gbLauf['stops'][2]['departureReal'], $gbLauf['stops'][3]['departure'], $gbLauf['delay'], $gbLauf['messages']],
+    ['2026-12-09T17:30:00+00:00', '2026-12-09T17:48:00+00:00', null, 6, [['text' => 'This service has been delayed by a speed restriction']]]);
 $gbAus = GreatBritainDarwin::parseBoard($gbTafel, $kgx, $cbg, strtotime('2026-12-09T16:48:00Z'), strtotime('2026-12-09T17:00:00Z'));
 pruefe('GB: Ausfall mit Grund',
-    [$gbAus['cancelled'], $gbAus['stops'][1]['cancelled'], $gbAus['remark']],
-    [true, true, 'This service has been cancelled because of a shortage of train crew']);
+    [$gbAus['cancelled'], $gbAus['stops'][1]['cancelled'], $gbAus['messages']],
+    [true, true, [['text' => 'This service has been cancelled because of a shortage of train crew']]]);
+pruefe('GB: eine Minute daneben (Zwischenhalt anders gerundet) passt noch, Planzeit von Darwin',
+    GreatBritainDarwin::parseBoard($gbTafel, $kgx, $cbg, strtotime('2026-12-09T16:53:00Z'), 0)['stops'][0]['departure'] ?? null,
+    '2026-12-09T16:54:00+00:00');
 pruefe('GB: fremde Planabfahrt oder Ziel nicht angefahren: kein Treffer',
     [GreatBritainDarwin::parseBoard($gbTafel, $kgx, $cbg, strtotime('2026-12-09T17:00:00Z'), 0),
      GreatBritainDarwin::parseBoard($gbTafel, $kgx, GreatBritainDarwin::nearestStation(51.901648, -0.207058), strtotime('2026-12-09T16:54:00Z'), 0)],
