@@ -458,6 +458,8 @@ function setupTabs() {
         loadPlatforms,
         loadOffers,
         loadSwissFare,
+        loadBritishFare,
+    loadBritishFare,
         loadWeather,
         loadSequence,
         canRun,
@@ -1028,6 +1030,7 @@ function drawTripTabs() {
     loadPlatforms,
     loadOffers,
     loadSwissFare,
+    loadBritishFare,
     loadWeather,
     loadSequence,
     canRun,
@@ -1903,6 +1906,7 @@ function draw() {
     loadPlatforms,
     loadOffers,
     loadSwissFare,
+    loadBritishFare,
     loadWeather,
     loadSequence,
     canRun,
@@ -2493,6 +2497,23 @@ function loadSwissFare(teil) {
     }));
   }
   return swissFareCache.get(key);
+}
+
+/** Britische Preise je Abschnitt - aus Dateien auf dem Server, eine Abfrage je Aufklappen. */
+const britishFareCache = new Map();
+
+function loadBritishFare(teil) {
+  const key = [teil.from, teil.to].join('|');
+  if (!britishFareCache.has(key)) {
+    britishFareCache.set(key, api.britishFare(teil).then((res) => {
+      if (!(res?.fares?.length)) britishFareCache.delete(key);
+      return res;
+    }).catch((err) => {
+      britishFareCache.delete(key);
+      throw err;
+    }));
+  }
+  return britishFareCache.get(key);
 }
 
 function loadOffers(journey) {
