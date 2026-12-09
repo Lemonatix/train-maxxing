@@ -628,6 +628,27 @@ console.log('\nWagenreihung — Sektoren kurz');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nBritische Preise — der britische Teil');
+
+{
+  const { britishPart } = await import('../public/assets/js/render.js');
+  const halt = (id, name, lat, lon, country) => ({ id, name, lat, lon, country });
+  // Eurostar Brüssel - London, dann Great Northern nach Cambridge.
+  const reise = { legs: [
+    { mode: 'train', departure: 'x', from: halt('8814001', 'Bruxelles-Midi', 50.83, 4.33, 'be'),
+      stops: [{ ...halt('7000270', 'Ebbsfleet', 51.44, 0.32, 'gb'), departure: 'z' }], to: halt('7001424', 'London St Pancras', 51.5318, -0.1267, 'gb') },
+    { mode: 'walk', from: {}, to: {} },
+    { mode: 'train', departure: 'y', from: halt('7001370', 'London Kings Cross', 51.531273, -0.123233, 'gb'),
+      stops: [], to: halt('7000431', 'Cambridge', 52.194076, 0.137499, 'gb') },
+  ] };
+  const teil = britishPart(reise);
+  pruefe('vom ersten britischen Halt mit Abfahrt bis zum letzten, als Lage',
+    [teil?.fromName, teil?.toName, teil?.to, teil?.whole], ['Ebbsfleet', 'Cambridge', '52.194076,0.137499', false]);
+  pruefe('ohne zwei britische Halte: nichts',
+    britishPart({ legs: [{ mode: 'train', departure: 'x', from: halt('8000105', 'Frankfurt', 50.1, 8.6, 'de'), stops: [], to: halt('7001424', 'London St Pancras', 51.53, -0.12, 'gb') }] }), null);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nAbfahrtstafel — Filtergruppen');
 
 {
