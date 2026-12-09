@@ -38,7 +38,8 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
   Marketplace zeigt die Live-Verfolgung auf britischen Abschnitten Ist-
   und erwartete Zeiten von National Rail, das Gleis am Einstieg und
   Ausfälle samt Grund, etwa London Kings Cross - Cambridge oder
-  Thameslink ab St Pancras. Auch Fahrten über zwei Stunden bleiben bis zum
+  Thameslink ab St Pancras. Der Zuglauf zeigt auch die Halte vor dem
+  Einstieg mit Ist-Zeiten, und Fahrten über zwei Stunden bleiben bis zum
   Ziel in Echtzeit.
 
 ### Verbessert
