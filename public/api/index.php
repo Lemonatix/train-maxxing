@@ -1018,7 +1018,8 @@ function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, s
  * beide ohne), die MVG-Tafel schon. Am Einstieg findet sich die Bahn über
  * Linie und Planminute, am Ausstieg über dieselbe Fahrtnummer - ihre
  * Abfahrt dort ist die Ankunft. An einer Endstation fährt sie nicht weiter;
- * dort bleibt das Gleis offen.
+ * dort gilt das Gleis, von dem die Linie danach wieder abfährt, wenn es
+ * eindeutig ist (siehe unten).
  *
  * Nur für die nächsten drei Stunden: weiter reicht die Tafel nicht. Je
  * Haltestelle und 10-Minuten-Fenster eine Tafel (nur U-Bahn), eine Minute
@@ -1120,6 +1121,27 @@ function withMvgPlatforms(Http $http, array $config, Cache $cache, array $journe
             if ($p !== false && abs($p - $t) <= ($seite === 'from' ? 90 : 150)) {
                 $treffer = $d;
                 break;
+            }
+        }
+        // AN DER ENDSTATION fährt die Bahn nicht weiter und steht deshalb
+        // nicht auf der Tafel - die U6 nach Klinikum Großhadern hatte nie
+        // ein Endgleis. Sie wendet dort aber und fährt vom selben Gleis
+        // wieder ab. Fahren alle Bahnen der Linie in der Viertelstunde nach
+        // der Ankunft vom selben Gleis (Großhadern: immer Gl. 1), ist es
+        // dieses. Wechseln sie (Garching-Forschungszentrum im dichten Takt:
+        // 1, 2, 1, 2), bleibt das Gleis offen - lieber keins als ein
+        // falsches.
+        if ($treffer === null && $seite === 'to') {
+            $gleise = [];
+            foreach ($daten[$tafel] ?? [] as $d) {
+                $p = strtotime((string) ($d['planned'] ?? ''));
+                if ($norm($d['line'] ?? '') === $linie && ($d['platform'] ?? null) !== null
+                    && $p !== false && $p >= $t && $p <= $t + 15 * 60) {
+                    $gleise[(string) $d['platform']] = $d;
+                }
+            }
+            if (count($gleise) === 1) {
+                $treffer = reset($gleise);
             }
         }
         if ($treffer === null) {
