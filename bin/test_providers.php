@@ -46,6 +46,7 @@ require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
 require $lib . '/Providers/FranceSncf.php';
 require $lib . '/Providers/NetherlandsNs.php';
+require $lib . '/Providers/GreatBritainDarwin.php';
 require $lib . '/LiveDelays.php';
 require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
@@ -1625,6 +1626,52 @@ $gps = NetherlandsNs::parsePositions(['payload' => ['treinen' => [
 pruefe('NS: GPS-Position je Zugnummer, unvollständige fallen weg',
     [array_map('strval', array_keys($gps)), $gps[654]['lat'], $gps[654]['speed'], $gps[654]['heading']],
     [['654'], 52.088787, 98, 150]);
+
+// Großbritannien: Darwin-Tafel mit Folgehalten (gekürzt aus einer echten
+// Antwort ab London Kings Cross). Zeiten britisch, im Dezember = UTC.
+$gbTafel = ['trainServices' => [
+    ['std' => '16:48', 'etd' => 'Cancelled', 'isCancelled' => true, 'operator' => 'Great Northern',
+     'cancelReason' => 'This service has been cancelled because of a shortage of train crew',
+     'destination' => [['locationName' => 'Cambridge', 'crs' => 'CBG']],
+     'subsequentCallingPoints' => [['callingPoint' => [
+         ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => '17:43', 'et' => 'Cancelled', 'isCancelled' => true]]]]],
+    ['std' => '16:54', 'etd' => 'On time', 'platform' => '9', 'operator' => 'Great Northern',
+     'destination' => [['locationName' => 'Cambridge', 'crs' => 'CBG']],
+     'subsequentCallingPoints' => [['callingPoint' => [
+         ['locationName' => 'Hitchin', 'crs' => 'HIT', 'st' => '17:23', 'at' => '17:30'],
+         ['locationName' => 'Royston', 'crs' => 'RYS', 'st' => '17:42', 'et' => '17:48'],
+         ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => '18:06', 'et' => '18:09'],
+         ['locationName' => 'Cambridge North', 'crs' => 'CMB', 'st' => '18:12', 'et' => 'Delayed']]]]],
+]];
+$kgx = GreatBritainDarwin::nearestStation(51.531273, -0.123233);
+$cbg = GreatBritainDarwin::nearestStation(52.194076, 0.137499);
+pruefe('GB: HAFAS-Lage wird zum CRS-Code; St Pancras hat zwei, Kings Cross daneben nur einen',
+    [$kgx[0] ?? null, $cbg[0] ?? null, array_column(GreatBritainDarwin::nearbyStations(51.531832, -0.126748), 0),
+     array_column(GreatBritainDarwin::nearbyStations(51.531273, -0.123233), 0), GreatBritainDarwin::nearestStation(51.7, -1.0)],
+    ['KGX', 'CBG', ['SPL', 'STP'], ['KGX'], null]);
+$gbLauf = GreatBritainDarwin::parseBoard($gbTafel, $kgx, $cbg, strtotime('2026-12-09T16:54:00Z'), strtotime('2026-12-09T17:35:00Z'));
+pruefe('GB: Zug über die Planabfahrt, Halte bis zum Ausstieg, Gleis am Einstieg',
+    [array_column($gbLauf['stops'], 'id'), $gbLauf['stops'][0]['platform'], $gbLauf['stops'][0]['delay'], $gbLauf['realtimeSource']],
+    [['KGX', 'HIT', 'RYS', 'CBG'], '9', 0, 'National Rail']);
+pruefe('GB: Ist- und erwartete Zeit, Verspätung am nächsten Halt, Ausstieg ohne Abfahrt',
+    [$gbLauf['stops'][1]['arrivalReal'], $gbLauf['stops'][2]['departureReal'], $gbLauf['stops'][3]['departure'], $gbLauf['delay']],
+    ['2026-12-09T17:30:00+00:00', '2026-12-09T17:48:00+00:00', null, 6]);
+$gbAus = GreatBritainDarwin::parseBoard($gbTafel, $kgx, $cbg, strtotime('2026-12-09T16:48:00Z'), strtotime('2026-12-09T17:00:00Z'));
+pruefe('GB: Ausfall mit Grund',
+    [$gbAus['cancelled'], $gbAus['stops'][1]['cancelled'], $gbAus['remark']],
+    [true, true, 'This service has been cancelled because of a shortage of train crew']);
+pruefe('GB: fremde Planabfahrt oder Ziel nicht angefahren: kein Treffer',
+    [GreatBritainDarwin::parseBoard($gbTafel, $kgx, $cbg, strtotime('2026-12-09T17:00:00Z'), 0),
+     GreatBritainDarwin::parseBoard($gbTafel, $kgx, GreatBritainDarwin::nearestStation(51.901648, -0.207058), strtotime('2026-12-09T16:54:00Z'), 0)],
+    [null, null]);
+$spaet = ['trainServices' => [['std' => '23:50', 'etd' => '00:05', 'subsequentCallingPoints' => [['callingPoint' => [
+    ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => '00:40', 'et' => '00:52']]]]]]];
+$spaetLauf = GreatBritainDarwin::parseBoard($spaet, $kgx, $cbg, strtotime('2026-12-09T23:50:00Z'), 0);
+pruefe('GB: über Mitternacht zählt der nächste Tag',
+    [$spaetLauf['stops'][0]['delay'], $spaetLauf['stops'][1]['arrival'], $spaetLauf['stops'][1]['arrivalReal']],
+    [15, '2026-12-10T00:40:00+00:00', '2026-12-10T00:52:00+00:00']);
+$gbOhne = new GreatBritainDarwin(new Http(5), ['api_key' => '']);
+pruefe('GB: ohne Schlüssel nicht eingerichtet', $gbOhne->isConfigured(), false);
 
 // Live-Karte: GPS ersetzt den Fahrplanpunkt (nur in der Nähe), Verspätung
 // aus dem Zuglauf - hier aus einem vorbefüllten Cache, ohne Netz.
