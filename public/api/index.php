@@ -122,6 +122,7 @@ require __DIR__ . '/lib/Http.php';
 require __DIR__ . '/lib/Cache.php';
 require __DIR__ . '/lib/Text.php';
 require __DIR__ . '/lib/Fares.php';
+require __DIR__ . '/lib/GbFares.php';
 require __DIR__ . '/lib/Products.php';
 require __DIR__ . '/lib/Shops.php';
 require __DIR__ . '/lib/Locations.php';
@@ -346,6 +347,9 @@ try {
         case 'chfare':
             handleSwissFare($http, $config, $cache);
             break;
+        case 'gbfare':
+            handleBritishFare();
+            break;
         case 'weather':
             handleWeather($http, $config, $cache);
             break;
@@ -395,7 +399,7 @@ try {
             handleSync($config);
             break;
         default:
-            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, chfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
+            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, chfare, gbfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
     }
 } catch (Throwable $e) {
     // Details bleiben im Log, der Client bekommt nur eine generische Meldung.
@@ -2224,6 +2228,42 @@ function handleSwissFare(Http $http, array $config, Cache $cache): void
     $data['halbtax'] = $halbtax;
     $cache->set($key, $data);
     ok($data + ['cached' => false]);
+}
+
+/**
+ * Britische Fahrpreise für den britischen Teil einer Verbindung, aus dem
+ * Tarifdatensatz der Rail Delivery Group (siehe lib/GbFares.php und
+ * bin/import_gb_fares.php). Ein- und Ausstieg als Lage, weil die Tarife
+ * nach CRS-Codes gehen und HAFAS eigene Nummern hat.
+ *
+ *   ?action=gbfare&from=51.531273,-0.123233&to=52.194076,0.137499
+ *
+ * Kein Netz: nur Dateien lesen. Ohne eingespielte Daten eine leere Liste
+ * mit Hinweis.
+ */
+function handleBritishFare(): void
+{
+    $punkt = '/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/';
+    if (!preg_match($punkt, trim((string) ($_GET['from'] ?? '')), $a)
+        || !preg_match($punkt, trim((string) ($_GET['to'] ?? '')), $b)) {
+        fail('Parameter "from" und "to" (Lage als lat,lon) sind erforderlich.', 400);
+    }
+    $gf = new GbFares();
+    if (!$gf->isAvailable()) {
+        ok(['fares' => [], 'note' => 'Britische Preise sind auf diesem Server nicht eingespielt.']);
+    }
+    // St Pancras hat zwei Codes (STP, SPL): der erste mit Preisen zählt.
+    $vons = GreatBritainDarwin::nearbyStations((float) $a[1], (float) $a[2]);
+    $biss = GreatBritainDarwin::nearbyStations((float) $b[1], (float) $b[2]);
+    foreach ($vons as $von) {
+        foreach ($biss as $bis) {
+            $fares = $gf->prices($von[0], $bis[0]);
+            if ($fares !== []) {
+                ok(['fares' => $fares, 'from' => $von[1], 'to' => $bis[1], 'generated' => $gf->generated()]);
+            }
+        }
+    }
+    ok(['fares' => [], 'generated' => $gf->generated()]);
 }
 
 /**
