@@ -210,7 +210,8 @@ Suchen lässt sich in ganz Europa, nach Fahrplan der ÖBB. Echtzeit kommt
 in Deutschland von der DB, in Österreich und Liechtenstein von der ÖBB,
 in der Schweiz von der SBB (OJP oder opendata.ch), in Belgien von der SNCB
 über iRail, in Frankreich aus dem offenen Feed der SNCF, in den
-Niederlanden von der NS (mit Schlüssel). Echte Preise gibt es nur in DE/AT/CH. Stand der Prüfung
+Niederlanden von der NS und in Großbritannien von National Rail (beide mit
+Schlüssel). Echte Preise gibt es nur in DE/AT/CH. Stand der Prüfung
 je Land, Dezember 2026:
 
 | Land | Quelle | Stand | Echtzeit | Preise |
@@ -220,7 +221,7 @@ je Land, Dezember 2026:
 | **Frankreich** | [GTFS-RT der SNCF](https://transport.data.gouv.fr/datasets?q=sncf) auf transport.data.gouv.fr, offen, ohne Schlüssel, Lizenz ODbL | **eingebaut** (`FranceSncf.php`) | Ist-Zeit je Halt, Ausfälle, ausgelassene Halte; TGV INOUI, OUIGO, Intercités, TER, Lyria, ICE | keine: weder der Feed noch die SNCF-API haben Tarife |
 | **Niederlande** | [NS API Portal](https://apiportal.ns.nl/), Reisinformatie- und Virtual-Train-API | **eingebaut** (`NetherlandsNs.php`), braucht einen Schlüssel | Ist-Zeit je Halt, Gleise und Gleiswechsel, Ausfälle, **GPS-Position** jedes NS-Zuges | nur mit eigenem Vertrag mit NS (`/v3/price`); NS prüft Apps mit Preisen vorher. Deshalb nicht eingebaut |
 | **Dänemark** | [Rejseplanen Labs](https://labs.rejseplanen.dk/), API 2.0 | braucht eine Zugangskennung; 50.000 Aufrufe im Monat gratis, nur nichtkommerziell | möglich | keine offene Tarifquelle |
-| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin (Live Departure Boards) | braucht ein Konto, noch nicht eingebaut | möglich | nein: Tarifdaten (RSP) nur mit Lizenz und als großer Datenimport |
+| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin, Produkt „Live Departure Board“ (National Rail), kostenlos | **eingebaut** (`GreatBritainDarwin.php`), braucht einen Schlüssel | Ist- und erwartete Zeit je Halt ab dem Einstieg, Gleis am Einstieg, Ausfälle; keine Positionen | nein: Tarifdaten (RSP) nur mit Lizenz und als großer Datenimport |
 | **Italien** | ViaggiaTreno (Trenitalia) | **nicht eingebaut** | – | – |
 
 **Warum Italien nicht:** Trenitalia hat keine offene Schnittstelle. Die
@@ -233,10 +234,34 @@ nicht.
 abgefragt: Deren Preise kämen nur über nicht freigegebene
 Shop-Schnittstellen.
 
+#### Großbritannien über National Rail
+
+Mit einem Schlüssel (`providers.gb.api_key` in `config.local.php`) fragt
+die Live-Verfolgung für den britischen Teil eines Abschnitts bei National
+Rail (`?action=traindetails&gbFrom=lat,lon&gbTo=lat,lon&dep=..`):
+
+- **Nur die Abfahrtstafel:** Das kostenlose Abo „Live Departure Board“
+  enthält `GetDepBoardWithDetails`, keine Einzelfahrt und keine
+  Ankunftstafel. Gefragt wird die Tafel am Einstieg, gefiltert auf Züge zum
+  Ausstieg, im Fenster um die Planabfahrt. Der Zug ist der mit derselben
+  Planabfahrt; HAFAS-Zugnummern (77071) kennt Darwin nicht.
+- **Bahnhöfe über die Lage:** Darwin kennt nur CRS-Codes (KGX), HAFAS
+  eigene Nummern. `bin/build_gb_stations.php` baut aus
+  [NaPTAN](https://naptan.api.dft.gov.uk/) (Open Government Licence) die
+  Liste `public/api/data/gb_stations.json` mit Code und Lage. London St
+  Pancras hat dort zwei Codes (STP und SPL); der Server probiert beide.
+- **Grenzen:** Die Tafel reicht zwei Stunden zurück und zwei voraus. Halte
+  vor dem Einstieg fehlen, je Folgehalt gibt es nur eine Zeit (für Ankunft
+  und Abfahrt) und kein Gleis. Keine Positionen, keine Preise, nicht auf
+  der Live-Karte.
+- **Lizenz:** kostenlos, Weitergabe erlaubt, nicht als Rohdaten
+  weiterverkaufen. Quelle „National Rail“ nennen: Die Live-Verfolgung
+  schreibt sie als Echtzeitquelle dazu.
+
 #### Niederlande über die NS
 
 Mit einem Schlüssel (`providers.ns.api_key` in `config.local.php`, siehe
-„Schlüssel für DB, SBB und NS“) fragt die Live-Verfolgung für den
+„Schlüssel für DB, SBB, NS und National Rail“) fragt die Live-Verfolgung für den
 niederländischen Teil eines Abschnitts bei der NS
 (`?action=traindetails&nlNum=..&dep=..`):
 
@@ -394,7 +419,7 @@ als gar kein Cache-Busting.
 Voraussetzung ist Apache mit `mod_headers`. Fehlt beides, hilft weiterhin nur
 einmal hart neu laden (`Strg`+`Shift`+`R`) — die nginx-Fassung steht unten.
 
-### Schlüssel für DB, SBB und NS (optional)
+### Schlüssel für DB, SBB, NS und National Rail (optional)
 
 Ohne Schlüssel läuft alles. Zwei Dienste mit Anmeldung machen einzelne Teile
 genauer:
@@ -404,6 +429,7 @@ genauer:
 | **DB API Marketplace** | developers.deutschebahn.com | StaDa, FaSta, Timetables (je „Free") | Ist-Zeiten, Gleiswechsel, Ausfälle an der Tafel deutscher Bahnhöfe; Zustand von Aufzügen und Rolltreppen im Umstiegsplan |
 | **opentransportdata.swiss** | api-manager.opentransportdata.swiss | OJP 2.0 | Schweizer Echtzeit ohne Drosselung, Zug über die Nummer statt über die Minute, an der Tafel und in der Live-Verfolgung |
 | **NS API Portal** | apiportal.ns.nl | Ns-App (Primary Key) | Niederländische Echtzeit, Gleise und GPS-Position der NS-Züge in der Live-Verfolgung |
+| **Rail Data Marketplace** | raildata.org.uk | Live Departure Board (Consumer Key) | Britische Echtzeit von National Rail in der Live-Verfolgung |
 | **opentransportdata.swiss** (zweiter Token) | dito | Train Formation Service | SBB-Wagenreihung im Umstiegsplan; echte Baureihe Schweizer Züge (Giruno, FV-Dosto, Astoro, ICN, IC 2000) statt Schätzung |
 
 **Die Schlüssel gehören nicht in `config.php`** — die liegt im öffentlichen
