@@ -220,6 +220,13 @@ export const api = {
       halbtax: params.halbtax ? '1' : '',
     }, opts),
 
+  /**
+   * Britische Fahrpreise (Tarifdaten der Rail Delivery Group) für den
+   * britischen Teil einer Verbindung: von/bis als Lage "lat,lon".
+   */
+  britishFare: (params, opts) =>
+    call('gbfare', { from: params.from, to: params.to }, opts),
+
   /** Wetter und DWD-Warnungen an bis zu sechs Orten: [{lat, lon, time (Unix)}]. */
   weather: (points, opts) =>
     call('weather', {
