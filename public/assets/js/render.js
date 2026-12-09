@@ -945,10 +945,42 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
  * erst beim Aufklappen: die DB-Antwort ist groß, und die meisten schauen es
  * sich für die meisten Verbindungen nie an.
  */
-const WX_ICON = {
-  'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️',
-  cloudy: '☁️', fog: '🌫️', wind: '💨', rain: '🌧️', sleet: '🌨️', snow: '❄️', hail: '🌨️', thunderstorm: '⛈️',
+/**
+ * WETTERSYMBOLE ALS STRICHZEICHNUNG statt Emoji. Der Mond (🌙) kam auf
+ * manchen Geräten als weißes Kästchen an - Emojis hängen an den Schriften
+ * des Geräts. So sehen sie überall gleich aus, im Stil der übrigen Icons
+ * (24er-Raster, currentColor). Feste Zeichenketten, nie Fremddaten.
+ */
+const WX_CLOUD = '<path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5a3.5 3.5 0 0 1 .5 8.5z"/>';
+const WX_CLOUD_LOW = '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 6.5a3.5 3.5 0 0 1 .5 8.5z"/>';
+const WX_SVG = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  sunCloud: '<path d="M8 2.5v1.5M2.5 8H4M4.1 4.1l1 1M11.9 4.1l-1 1"/><path d="M5.2 10.3A3.2 3.2 0 1 1 10.6 6"/>'
+    + '<path d="M9 20a3.5 3.5 0 0 1-.5-6.96A4.8 4.8 0 0 1 17.6 12a3 3 0 0 1 .4 8z"/>',
+  moonCloud: '<path d="M11.5 7.5A4 4 0 1 1 6 3a3.2 3.2 0 0 0 5.5 4.5z"/>'
+    + '<path d="M9 20a3.5 3.5 0 0 1-.5-6.96A4.8 4.8 0 0 1 17.6 12a3 3 0 0 1 .4 8z"/>',
+  cloud: WX_CLOUD,
+  fog: '<path d="M4 9h16M3 13h18M5 17h14M8 21h8"/>',
+  wind: '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
+  rain: WX_CLOUD_LOW + '<path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  sleet: WX_CLOUD_LOW + '<path d="M8 18l-1 3M15 18l-1 3"/><path d="M11.5 19.5h.01"/>',
+  snow: WX_CLOUD_LOW + '<path d="M8 19h.01M12 18h.01M16 19h.01M10 21.5h.01M14 21.5h.01"/>',
+  thunder: WX_CLOUD_LOW + '<path d="M13 15l-3 4h4l-3 4"/>',
+  temp: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
 };
+const WX_ICON = {
+  'clear-day': 'sun', 'clear-night': 'moon', 'partly-cloudy-day': 'sunCloud', 'partly-cloudy-night': 'moonCloud',
+  cloudy: 'cloud', fog: 'fog', wind: 'wind', rain: 'rain', sleet: 'sleet', snow: 'snow', hail: 'sleet', thunderstorm: 'thunder',
+};
+/** Das Wettersymbol als Span mit SVG - "temp" (Thermometer), wenn unbekannt. */
+function wxIcon(name) {
+  const i = el('span', 'wx__icon');
+  i.setAttribute('aria-hidden', 'true');
+  i.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    + `stroke-linecap="round" stroke-linejoin="round">${WX_SVG[WX_ICON[name]] || WX_SVG.temp}</svg>`;
+  return i;
+}
 const WX_TEXT = {
   'clear-day': 'klar', 'clear-night': 'klar', 'partly-cloudy-day': 'teils bewölkt', 'partly-cloudy-night': 'teils bewölkt',
   cloudy: 'bewölkt', fog: 'Nebel', wind: 'windig', rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee',
@@ -1027,7 +1059,7 @@ function weatherInto(body, leg, actions) {
       const boeen = (w.gust ?? 0) >= 50 ? `Böen ${Math.round(w.gust)} km/h` : null;
       zeile.append(
         el('span', 'wx__time', formatTime(p.iso)),
-        el('span', 'wx__icon', WX_ICON[w.icon] || '🌡️'),
+        wxIcon(w.icon),
         el('span', 'wx__temp', `${Math.round(w.temperature)} °C`),
         el('span', 'wx__place', p.name),
         el('span', 'wx__what', [WX_TEXT[w.icon], regen, boeen].filter(Boolean).join(' · ')),
@@ -1075,7 +1107,7 @@ function renderWeather(journey, actions) {
         const regen = (w.precipitationProbability ?? 0) >= 30 ? ` · Regen ${w.precipitationProbability} %` : '';
         const boeen = (w.gust ?? 0) >= 60 ? ` · Böen ${Math.round(w.gust)} km/h` : '';
         zeile.append(
-          el('span', 'wx__icon', WX_ICON[w.icon] || '🌡️'),
+          wxIcon(w.icon),
           el('span', null, `${p.name} bei Ankunft: ${Math.round(w.temperature)} °C, ${WX_TEXT[w.icon] || '–'}${regen}${boeen}`),
         );
         zeile.title = `Vorhersage des DWD${w.station ? ` (Station ${w.station})` : ''}, über Bright Sky.`;
