@@ -24,20 +24,28 @@
  */
 final class GreatBritainDarwin
 {
-    private const BASE = 'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120';
+    private const HOST = 'https://api1.raildata.org.uk';
+    /** Abfahrtstafel mit Folgehalten (Abo "Live Departure Board", api_key). */
+    private const DEP = '/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails/';
+    /** Tafel mit Halten davor und danach (Abo "Live Arrival and Departure Boards", arrdep_key). */
+    private const ARRDEP = '/1010-live-arrival-and-departure-boards-arr-and-dep1_1/LDBWS/api/20220120/GetArrDepBoardWithDetails/';
+    /** Ein Zug über die Kennung von der Tafel (Abo "Service Details", service_details_key). */
+    private const DETAILS = '/1010-service-details1_2/LDBWS/api/20220120/GetServiceDetails/';
     private const TZ   = 'Europe/London';
     private const STATIONS = __DIR__ . '/../../data/gb_stations.json';
 
     private Http $http;
     private array $cfg;
+    private ?Cache $cache;
 
     /** @var ?array<int,array{0:string,1:string,2:float,3:float}> */
     private static ?array $stations = null;
 
-    public function __construct(Http $http, array $cfg)
+    public function __construct(Http $http, array $cfg, ?Cache $cache = null)
     {
-        $this->http = $http;
-        $this->cfg  = $cfg;
+        $this->http  = $http;
+        $this->cfg   = $cfg;
+        $this->cache = $cache;
     }
 
     public function isConfigured(): bool
@@ -47,6 +55,11 @@ final class GreatBritainDarwin
 
     /**
      * Echtzeit eines Zuges zwischen Ein- und Ausstieg, im Zuglauf-Format der App.
+     *
+     * Erst über die Tafel am Einstieg (sie reicht zwei Stunden zurück und
+     * voraus). Die Kennung des gefundenen Zuges wird gemerkt; mit dem Abo
+     * "Service Details" kommt der Zug danach über sie, auch nach Ablauf des
+     * Fensters.
      *
      * @param array{from:array{0:float,1:float},to:array{0:float,1:float},dep:string} $leg
      *        dep: Planabfahrt am Einstieg
@@ -65,11 +78,26 @@ final class GreatBritainDarwin
         if ($tDep === false || $vons === [] || $biss === []) {
             return $leer;
         }
+        $merk = 'gbsid:' . md5(json_encode([$leg['from'], $leg['to'], $tDep]));
+        $gemerkt = $this->cache?->get($merk, 12 * 3600);
+        if (is_array($gemerkt) && $this->key('service_details_key') !== '') {
+            $res = $this->http->getJson(self::HOST . self::DETAILS . rawurlencode((string) $gemerkt['sid']),
+                ['x-apikey' => $this->key('service_details_key')]);
+            if ($res['ok'] && is_array($res['json'] ?? null)) {
+                $run = self::parseService($res['json'], $gemerkt['von'], $gemerkt['bis'], $tDep, $now);
+                if ($run !== null) {
+                    return ['ok' => true, 'error' => null, 'data' => $run];
+                }
+            }
+            // Kennung abgelaufen oder Quelle gestört: weiter über die Tafel.
+        }
         // Die Tafel zeigt höchstens zwei Stunden zurück und voraus.
         $offset = (int) floor(($tDep - $now) / 60) - 5;
         if ($offset < -120 || $offset > 119) {
             return $leer;
         }
+        [$pfad, $schluessel] = $this->key('arrdep_key') !== ''
+            ? [self::ARRDEP, $this->key('arrdep_key')] : [self::DEP, $this->key('api_key')];
         $paare = [[$vons[0], $biss[0]]];
         if (isset($vons[1]) || isset($biss[1])) {
             $paare[] = [$vons[1] ?? $vons[0], $biss[1] ?? $biss[0]];
@@ -78,10 +106,10 @@ final class GreatBritainDarwin
             if ($von[0] === $bis[0]) {
                 continue;
             }
-            $res = $this->http->getJson(self::BASE . '/GetDepBoardWithDetails/' . $von[0] . '?' . http_build_query([
+            $res = $this->http->getJson(self::HOST . $pfad . $von[0] . '?' . http_build_query([
                 'numRows' => 10, 'filterCrs' => $bis[0], 'filterType' => 'to',
                 'timeOffset' => $offset, 'timeWindow' => 20,
-            ]), ['x-apikey' => trim((string) $this->cfg['api_key'])]);
+            ]), ['x-apikey' => $schluessel]);
             if (($res['status'] ?? 0) === 400) {
                 // "Invalid crs code supplied": NaPTAN kennt Codes, die Darwin
                 // nicht führt (SPL, St Pancras unten). Dann der nächste.
@@ -90,102 +118,152 @@ final class GreatBritainDarwin
             if (!$res['ok'] || !is_array($res['json'] ?? null)) {
                 return ['ok' => false, 'error' => 'National Rail antwortet nicht (HTTP ' . ($res['status'] ?? 0) . ')', 'data' => []];
             }
-            $run = self::parseBoard($res['json'], $von, $bis, $tDep, $now);
-            if ($run !== null) {
-                return ['ok' => true, 'error' => null, 'data' => $run];
+            $svc = self::findService($res['json'], $bis, $tDep);
+            if ($svc !== null) {
+                if (isset($svc['serviceID'])) {
+                    $this->cache?->set($merk, ['sid' => $svc['serviceID'], 'von' => $von, 'bis' => $bis]);
+                }
+                return ['ok' => true, 'error' => null, 'data' => self::parseService($svc, $von, $bis, $tDep, $now)];
             }
         }
         return $leer;
     }
 
+    private function key(string $name): string
+    {
+        return trim((string) ($this->cfg[$name] ?? ''));
+    }
+
     /**
-     * Den Zug mit Planabfahrt $tDep aus der Tafel lesen: Einstieg und
-     * Folgehalte bis zum Ausstieg. null, wenn er nicht dabei ist.
+     * Den Zug mit Planabfahrt $tDep aus der Tafel lesen. null, wenn er
+     * nicht dabei ist.
      *
      * @param array{0:string,1:string,2:float,3:float} $von
      * @param array{0:string,1:string,2:float,3:float} $bis
      */
     public static function parseBoard(array $board, array $von, array $bis, int $tDep, int $now): ?array
     {
-        // Der Zug mit der nächsten Planabfahrt, höchstens zwei Minuten
-        // daneben: HAFAS und Darwin runden Zwischenhalte verschieden
-        // (Hitchin 17:23 in der Folgehalt-Liste, 17:24 an der eigenen Tafel).
+        $svc = self::findService($board, $bis, $tDep);
+        return $svc === null ? null : self::parseService($svc, $von, $bis, $tDep, $now);
+    }
+
+    /**
+     * Der Zug der Tafel mit der nächsten Planabfahrt, höchstens zwei Minuten
+     * daneben, der den Ausstieg anfährt. HAFAS und Darwin runden
+     * Zwischenhalte verschieden (Hitchin 17:23 in der Folgehalt-Liste, 17:24
+     * an der eigenen Tafel).
+     */
+    private static function findService(array $board, array $bis, int $tDep): ?array
+    {
         $treffer = null;
+        $bestDiff = PHP_INT_MAX;
         foreach ($board['trainServices'] ?? [] as $svc) {
             $t = self::time((string) ($svc['std'] ?? ''), $tDep - 6 * 3600);
             $punkte = $svc['subsequentCallingPoints'][0]['callingPoint'] ?? [];
-            $ende = array_search($bis[0], array_column($punkte, 'crs'), true);
-            if ($t === null || abs($t - $tDep) > 120 || $ende === false) {
+            if ($t === null || abs($t - $tDep) > 120 || !in_array($bis[0], array_column($punkte, 'crs'), true)) {
                 continue;
             }
-            if ($treffer === null || abs($t - $tDep) < abs($treffer[1] - $tDep)) {
-                $treffer = [$svc, $t, $punkte, $ende];
+            if (abs($t - $tDep) < $bestDiff) {
+                $treffer = $svc;
+                $bestDiff = abs($t - $tDep);
             }
         }
-        if ($treffer !== null) {
-            [$svc, $tDep, $punkte, $ende] = $treffer;
-            $abfahrt = self::real((string) ($svc['etd'] ?? ''), $tDep);
-            $cancelled = !empty($svc['isCancelled']) || ($svc['etd'] ?? '') === 'Cancelled';
-            $stops = [[
-                'id' => $von[0], 'name' => $von[1], 'lat' => $von[2], 'lon' => $von[3],
-                'arrival' => null, 'arrivalReal' => null,
-                'departure' => self::iso($tDep), 'departureReal' => $abfahrt === null ? null : self::iso($abfahrt),
-                'delay' => $abfahrt === null ? null : intdiv($abfahrt - $tDep, 60),
-                'platform' => isset($svc['platform']) ? (string) $svc['platform'] : null,
-                'cancelled' => $cancelled,
-            ]];
-            $vorher = $tDep;
-            foreach (array_slice($punkte, 0, $ende + 1) as $i => $p) {
-                $plan = self::time((string) ($p['st'] ?? ''), $vorher);
-                if ($plan === null) {
-                    continue;
-                }
-                $vorher = $plan;
-                $ist = self::real((string) ($p['at'] ?? $p['et'] ?? ''), $plan);
-                $wo = self::station((string) ($p['crs'] ?? ''));
-                $letzter = $i === $ende;
-                $stops[] = [
-                    'id' => (string) ($p['crs'] ?? ''), 'name' => (string) ($p['locationName'] ?? ($wo[1] ?? '')),
-                    'lat' => $wo[2] ?? null, 'lon' => $wo[3] ?? null,
-                    // Darwin nennt je Folgehalt nur eine Zeit; sie gilt für Ankunft und Abfahrt.
-                    'arrival' => self::iso($plan), 'arrivalReal' => $ist === null ? null : self::iso($ist),
-                    'departure' => $letzter ? null : self::iso($plan),
-                    'departureReal' => $letzter || $ist === null ? null : self::iso($ist),
-                    'delay' => $ist === null ? null : intdiv($ist - $plan, 60),
-                    'platform' => null,
-                    'cancelled' => $cancelled || !empty($p['isCancelled']) || ($p['et'] ?? '') === 'Cancelled',
-                ];
-            }
-            // Verspätung des Laufs: die am nächsten Halt nach $now, wie bei den anderen Quellen.
-            $delay = null;
-            foreach ($stops as $s) {
-                if ($s['delay'] !== null) {
-                    $delay = $s['delay'];
-                }
-                if ($s['delay'] !== null && strtotime((string) ($s['arrivalReal'] ?? $s['departureReal'])) > $now) {
-                    break;
-                }
-            }
-            // Der Grund (englisch) steht am Zug oder an den Folgehalten; er
-            // geht als Meldung mit, wie die der DB und der ÖBB.
-            $gruende = [];
-            foreach (array_merge([$svc], array_slice($punkte, 0, $ende + 1)) as $x) {
-                foreach (['cancelReason', 'delayReason'] as $f) {
-                    if (is_string($x[$f] ?? null) && trim($x[$f]) !== '') {
-                        $gruende[trim($x[$f])] = true;
-                    }
-                }
-            }
+        return $treffer;
+    }
+
+    /**
+     * Einen Zug (Eintrag der Tafel oder Antwort von GetServiceDetails, beide
+     * gleich gebaut) im Zuglauf-Format: die Halte davor (nur Tafel mit
+     * Ankunft oder Zugdetails), der Einstieg, die Folgehalte bis zum
+     * Ausstieg. null, wenn der Ausstieg nicht angefahren wird.
+     */
+    public static function parseService(array $svc, array $von, array $bis, int $tDep, int $now): ?array
+    {
+        $punkte = $svc['subsequentCallingPoints'][0]['callingPoint'] ?? [];
+        $ende = array_search($bis[0], array_column($punkte, 'crs'), true);
+        $std = self::time((string) ($svc['std'] ?? ''), $tDep - 6 * 3600);
+        if ($ende === false || $std === null) {
+            return null;
+        }
+        $cancelled = !empty($svc['isCancelled']) || ($svc['etd'] ?? '') === 'Cancelled';
+        $halt = function (array $p, int $plan, bool $ab, bool $an) use ($cancelled): array {
+            $ist = self::real((string) ($p['at'] ?? $p['et'] ?? ''), $plan);
+            $wo = self::station((string) ($p['crs'] ?? ''));
             return [
-                'hasRealtime' => true, 'source' => 'gb', 'realtimeSource' => 'National Rail',
-                'name' => trim(($svc['operator'] ?? '') . ' nach ' . ($svc['destination'][0]['locationName'] ?? '')),
-                'operator' => $svc['operator'] ?? null,
-                'delay' => $delay, 'cancelled' => $cancelled,
-                'messages' => array_map(fn($t) => ['text' => $t], array_keys($gruende)),
-                'stops' => $stops,
+                'id' => (string) ($p['crs'] ?? ''), 'name' => (string) ($p['locationName'] ?? ($wo[1] ?? '')),
+                'lat' => $wo[2] ?? null, 'lon' => $wo[3] ?? null,
+                // Darwin nennt je Halt außer dem eigenen nur eine Zeit; sie gilt für Ankunft und Abfahrt.
+                'arrival' => $an ? self::iso($plan) : null, 'arrivalReal' => $an && $ist !== null ? self::iso($ist) : null,
+                'departure' => $ab ? self::iso($plan) : null, 'departureReal' => $ab && $ist !== null ? self::iso($ist) : null,
+                'delay' => $ist === null ? null : intdiv($ist - $plan, 60),
+                'platform' => null,
+                'cancelled' => $cancelled || !empty($p['isCancelled']) || ($p['et'] ?? $p['at'] ?? '') === 'Cancelled',
             ];
+        };
+        // Halte davor: rückwärts vom Einstieg, über Mitternacht zurück.
+        $davor = [];
+        $nachher = $std;
+        $vorige = $svc['previousCallingPoints'][0]['callingPoint'] ?? [];
+        foreach (array_reverse($vorige) as $i => $p) {
+            $plan = self::timeBefore((string) ($p['st'] ?? ''), $nachher);
+            if ($plan === null) {
+                continue;
+            }
+            $nachher = $plan;
+            $davor[] = $halt($p, $plan, true, $i !== count($vorige) - 1);
         }
-        return null;
+        $stops = array_reverse($davor);
+        $abfahrt = self::real((string) ($svc['atd'] ?? $svc['etd'] ?? ''), $std);
+        $stops[] = [
+            'id' => $von[0], 'name' => $von[1], 'lat' => $von[2], 'lon' => $von[3],
+            'arrival' => null, 'arrivalReal' => null,
+            'departure' => self::iso($std), 'departureReal' => $abfahrt === null ? null : self::iso($abfahrt),
+            'delay' => $abfahrt === null ? null : intdiv($abfahrt - $std, 60),
+            'platform' => isset($svc['platform']) && $svc['platform'] !== '' ? (string) $svc['platform'] : null,
+            'cancelled' => $cancelled,
+            'boarding' => true,
+        ];
+        $vorher = $std;
+        foreach (array_slice($punkte, 0, $ende + 1) as $i => $p) {
+            $plan = self::time((string) ($p['st'] ?? ''), $vorher);
+            if ($plan === null) {
+                continue;
+            }
+            $vorher = $plan;
+            $stops[] = $halt($p, $plan, $i !== $ende, true);
+        }
+        // Verspätung des Laufs: die am nächsten Halt nach $now, wie bei den anderen Quellen.
+        $delay = null;
+        foreach ($stops as $s) {
+            if ($s['delay'] !== null) {
+                $delay = $s['delay'];
+            }
+            if ($s['delay'] !== null && strtotime((string) ($s['arrivalReal'] ?? $s['departureReal'])) > $now) {
+                break;
+            }
+        }
+        // Der Grund (englisch) steht am Zug oder an den Halten; er geht als
+        // Meldung mit, wie die der DB und der ÖBB.
+        $gruende = [];
+        foreach (array_merge([$svc], $vorige, array_slice($punkte, 0, $ende + 1)) as $x) {
+            foreach (['cancelReason', 'delayReason'] as $f) {
+                if (is_string($x[$f] ?? null) && trim($x[$f]) !== '') {
+                    $gruende[trim($x[$f])] = true;
+                }
+            }
+        }
+        $ziel = $svc['destination'][0]['locationName'] ?? (end($punkte)['locationName'] ?? '');
+        return [
+            'hasRealtime' => true, 'source' => 'gb', 'realtimeSource' => 'National Rail',
+            'name' => trim(($svc['operator'] ?? '') . ' nach ' . $ziel),
+            'operator' => $svc['operator'] ?? null,
+            'delay' => $delay, 'cancelled' => $cancelled,
+            'messages' => array_map(fn($t) => ['text' => $t], array_keys($gruende)),
+            'stops' => array_map(function ($s) {
+                unset($s['boarding']);
+                return $s;
+            }, $stops),
+        ];
     }
 
     /**
@@ -212,6 +290,19 @@ final class GreatBritainDarwin
         // Mehr als sechs Stunden vor $nach: das ist schon der nächste Tag.
         if ($t->getTimestamp() < $nach - 6 * 3600) {
             $t = $t->modify('+1 day');
+        }
+        return $t->getTimestamp();
+    }
+
+    /** "HH:MM" britischer Zeit als letzter Zeitpunkt bis $bis (über Mitternacht zurück). */
+    private static function timeBefore(string $hhmm, int $bis): ?int
+    {
+        if (!preg_match('/^(\d{2}):(\d{2})$/', $hhmm, $m)) {
+            return null;
+        }
+        $t = (new DateTimeImmutable('@' . $bis))->setTimezone(new DateTimeZone(self::TZ))->setTime((int) $m[1], (int) $m[2]);
+        if ($t->getTimestamp() > $bis + 120) {
+            $t = $t->modify('-1 day');
         }
         return $t->getTimestamp();
     }
