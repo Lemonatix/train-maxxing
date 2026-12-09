@@ -107,18 +107,23 @@ final class GreatBritainDarwin
      */
     public static function parseBoard(array $board, array $von, array $bis, int $tDep, int $now): ?array
     {
-        $tag = (new DateTimeImmutable('@' . $tDep))->setTimezone(new DateTimeZone(self::TZ));
-        $hhmm = $tag->format('H:i');
+        // Der Zug mit der nächsten Planabfahrt, höchstens zwei Minuten
+        // daneben: HAFAS und Darwin runden Zwischenhalte verschieden
+        // (Hitchin 17:23 in der Folgehalt-Liste, 17:24 an der eigenen Tafel).
+        $treffer = null;
         foreach ($board['trainServices'] ?? [] as $svc) {
-            if (($svc['std'] ?? '') !== $hhmm) {
-                continue;
-            }
+            $t = self::time((string) ($svc['std'] ?? ''), $tDep - 6 * 3600);
             $punkte = $svc['subsequentCallingPoints'][0]['callingPoint'] ?? [];
-            $crs = array_column($punkte, 'crs');
-            $ende = array_search($bis[0], $crs, true);
-            if ($ende === false) {
+            $ende = array_search($bis[0], array_column($punkte, 'crs'), true);
+            if ($t === null || abs($t - $tDep) > 120 || $ende === false) {
                 continue;
             }
+            if ($treffer === null || abs($t - $tDep) < abs($treffer[1] - $tDep)) {
+                $treffer = [$svc, $t, $punkte, $ende];
+            }
+        }
+        if ($treffer !== null) {
+            [$svc, $tDep, $punkte, $ende] = $treffer;
             $abfahrt = self::real((string) ($svc['etd'] ?? ''), $tDep);
             $cancelled = !empty($svc['isCancelled']) || ($svc['etd'] ?? '') === 'Cancelled';
             $stops = [[
@@ -161,13 +166,22 @@ final class GreatBritainDarwin
                     break;
                 }
             }
-            $grund = $svc['cancelReason'] ?? $svc['delayReason'] ?? null;
+            // Der Grund (englisch) steht am Zug oder an den Folgehalten; er
+            // geht als Meldung mit, wie die der DB und der ÖBB.
+            $gruende = [];
+            foreach (array_merge([$svc], array_slice($punkte, 0, $ende + 1)) as $x) {
+                foreach (['cancelReason', 'delayReason'] as $f) {
+                    if (is_string($x[$f] ?? null) && trim($x[$f]) !== '') {
+                        $gruende[trim($x[$f])] = true;
+                    }
+                }
+            }
             return [
                 'hasRealtime' => true, 'source' => 'gb', 'realtimeSource' => 'National Rail',
                 'name' => trim(($svc['operator'] ?? '') . ' nach ' . ($svc['destination'][0]['locationName'] ?? '')),
                 'operator' => $svc['operator'] ?? null,
                 'delay' => $delay, 'cancelled' => $cancelled,
-                'remark' => is_string($grund) ? $grund : null,
+                'messages' => array_map(fn($t) => ['text' => $t], array_keys($gruende)),
                 'stops' => $stops,
             ];
         }
