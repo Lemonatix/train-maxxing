@@ -39,6 +39,13 @@ return [
             'api_key' => '',
         ],
 
+        // Rail Data Marketplace (raildata.org.uk): Konto anlegen, Produkt
+        // "Live Departure Board" (National Rail) abonnieren, den Consumer Key
+        // hier eintragen. Britische Echtzeit in der Live-Verfolgung.
+        'gb' => [
+            'api_key' => '',
+        ],
+
         // DB API Marketplace (developers.deutschebahn.com): Anwendung anlegen,
         // "FaSta", "StaDa" und "Timetables" abonnieren.
         'dbapi' => [
