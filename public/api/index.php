@@ -149,6 +149,7 @@ require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
+require __DIR__ . '/lib/Providers/GreatBritainDarwin.php';
 require __DIR__ . '/lib/Providers/NetherlandsNs.php';
 require __DIR__ . '/lib/LiveDelays.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
@@ -806,6 +807,35 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         $res = (new Mvg($http, $config['providers']['mvg']))->trip($leg);
         if (!$res['ok']) {
             fail('Echtzeit der MVG nicht verfügbar: ' . $res['error'], 502);
+        }
+        $cache->set($key, $res['data']);
+        ok(['train' => $res['data'], 'cached' => false]);
+    }
+
+    // Großbritannien: Echtzeit von National Rail (Darwin, Schlüssel nötig),
+    // über die Abfahrtstafel am Einstieg. Ein- und Ausstieg kommen als Lage,
+    // weil Darwin die Bahnhöfe nur über CRS-Codes kennt (GreatBritainDarwin).
+    $gbFrom = trim((string) ($_GET['gbFrom'] ?? ''));
+    if ($gbFrom !== '') {
+        $punkt = '/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/';
+        $dep = trim((string) ($_GET['dep'] ?? ''));
+        if (!preg_match($punkt, $gbFrom, $a) || !preg_match($punkt, trim((string) ($_GET['gbTo'] ?? '')), $b)
+            || strtotime($dep) === false) {
+            fail('Parameter für die britische Echtzeit ungültig.', 400);
+        }
+        $gb = new GreatBritainDarwin($http, $config['providers']['gb'] ?? []);
+        if (!$gb->isConfigured()) {
+            fail('Die britische Quelle hat keinen Schlüssel.', 400);
+        }
+        $leg = ['from' => [(float) $a[1], (float) $a[2]], 'to' => [(float) $b[1], (float) $b[2]], 'dep' => $dep];
+        $key = 'jdgb:' . md5(json_encode($leg));
+        $cached = $cache->get($key, 30);
+        if ($cached !== null) {
+            ok(['train' => $cached, 'cached' => true]);
+        }
+        $res = $gb->trip($leg);
+        if (!$res['ok']) {
+            fail('Britische Echtzeit nicht verfügbar: ' . $res['error'], 502);
         }
         $cache->set($key, $res['data']);
         ok(['train' => $res['data'], 'cached' => false]);
