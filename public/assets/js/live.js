@@ -578,14 +578,38 @@ ${url.href}`);
   }
 
   /**
-   * Echtzeit der Nachbarländer ohne eigene HAFAS-Echtzeit: Belgien,
-   * Frankreich, Niederlande. Je Land höchstens eine Anfrage, und nur, wenn
+   * Echtzeit der Länder ohne eigene HAFAS-Echtzeit: Belgien, Frankreich,
+   * Niederlande, Großbritannien. Je Land höchstens eine Anfrage, und nur, wenn
    * der Abschnitt dort mindestens zweimal hält.
    */
   static async addNeighbours(leg, res) {
     await LiveTracker.addBelgium(leg, res);
     await LiveTracker.addFrance(leg, res);
     await LiveTracker.addNetherlands(leg, res);
+    await LiveTracker.addGreatBritain(leg, res);
+  }
+
+  /**
+   * DER BRITISCHE TEIL: Ist- und erwartete Zeiten, Gleis am Einstieg und
+   * Ausfälle von National Rail (GreatBritainDarwin.php). Gefragt wird mit
+   * der Lage von Ein- und Ausstieg und der Planabfahrt; HAFAS-Zugnummern
+   * kennt Darwin nicht. Ohne Schlüssel auf dem Server bleibt alles, wie es ist.
+   */
+  static async addGreatBritain(leg, res) {
+    const teil = LiveTracker.countrySection(leg, res?.train, LiveTracker.isBritish);
+    const pt = (s) => (s?.lat != null && s?.lon != null ? `${s.lat},${s.lon}` : '');
+    if (!teil || !pt(teil.from) || !pt(teil.to) || !teil.from.departure) return;
+    try {
+      const gb = await api.trainRun({ gbFrom: pt(teil.from), gbTo: pt(teil.to), dep: teil.from.departure });
+      if (gb.train?.hasRealtime) {
+        res.train = LiveTracker.withCountryTimes(res.train, teil, gb.train, LiveTracker.isBritish, 'National Rail');
+      }
+    } catch { /* ohne Schlüssel oder bei Störung: Stand von HAFAS */ }
+  }
+
+  /** Halt in Großbritannien? HAFAS schreibt das Land dazu, die DB nur die UIC-Nummer (70…). */
+  static isBritish(s) {
+    return s?.country === 'gb' || /^70\d{5}$/.test(String(s?.id || ''));
   }
 
   /**
@@ -646,16 +670,21 @@ ${url.href}`);
   }
 
   /**
-   * Ist-Zeiten einer Landesquelle (SNCF, NS) in einen Zuglauf einsetzen,
-   * an den Halten, für die `inLand` gilt. Zugeordnet über die UIC-Nummer,
-   * sonst über die Planzeit. Wo die Quelle etwas weiß, gilt ihr Wert, auch
+   * Ist-Zeiten einer Landesquelle (SNCF, NS, National Rail) in einen
+   * Zuglauf einsetzen, an den Halten, für die `inLand` gilt. Zugeordnet über
+   * die Kennung, sonst über die Lage, sonst über die Planzeit. Wo die Quelle etwas weiß, gilt ihr Wert, auch
    * vor dem der DB; Halte im eigenen Abschnitt ohne Meldung werden um die
    * Verspätung verschoben. Eine GPS-Position der Quelle geht mit.
    */
   static withCountryTimes(run, teil, quelle, inLand, name) {
     const stops = run?.stops || [];
     const gleich = (a, b) => a && b && Math.abs(Date.parse(a) - Date.parse(b)) <= 60_000;
+    // Unter 600 m: derselbe Bahnhof, auch wenn die Quelle ihn anders nennt
+    // (National Rail kennt nur CRS-Codes, HAFAS eigene Nummern).
+    const nah = (g, s) => s?.lat != null && g?.lat != null
+      && Math.hypot((s.lat - g.lat) * 111320, (s.lon - g.lon) * 111320 * Math.cos(s.lat * Math.PI / 180)) < 600;
     const finde = (s) => (quelle.stops || []).find((g) => g.id && String(g.id) === String(s.id))
+      ?? (quelle.stops || []).find((g) => nah(g, s))
       ?? (quelle.stops || []).find((g) => gleich(g.departure, s.departure) || gleich(g.arrival, s.arrival));
     const a = stops.indexOf(teil.from);
     const b = stops.indexOf(teil.to);
