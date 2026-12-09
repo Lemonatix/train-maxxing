@@ -4158,7 +4158,8 @@ dialog.info[open] { display: flex; flex-direction: column; }
 /* Wetter am Ziel, Warnungen an Ziel und Umstiegen (Bright Sky / DWD). */
 .wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
 .wx__line { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-dim); font-size: 0.86rem; }
-.wx__icon { font-size: 1rem; }
+.wx__icon { display: inline-flex; align-self: center; color: var(--text-dim); }
+.wx__icon svg { width: 1.15rem; height: 1.15rem; }
 .wx__alert { margin: 0; font-size: 0.84rem; color: var(--amber); }
 .wx__alert.is-severe { color: var(--rose); font-weight: 600; }
 /* Reiter "Wetter": Zeit, Symbol, Temperatur, Ort, Beschreibung je Zeile. */
