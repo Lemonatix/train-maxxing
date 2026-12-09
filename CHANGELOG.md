@@ -37,8 +37,9 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
 - **Echtzeit in Großbritannien:** Mit einem Schlüssel des Rail Data
   Marketplace zeigt die Live-Verfolgung auf britischen Abschnitten Ist-
   und erwartete Zeiten von National Rail, das Gleis am Einstieg und
-  Ausfälle, etwa London Kings Cross - Cambridge oder Thameslink
-  ab St Pancras.
+  Ausfälle samt Grund, etwa London Kings Cross - Cambridge oder
+  Thameslink ab St Pancras. Auch Fahrten über zwei Stunden bleiben bis zum
+  Ziel in Echtzeit.
 
 ### Verbessert
 
