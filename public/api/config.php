@@ -124,6 +124,13 @@ $config = [
             'api_key' => '',
         ],
 
+        // National Rail (Darwin) über den Rail Data Marketplace, Abo "Live
+        // Departure Board"; der Schlüssel gehört in config.local.php.
+        'gb' => [
+            'enabled' => true,
+            'api_key' => '',
+        ],
+
         // --- DB: die einzige der drei Quellen, die echte Preise liefert. ---
         // ACHTUNG: DB blockt Rechenzentrums-IPs häufig mit HTTP 403 "OPS_BLOCKED".
         // Ob es von deinem Webspace aus geht, zeigt dir check.php.
