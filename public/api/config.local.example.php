@@ -42,8 +42,13 @@ return [
         // Rail Data Marketplace (raildata.org.uk): Konto anlegen, Produkt
         // "Live Departure Board" (National Rail) abonnieren, den Consumer Key
         // hier eintragen. Britische Echtzeit in der Live-Verfolgung.
+        // Freiwillig, je ein eigener Consumer Key, alle kostenlos:
+        //   "Live Arrival and Departure Boards" - auch die Halte vor dem Einstieg,
+        //   "Service Details" - der Zug auch nach Ablauf des Zwei-Stunden-Fensters.
         'gb' => [
-            'api_key' => '',
+            'api_key'             => '',
+            'arrdep_key'          => '',
+            'service_details_key' => '',
         ],
 
         // DB API Marketplace (developers.deutschebahn.com): Anwendung anlegen,
