@@ -529,6 +529,22 @@ console.log('\nFahrgastrechte — ab wann, wie viel');
     [mitNs.stops[0].departureReal, mitNs.stops[1].platform, mitNs.gpsPosition?.lat, mitNs.realtimeSource],
     ['2026-12-05T16:54:51+01:00', '5a', 52.1, 'NS']);
 
+  // National Rail: Kennung (CRS) passt nie, zugeordnet wird über die Lage.
+  const gbLauf = { stops: [
+    { id: '7001370', name: 'London Kings Cross', country: 'gb', lat: 51.531273, lon: -0.123233, departure: '2026-12-09T16:54:00+00:00' },
+    { id: '7001065', name: 'Hitchin', country: 'gb', lat: 51.953102, lon: -0.263087, arrival: '2026-12-09T17:22:00+00:00', departure: '2026-12-09T17:23:00+00:00' },
+    { id: '7000431', name: 'Cambridge', country: 'gb', lat: 52.194076, lon: 0.137499, arrival: '2026-12-09T18:06:00+00:00' },
+  ] };
+  const gbTeil = LiveTracker.countrySection(zug({ from: { id: '7001370' }, to: { id: '7000431' } }), gbLauf, LiveTracker.isBritish);
+  const mitGb = LiveTracker.withCountryTimes(gbLauf, gbTeil, { stops: [
+    { id: 'KGX', lat: 51.530883, lon: -0.122926, departure: '2026-12-09T16:54:00+00:00', departureReal: '2026-12-09T16:54:00+00:00', delay: 0, platform: '9' },
+    { id: 'HIT', lat: 51.95, lon: -0.2635, arrival: '2026-12-09T17:23:00+00:00', arrivalReal: '2026-12-09T17:30:00+00:00', departure: '2026-12-09T17:23:00+00:00', departureReal: '2026-12-09T17:30:00+00:00', delay: 7 },
+    { id: 'CBG', lat: 52.194067, lon: 0.137457, arrival: '2026-12-09T18:06:00+00:00', arrivalReal: '2026-12-09T18:09:00+00:00', delay: 3 },
+  ] }, LiveTracker.isBritish, 'National Rail');
+  pruefe('National Rail: über die Lage zugeordnet, Gleis und Quelle',
+    [LiveTracker.isBritish({ id: '7000431' }), mitGb.stops[0].platform, mitGb.stops[1].departureReal, mitGb.stops[2].arrivalReal, mitGb.realtimeSource],
+    [true, '9', '2026-12-09T17:30:00+00:00', '2026-12-09T18:09:00+00:00', 'National Rail']);
+
   // U6 ohne Prognose bei der DB, die MVG-Tafel meldet +2 am Einstieg.
   const u6 = {
     mode: 'train', category: 'U', line: 'U6', name: 'U6',
