@@ -19,3 +19,6 @@ public/api/fcm-service-account.json
 
 # DELFI-Auszug: erzeugt von bin/delfi_import.py, groß, wird direkt hochgeladen
 public/api/data/delfi/
+
+# Britische Tarife: erzeugt von bin/import_gb_fares.php, groß, wird direkt hochgeladen
+public/api/data/gb_fares/
