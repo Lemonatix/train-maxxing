@@ -240,25 +240,35 @@ Mit einem Schlüssel (`providers.gb.api_key` in `config.local.php`) fragt
 die Live-Verfolgung für den britischen Teil eines Abschnitts bei National
 Rail (`?action=traindetails&gbFrom=lat,lon&gbTo=lat,lon&dep=..`):
 
-- **Nur die Abfahrtstafel:** Das kostenlose Abo „Live Departure Board“
-  enthält `GetDepBoardWithDetails`, keine Einzelfahrt und keine
-  Ankunftstafel. Gefragt wird die Tafel am Einstieg, gefiltert auf Züge zum
-  Ausstieg, im Fenster um die Planabfahrt. Der Zug ist der mit derselben
-  Planabfahrt; HAFAS-Zugnummern (77071) kennt Darwin nicht.
+- **Über die Tafel am Einstieg:** Gefragt wird die Tafel am Einstieg,
+  gefiltert auf Züge zum Ausstieg, im Fenster um die Planabfahrt. Der Zug
+  ist der mit derselben Planabfahrt; HAFAS-Zugnummern (77071) kennt Darwin
+  nicht. Mit dem Abo „Live Arrival and Departure Boards“ (`arrdep_key`) ist
+  es die Tafel mit Ankunft und Abfahrt, und der Lauf hat auch die Halte vor
+  dem Einstieg; sonst nur die Abfahrtstafel (`api_key`).
+- **Danach über die Kennung:** Die Kennung des gefundenen Zuges merkt sich
+  der Server zwölf Stunden. Mit dem Abo „Service Details“
+  (`service_details_key`) kommt der Zug darüber, auch wenn die Tafel ihn
+  nicht mehr zeigt.
 - **Bahnhöfe über die Lage:** Darwin kennt nur CRS-Codes (KGX), HAFAS
   eigene Nummern. `bin/build_gb_stations.php` baut aus
   [NaPTAN](https://naptan.api.dft.gov.uk/) (Open Government Licence) die
   Liste `public/api/data/gb_stations.json` mit Code und Lage. London St
   Pancras hat dort zwei Codes (STP und SPL); der Server probiert beide.
-- **Lange Fahrten:** Die Tafel reicht nur zwei Stunden zurück. Liegt die
+- **Lange Fahrten:** Die Tafel reicht nur zwei Stunden zurück. Ist die
+  Kennung nicht gemerkt (Live-Verfolgung erst spät geöffnet) und liegt die
   Abfahrt am Einstieg mehr als 100 Minuten zurück, fragt die App die Tafel
   des ersten britischen Halts danach, der noch im Fenster liegt; sie kennt
   denselben Zug. Die Planzeiten dürfen dabei zwei Minuten abweichen
   (Darwin rundet Zwischenhalte an der eigenen Tafel anders).
 - **Gründe:** Verspätungs- und Ausfallgründe (englisch) kommen zu den
   Meldungen des Zuges, wie die der DB.
-- **Grenzen:** Halte vor dem Einstieg fehlen, je Folgehalt gibt es nur eine
-  Zeit (für Ankunft und Abfahrt) und kein Gleis. Keine Positionen, keine
+- **Grenzen:** Je Halt außer dem Einstieg gibt es nur eine Zeit (für
+  Ankunft und Abfahrt) und kein Gleis. Das könnten die Staff-Zugdetails
+  (Abo „Query Services and Service Details“, getestet): Gleis an jedem Halt,
+  Ankunft und Abfahrt getrennt. Sie brauchen aber Darwins eigene
+  Zugkennung (RID), und die steht nur in den Staff-Tafeln, nicht in den
+  öffentlichen. Keine Positionen, keine
   Preise, nicht auf der Live-Karte.
 - **Lizenz:** kostenlos, Weitergabe erlaubt, nicht als Rohdaten
   weiterverkaufen. Quelle „National Rail“ nennen: Die Live-Verfolgung
@@ -435,7 +445,7 @@ genauer:
 | **DB API Marketplace** | developers.deutschebahn.com | StaDa, FaSta, Timetables (je „Free") | Ist-Zeiten, Gleiswechsel, Ausfälle an der Tafel deutscher Bahnhöfe; Zustand von Aufzügen und Rolltreppen im Umstiegsplan |
 | **opentransportdata.swiss** | api-manager.opentransportdata.swiss | OJP 2.0 | Schweizer Echtzeit ohne Drosselung, Zug über die Nummer statt über die Minute, an der Tafel und in der Live-Verfolgung |
 | **NS API Portal** | apiportal.ns.nl | Ns-App (Primary Key) | Niederländische Echtzeit, Gleise und GPS-Position der NS-Züge in der Live-Verfolgung |
-| **Rail Data Marketplace** | raildata.org.uk | Live Departure Board (Consumer Key) | Britische Echtzeit von National Rail in der Live-Verfolgung |
+| **Rail Data Marketplace** | raildata.org.uk | Live Departure Board (Consumer Key); dazu freiwillig Live Arrival and Departure Boards und Service Details (je eigener Key) | Britische Echtzeit von National Rail in der Live-Verfolgung, mit den Halten vor dem Einstieg und auch nach dem Zwei-Stunden-Fenster der Tafel |
 | **opentransportdata.swiss** (zweiter Token) | dito | Train Formation Service | SBB-Wagenreihung im Umstiegsplan; echte Baureihe Schweizer Züge (Giruno, FV-Dosto, Astoro, ICN, IC 2000) statt Schätzung |
 
 **Die Schlüssel gehören nicht in `config.php`** — die liegt im öffentlichen
