@@ -823,7 +823,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
             || strtotime($dep) === false) {
             fail('Parameter für die britische Echtzeit ungültig.', 400);
         }
-        $gb = new GreatBritainDarwin($http, $config['providers']['gb'] ?? []);
+        $gb = new GreatBritainDarwin($http, $config['providers']['gb'] ?? [], $cache);
         if (!$gb->isConfigured()) {
             fail('Die britische Quelle hat keinen Schlüssel.', 400);
         }
