@@ -1673,6 +1673,26 @@ $spaetLauf = GreatBritainDarwin::parseBoard($spaet, $kgx, $cbg, strtotime('2026-
 pruefe('GB: über Mitternacht zählt der nächste Tag',
     [$spaetLauf['stops'][0]['delay'], $spaetLauf['stops'][1]['arrival'], $spaetLauf['stops'][1]['arrivalReal']],
     [15, '2026-12-10T00:40:00+00:00', '2026-12-10T00:52:00+00:00']);
+// Tafel mit Ankunft (oder Zugdetails, gleich gebaut): Halte davor, über
+// Mitternacht zurück; Zugdetails haben atd statt etd und kein Ziel-Feld.
+$hit = GreatBritainDarwin::nearestStation(51.953102, -0.263087);
+$mitDavor = ['serviceID' => 'X1', 'std' => '00:10', 'atd' => '00:18', 'platform' => '2', 'operator' => 'Thameslink',
+    'previousCallingPoints' => [['callingPoint' => [
+        ['locationName' => 'Brighton', 'crs' => 'BTN', 'st' => '23:14', 'at' => 'On time'],
+        ['locationName' => 'Stevenage', 'crs' => 'SVG', 'st' => '00:05', 'at' => '00:13', 'delayReason' => 'This service has been delayed by a fault on this train'],
+    ]]],
+    'subsequentCallingPoints' => [['callingPoint' => [
+        ['locationName' => 'Cambridge', 'crs' => 'CBG', 'st' => '00:45', 'et' => '00:57'],
+    ]]]];
+$dLauf = GreatBritainDarwin::parseService($mitDavor, $hit, $cbg, strtotime('2026-12-10T00:10:00Z'), strtotime('2026-12-10T00:20:00Z'));
+pruefe('GB: Halte vor dem Einstieg über Mitternacht zurück, Start ohne Ankunft, Ist-Abfahrt am Einstieg',
+    [array_column($dLauf['stops'], 'id'), $dLauf['stops'][0]['departure'], $dLauf['stops'][0]['arrival'],
+     $dLauf['stops'][1]['arrivalReal'], $dLauf['stops'][2]['departureReal'], $dLauf['stops'][2]['platform'], $dLauf['name']],
+    [['BTN', 'SVG', 'HIT', 'CBG'], '2026-12-09T23:14:00+00:00', null,
+     '2026-12-10T00:13:00+00:00', '2026-12-10T00:18:00+00:00', '2', 'Thameslink nach Cambridge']);
+pruefe('GB: Grund eines Halts davor kommt zu den Meldungen, Ausstieg fehlt: nichts',
+    [$dLauf['messages'], GreatBritainDarwin::parseService($mitDavor, $hit, $kgx, strtotime('2026-12-10T00:10:00Z'), 0)],
+    [[['text' => 'This service has been delayed by a fault on this train']], null]);
 $gbOhne = new GreatBritainDarwin(new Http(5), ['api_key' => '']);
 pruefe('GB: ohne Schlüssel nicht eingerichtet', $gbOhne->isConfigured(), false);
 
