@@ -221,7 +221,7 @@ je Land, Dezember 2026:
 | **Frankreich** | [GTFS-RT der SNCF](https://transport.data.gouv.fr/datasets?q=sncf) auf transport.data.gouv.fr, offen, ohne Schlüssel, Lizenz ODbL | **eingebaut** (`FranceSncf.php`) | Ist-Zeit je Halt, Ausfälle, ausgelassene Halte; TGV INOUI, OUIGO, Intercités, TER, Lyria, ICE | keine: weder der Feed noch die SNCF-API haben Tarife |
 | **Niederlande** | [NS API Portal](https://apiportal.ns.nl/), Reisinformatie- und Virtual-Train-API | **eingebaut** (`NetherlandsNs.php`), braucht einen Schlüssel | Ist-Zeit je Halt, Gleise und Gleiswechsel, Ausfälle, **GPS-Position** jedes NS-Zuges | nur mit eigenem Vertrag mit NS (`/v3/price`); NS prüft Apps mit Preisen vorher. Deshalb nicht eingebaut |
 | **Dänemark** | [Rejseplanen Labs](https://labs.rejseplanen.dk/), API 2.0 | braucht eine Zugangskennung; 50.000 Aufrufe im Monat gratis, nur nichtkommerziell | möglich | keine offene Tarifquelle |
-| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin, Produkt „Live Departure Board“ (National Rail), kostenlos | **eingebaut** (`GreatBritainDarwin.php`), braucht einen Schlüssel | Ist- und erwartete Zeit je Halt ab dem Einstieg, Gleis am Einstieg, Ausfälle; keine Positionen | nein: Tarifdaten (RSP) nur mit Lizenz und als großer Datenimport |
+| **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin, Produkt „Live Departure Board“ (National Rail), kostenlos | **eingebaut** (`GreatBritainDarwin.php`), braucht einen Schlüssel | Ist- und erwartete Zeit je Halt ab dem Einstieg, Gleis am Einstieg, Ausfälle samt Grund; keine Positionen | nein: Tarifdaten (RSP) nur mit Lizenz und als großer Datenimport |
 | **Italien** | ViaggiaTreno (Trenitalia) | **nicht eingebaut** | – | – |
 
 **Warum Italien nicht:** Trenitalia hat keine offene Schnittstelle. Die
@@ -250,10 +250,16 @@ Rail (`?action=traindetails&gbFrom=lat,lon&gbTo=lat,lon&dep=..`):
   [NaPTAN](https://naptan.api.dft.gov.uk/) (Open Government Licence) die
   Liste `public/api/data/gb_stations.json` mit Code und Lage. London St
   Pancras hat dort zwei Codes (STP und SPL); der Server probiert beide.
-- **Grenzen:** Die Tafel reicht zwei Stunden zurück und zwei voraus. Halte
-  vor dem Einstieg fehlen, je Folgehalt gibt es nur eine Zeit (für Ankunft
-  und Abfahrt) und kein Gleis. Keine Positionen, keine Preise, nicht auf
-  der Live-Karte.
+- **Lange Fahrten:** Die Tafel reicht nur zwei Stunden zurück. Liegt die
+  Abfahrt am Einstieg mehr als 100 Minuten zurück, fragt die App die Tafel
+  des ersten britischen Halts danach, der noch im Fenster liegt; sie kennt
+  denselben Zug. Die Planzeiten dürfen dabei zwei Minuten abweichen
+  (Darwin rundet Zwischenhalte an der eigenen Tafel anders).
+- **Gründe:** Verspätungs- und Ausfallgründe (englisch) kommen zu den
+  Meldungen des Zuges, wie die der DB.
+- **Grenzen:** Halte vor dem Einstieg fehlen, je Folgehalt gibt es nur eine
+  Zeit (für Ankunft und Abfahrt) und kein Gleis. Keine Positionen, keine
+  Preise, nicht auf der Live-Karte.
 - **Lizenz:** kostenlos, Weitergabe erlaubt, nicht als Rohdaten
   weiterverkaufen. Quelle „National Rail“ nennen: Die Live-Verfolgung
   schreibt sie als Echtzeitquelle dazu.
