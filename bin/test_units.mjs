@@ -545,6 +545,17 @@ console.log('\nFahrgastrechte — ab wann, wie viel');
     [LiveTracker.isBritish({ id: '7000431' }), mitGb.stops[0].platform, mitGb.stops[1].departureReal, mitGb.stops[2].arrivalReal, mitGb.realtimeSource],
     [true, '9', '2026-12-09T17:30:00+00:00', '2026-12-09T18:09:00+00:00', 'National Rail']);
 
+  const gbAb = Date.parse('2026-12-09T16:54:00+00:00');
+  pruefe('National Rail: Tafel am Einstieg, nach 100 Minuten am nächsten Halt im Fenster, danach keine',
+    [LiveTracker.britishAnchor(gbLauf, gbTeil, gbAb + 90 * 60_000)?.name,
+     LiveTracker.britishAnchor(gbLauf, gbTeil, gbAb + 110 * 60_000)?.name,
+     LiveTracker.britishAnchor(gbLauf, gbTeil, gbAb + 140 * 60_000)?.name],
+    ['London Kings Cross', 'Hitchin', undefined]);
+  const mitGrund = LiveTracker.withCountryTimes({ ...gbLauf, messages: [{ text: 'alt' }] }, gbTeil,
+    { stops: [], messages: [{ text: 'This service has been delayed by a speed restriction' }, { text: 'alt' }] }, LiveTracker.isBritish, 'National Rail');
+  pruefe('National Rail: Grund kommt zu den Meldungen, ohne Doppelte',
+    mitGrund.messages.map((m) => m.text), ['alt', 'This service has been delayed by a speed restriction']);
+
   // U6 ohne Prognose bei der DB, die MVG-Tafel meldet +2 am Einstieg.
   const u6 = {
     mode: 'train', category: 'U', line: 'U6', name: 'U6',
