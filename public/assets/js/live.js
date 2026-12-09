@@ -2917,16 +2917,24 @@ ${url.href}`);
       }
       if (s.cancelled) name.append(el('span', 'live__stop-badge is-bad', 'entfällt'));
       li.append(name);
+      // Das Gleis aus dem Zuglauf; fehlt es dort am Ein- oder Ausstieg, das
+      // der Verbindung. Die U6 nach Klinikum Großhadern hat ihr Endgleis nur
+      // dort (aus der Wende an der Endstation, withMvgPlatforms()).
+      const ende = slice.length > 1 && i === slice.length - 1;
+      const gleis = s.platform
+        || (ende ? leg.to?.platformReal || leg.to?.platform : null)
+        || (i === 0 && slice.length > 1 ? leg.from?.platformReal || leg.from?.platform : null)
+        || null;
       // Ausstiegsseite am eigenen Ausstieg - nur für das Gleis, für das sie
       // berechnet wurde; nach einem Gleiswechsel stimmt sie nicht mehr.
       // Sie steht VOR dem Gleis, damit die Gleise rechts eine Flucht bilden.
       const geplant = String(leg.to?.platformReal || leg.to?.platform || '');
       if (i === slice.length - 1 && slice.length > 1 && leg.to?.exitSide
-        && (!s.platform || String(s.platform) === geplant)) {
+        && (!gleis || String(gleis) === geplant)) {
         const b = exitSideBadge(leg.to);
         if (b) li.append(b);
       }
-      if (s.platform) li.append(platformLabel('live__stop-platform', s.platform));
+      if (gleis) li.append(platformLabel('live__stop-platform', gleis));
       list.append(li);
     });
     return list;
