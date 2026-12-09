@@ -598,13 +598,35 @@ ${url.href}`);
   static async addGreatBritain(leg, res) {
     const teil = LiveTracker.countrySection(leg, res?.train, LiveTracker.isBritish);
     const pt = (s) => (s?.lat != null && s?.lon != null ? `${s.lat},${s.lon}` : '');
-    if (!teil || !pt(teil.from) || !pt(teil.to) || !teil.from.departure) return;
+    if (!teil || !pt(teil.to)) return;
+    const ab = LiveTracker.britishAnchor(res.train, teil, Date.now());
+    if (!ab || !pt(ab)) return;
     try {
-      const gb = await api.trainRun({ gbFrom: pt(teil.from), gbTo: pt(teil.to), dep: teil.from.departure });
+      const gb = await api.trainRun({ gbFrom: pt(ab), gbTo: pt(teil.to), dep: ab.departure });
       if (gb.train?.hasRealtime) {
-        res.train = LiveTracker.withCountryTimes(res.train, teil, gb.train, LiveTracker.isBritish, 'National Rail');
+        res.train = LiveTracker.withCountryTimes(res.train, { from: ab, to: teil.to }, gb.train, LiveTracker.isBritish, 'National Rail');
       }
     } catch { /* ohne Schlüssel oder bei Störung: Stand von HAFAS */ }
+  }
+
+  /**
+   * Wo National Rail gefragt wird: am Einstieg, solange dessen Abfahrt
+   * höchstens 100 Minuten zurückliegt. Die Tafel reicht nur zwei Stunden
+   * zurück; bei längeren Fahrten nimmt der erste britische Halt danach, der
+   * noch im Fenster liegt, den Platz des Einstiegs ein. Er kennt denselben
+   * Zug mit den Halten bis zum Ausstieg.
+   */
+  static britishAnchor(run, teil, jetzt) {
+    const grenze = jetzt - 100 * 60_000;
+    const frisch = (s) => s?.departure && Date.parse(s.departure) >= grenze;
+    if (frisch(teil.from)) return teil.from;
+    const stops = run?.stops || [];
+    const b = stops.indexOf(teil.to);
+    for (let i = stops.indexOf(teil.from) + 1; i >= 1 && i < b; i++) {
+      const s = stops[i];
+      if (LiveTracker.isBritish(s) && !s.cancelled && s.lat != null && frisch(s)) return s;
+    }
+    return null;
   }
 
   /** Halt in Großbritannien? HAFAS schreibt das Land dazu, die DB nur die UIC-Nummer (70…). */
@@ -719,6 +741,9 @@ ${url.href}`);
       cancelled: Boolean(run?.cancelled || quelle.cancelled),
       realtimeSource: run?.hasRealtime && run?.realtimeSource ? `${run.realtimeSource}, ${name}` : name,
       gpsPosition: quelle.gpsPosition ?? run?.gpsPosition,
+      // Gründe der Quelle (National Rail) zu den Meldungen, ohne Doppelte.
+      messages: [...(run?.messages || []), ...(quelle.messages || []).filter((m) => m?.text
+        && !(run?.messages || []).some((x) => (typeof x === 'string' ? x : x?.text) === m.text))],
     };
   }
 
