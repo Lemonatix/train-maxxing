@@ -23,6 +23,7 @@ require __DIR__ . '/api/lib/Providers/DbApi.php';
 require __DIR__ . '/api/lib/Providers/SwissOjp.php';
 require __DIR__ . '/api/lib/Providers/SwissFormation.php';
 require __DIR__ . '/api/lib/Providers/NetherlandsNs.php';
+require __DIR__ . '/api/lib/Providers/GreatBritainDarwin.php';
 require __DIR__ . '/api/lib/WebPush.php';
 require __DIR__ . '/api/lib/PushWatch.php';
 require __DIR__ . '/api/lib/Providers/OebbHafas.php';
@@ -224,6 +225,20 @@ if ($curlOk) {
             'state'  => $r['ok'] ? 'ok' : 'warn',
             'detail' => $r['ok'] ? 'Schlüssel angenommen, ' . $ms . ' ms' : 'HTTP ' . $r['status'],
             'hint'   => $r['ok'] ? '' : 'Im Portal prüfen, ob das Produkt "Ns-App" abonniert ist.',
+        ];
+    }
+    $gb = new GreatBritainDarwin($http, $config['providers']['gb'] ?? []);
+    if ($gb->isConfigured()) {
+        // Die Abfahrtstafel London Kings Cross: 200 heißt Schlüssel angenommen.
+        $t0 = microtime(true);
+        $r  = $http->getJson('https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails/KGX?numRows=1',
+            ['x-apikey' => trim((string) $config['providers']['gb']['api_key'])]);
+        $ms = (int) round((microtime(true) - $t0) * 1000);
+        $checks[] = [
+            'name'   => 'Rail Data Marketplace - britische Echtzeit von National Rail (Schlüssel)',
+            'state'  => $r['ok'] ? 'ok' : 'warn',
+            'detail' => $r['ok'] ? 'Schlüssel angenommen, ' . $ms . ' ms' : 'HTTP ' . $r['status'],
+            'hint'   => $r['ok'] ? '' : 'Im Marketplace prüfen, ob "Live Departure Board" abonniert ist und der Consumer Key eingetragen.',
         ];
     }
     $sf = new SwissFormation($http, $config['providers']['swiss'] ?? []);
