@@ -903,6 +903,10 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   const chFares = liveCtl?.compact ? null : renderSwissFare(j, state, liveCtl);
   if (chFares) card.append(chFares);
 
+  // --- Britischer Teil: Tarife von National Rail ---
+  const gbFares = liveCtl?.compact ? null : renderBritishFare(j, state, liveCtl);
+  if (gbFares) card.append(gbFares);
+
   // --- Buchen: Shops der berührten Länder, Startland zuerst ---
   // Nicht bei reinen Stadtfahrten (U-Bahn, S-Bahn, Tram, Bus): dafür gilt
   // ein Verbundticket oder das Deutschlandticket, "Buchen bei DB" hilft da
@@ -1225,6 +1229,118 @@ function renderSwissFare(journey, state, actions) {
   });
   if (box.open) laden();
   return box;
+}
+
+/**
+ * Der britische Teil einer Verbindung: vom ersten bis zum letzten Halt in
+ * Großbritannien. Als Lage, weil die Tarife nach CRS-Codes gehen (der
+ * Server sucht den Bahnhof). Null ohne zwei britische Halte.
+ *
+ * @returns {?{from: string, to: string, fromName: string, toName: string, whole: boolean}}
+ */
+export function britishPart(journey) {
+  const punkte = [];
+  const gb = (o) => o?.country === 'gb' || /^70\d{5}$/.test(String(o?.id || ''));
+  for (const leg of journey?.legs || []) {
+    if (leg.mode !== 'train') continue;
+    punkte.push({ ...leg.from, departure: leg.departure });
+    for (const st of leg.stops || []) punkte.push(st);
+    punkte.push({ ...leg.to, departure: null });
+  }
+  const erster = punkte.findIndex((p) => gb(p) && p.departure && p.lat != null);
+  let letzter = -1;
+  for (let i = punkte.length - 1; i > erster; i--) if (gb(punkte[i]) && punkte[i].lat != null) { letzter = i; break; }
+  if (erster < 0 || letzter < 0) return null;
+  const a = punkte[erster];
+  const b = punkte[letzter];
+  if (a.lat === b.lat && a.lon === b.lon) return null;
+  return {
+    from: `${a.lat},${a.lon}`, to: `${b.lat},${b.lon}`,
+    fromName: a.name || '', toName: b.name || '',
+    whole: erster === 0 && letzter === punkte.length - 1,
+  };
+}
+
+/**
+ * "Preis in Großbritannien": die Fahrkarten vom Automaten (Anytime,
+ * Off-Peak, Super Off-Peak) aus den Tarifdaten der Rail Delivery Group.
+ * Je Fahrkarte der Preis über beliebige Route ("Any Permitted"); ist eine
+ * an einen Betreiber oder Weg gebundene günstiger, steht sie daneben.
+ */
+function renderBritishFare(journey, state, actions) {
+  if (!actions?.loadBritishFare) return null;
+  const teil = britishPart(journey);
+  if (!teil) return null;
+
+  const box = el('details', 'fares fares--gb');
+  const sum = el('summary', 'fares__summary');
+  sum.append(el('span', 'fares__title', teil.whole ? 'Preise von National Rail' : 'Preis für den britischen Teil'));
+  sum.append(el('span', 'fares__hint', teil.whole ? 'Anytime, Off-Peak, Super Off-Peak' : `${teil.fromName} – ${teil.toName}`));
+  box.append(sum);
+  const body = el('div', 'fares__body', 'Lade britische Preise …');
+  box.append(body);
+
+  const geld = (v) => Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'GBP' });
+  let geladen = false;
+  const laden = async () => {
+    if (geladen) return;
+    geladen = true;
+    try {
+      const res = await actions.loadBritishFare(teil);
+      body.replaceChildren(...britishFareBody(res, state, teil, geld));
+      if (!(res?.fares?.length)) geladen = false;
+    } catch (err) {
+      geladen = false;
+      body.replaceChildren(el('p', 'fares__note',
+        `Die britischen Preise sind gerade nicht abrufbar (${err.message}). Zuklappen und wieder aufklappen versucht es erneut.`));
+    }
+  };
+
+  box.open = Boolean(journey._gbFaresOpen);
+  box.addEventListener('toggle', () => {
+    journey._gbFaresOpen = box.open;
+    if (box.open) laden();
+  });
+  if (box.open) laden();
+  return box;
+}
+
+export function britishFareBody(res, state, teil, geld) {
+  const fares = res?.fares || [];
+  if (!fares.length) {
+    return [el('p', 'fares__note', res?.note || 'Für diese Strecke steht in den britischen Tarifdaten kein Preis.')];
+  }
+  const out = [];
+  const erste = state.travelClass === 1 ? 1 : 2;
+  // Reihenfolge wie am Automaten: Super Off-Peak, Off-Peak, Anytime.
+  const rang = (n) => (n.startsWith('Super') ? 0 : n.startsWith('Off') ? 1 : 2) + (n.includes(' Day ') ? 0.5 : 0);
+  for (const hin of [false, true]) {
+    const rows = fares.filter((f) => f.class === erste && f.return === hin)
+      .sort((x, y) => rang(x.name) - rang(y.name));
+    if (!rows.length) continue;
+    out.push(el('p', 'fares__class', `${hin ? 'Hin und zurück' : 'Einfach'}, ${erste}. Klasse`));
+    const list = el('ul', 'fares__list');
+    for (const f of rows) {
+      const li = el('li', 'fares__row');
+      li.append(el('span', 'fares__name', f.name));
+      // Hauptpreis: beliebige Route. Nur gebundene gibt es? Dann die, mit Hinweis.
+      const frei = f.route ? f.anyPermitted : f.amount;
+      li.append(el('span', 'fares__price', geld(frei ?? f.amount)));
+      // Routen heißen in den Daten "Greater Ang Only", "Via Tottenhm Hle" ...
+      const weg = f.route ? (/\sOnly$/i.test(f.route) ? `nur ${f.route.replace(/\sOnly$/i, '')}` : f.route) : '';
+      if (f.route && frei != null) li.append(el('span', 'fares__cond', `ab ${geld(f.amount)} (${weg})`));
+      else if (f.route) li.append(el('span', 'fares__cond', weg));
+      list.append(li);
+    }
+    out.push(list);
+  }
+  const stand = res.generated ? new Date(res.generated).toLocaleDateString('de-DE') : '';
+  out.push(el('p', 'fares__source',
+    `Tarifdaten der Rail Delivery Group (Rail Data Marketplace${stand ? `, Stand ${stand}` : ''})`
+    + (teil.whole ? '' : ` für ${res.from || teil.fromName} – ${res.to || teil.toName}`)
+    + '. Off-Peak und Super Off-Peak gelten nicht zu allen Zeiten; ob dein Zug passt, sagt der Automat oder '
+    + 'nationalrail.co.uk. Advance-Tickets (zuggebunden, oft günstiger) und Railcards sind nicht eingerechnet.'));
+  return out;
 }
 
 function renderFares(journey, state, actions) {
