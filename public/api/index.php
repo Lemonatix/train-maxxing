@@ -1043,7 +1043,7 @@ function handlePunctuality(Http $http, array $config, Cache $cache): void
     if ($cat === '' || !preg_match('/^[0-9A-Za-z]{1,8}$/', $num)) {
         fail('Parameter "cat" und "num" fehlen.', 400);
     }
-    $key = "punct:$cat:$num:$n:" . date('Y-m-d');
+    $key = "punct2:$cat:$num:$n:" . date('Y-m-d');
     $hit = $cache->get($key, 1800);
     if (is_array($hit)) {
         ok(['days' => $hit, 'cached' => true]);
