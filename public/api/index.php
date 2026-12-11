@@ -3157,6 +3157,13 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
     // gibt, und Zahlen, die genauer aussahen als sie waren. Der Plan zeigt
     // jetzt nur noch die LAGE der beiden Bahnsteige; wie man dazwischen
     // läuft, sieht man auf der Karte selbst.
+    // Derselbe Bahnsteig: laut OSM-Fläche, oder laut gezeichnetem Wegenetz,
+    // wo OSM einen Bahnsteig in Teilflächen zerlegt (Augsburg 4/5).
+    $gleich = $a !== null && $a === $b;
+    if (!$gleich && $from !== '' && $to !== '' && $from !== $to) {
+        $gleich = StationWalks::load(__DIR__ . '/data/walks', trim((string) ($_GET['eva'] ?? '')))
+            ?->sharesPlatform($from, $to) ?? false;
+    }
     ok([
         'platforms' => $station['platforms'],
         // Der Punkt auf dem Gleis, wo OSM einen Haltepunkt kennt. Er ist die
@@ -3170,7 +3177,7 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         'facilitySource' => $station['facilitySource'] ?? null,
         // Damit die Anzeige "gleicher Bahnsteig" von "andere Seite der Halle"
         // unterscheiden kann.
-        'samePlatform' => $a !== null && $a === $b,
+        'samePlatform' => $gleich,
         // Die Gleise, wie sie hier gelten (ohne Sektoren) - zum Hervorheben.
         'fromTrack' => $from,
         'toTrack' => $to,
@@ -3179,7 +3186,7 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         // doch - nur dort, und nur aus abgenommenen Abschnitten. Mit
         // review=1 auch die übrigen, für die Prüfung.
         'walk' => stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to,
-            ($_GET['review'] ?? '') === '1', $a !== null && $a === $b),
+            ($_GET['review'] ?? '') === '1', $gleich),
         // Gehzeit laut offiziellem Wegenetz des Bahnhofs (DELFI), wo es eins
         // gibt - ohne gezeichneten Weg, nur die Minuten.
         'delfiWalk' => (new DelfiData(__DIR__ . '/data/delfi'))->walk($lat, $lon, $from, $to),
