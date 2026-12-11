@@ -8,6 +8,10 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
 
 ### Neu
 
+- **Pünktlichkeit über 30 Tage:** Im Reiter „Pünktlichkeit“ lässt sich
+  zwischen der Woche und den letzten 30 Tagen umschalten. Darunter steht
+  eine Zeile mit Anteil pünktlich, Median und Ausfällen; die Quelle ist
+  aufklappbar statt eines Absatzes. Ausgefallene Tage tragen ein rotes ✕.
 - **Ausstieg links oder rechts:** Am Ausstieg jedes Zuges steht, auf
   welcher Seite in Fahrtrichtung der Bahnsteig liegt, etwa „Ausstieg
   rechts · Gl. 13“ (das Gleis bleibt ganz rechts, auf dem Handy steht die
