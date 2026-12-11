@@ -56,7 +56,9 @@ jobs:
 
       - name: Fehlende Tage rechnen
         run: |
-          for i in $(seq 1 14); do
+          # 35 Tage zurück: das Diagramm zeigt 30. Vorhandene Tage kosten nur
+          # den Blick auf die Datei - so holt die Action Lücken von selbst nach.
+          for i in $(seq 1 35); do
             tag=$(date -u -d "-$i day" +%F)
             # Gleise nur für die letzten drei Tage nachholen - älter braucht sie niemand.
             # Die letzten acht Tage auch dann neu, wenn das Archiv inzwischen
