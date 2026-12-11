@@ -1250,6 +1250,10 @@ export class RouteMap {
       if (z && L != null && (this.station?.connectors || []).length > 0) {
         // Beide Gleise auf derselben Ebene, aber nicht am selben Bahnsteig:
         // dann führt der Weg fast immer über die Unterführung.
+        // Am selben Bahnsteig gibt es keinen Weg über die Unterführung.
+        if (this.station?.samePlatform && z.target === L && z.from === L) {
+          return 'Beide Gleise liegen am selben Bahnsteig — nur die Seite wechseln.';
+        }
         if (z.target === L && z.from === L) {
           return 'Beide Gleise liegen auf dieser Ebene — der Weg führt über Treppe, '
             + 'Rolltreppe oder Aufzug in die Unter- bzw. Überführung. Mit ▲ ▼ die Ebene wechseln.';
