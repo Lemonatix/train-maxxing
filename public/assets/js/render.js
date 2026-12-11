@@ -1522,6 +1522,24 @@ function nurTaktGekappt(j) {
  * oder keine gefunden wurde, bleibt es bei der vorsichtigen Formulierung:
  * ohne Gegenbeweis kann es die letzte Bahn des Tages gewesen sein.
  */
+/**
+ * Entspannter Umstieg mit Tageswerten des Zubringers: eine ruhige Zeile
+ * "Umstieg hätte an 13 von 14 Tagen gereicht" - die Schätzung steht dann
+ * an jedem Umstieg, nicht nur an den knappen.
+ */
+function transferOk(risiko) {
+  const d = risiko.days;
+  // Grün nur, wenn es fast immer gereicht hätte - "6 von 8" ist kein Grün.
+  const box = el('div', 'leg__transfer leg__transfer--' + (risiko.chance < 0.12 ? 'ok' : 'maybe'));
+  box.append(el('span', 'leg__transfer-next',
+    `${trainLabel(risiko.feeder)}: Umstieg hätte an ${d.ok} von ${d.n} Tagen gereicht`));
+  box.title = (d.atStop
+    ? 'Aus der Ankunftsverspätung des Zuges an genau diesem Bahnhof in den letzten zwei Wochen (DB-Archiv)'
+    : 'Aus der Verspätung des ankommenden Zuges an seinem Ziel in den letzten Tagen')
+    + `, abzüglich des Fußwegs. Geschätzt: etwa ${Math.max(1, Math.round(risiko.chance * 100))} % Risiko.`;
+  return box;
+}
+
 function renderTransferWarning(leg, risiko = null) {
   const n = leg.nextOnLine;
   const stufe = risiko
@@ -2728,8 +2746,11 @@ export function delayStats(days, n = 7, heute = new Date()) {
   const im = (days || []).filter((x) => tage.has(x.d));
   const werte = im.filter((x) => typeof x.v === 'number').map((x) => x.v);
   const ausfall = im.filter((x) => x.x).length;
+  const frei = im.filter((x) => x.nf).length;
   return {
     n,
+    // Tage, an denen der Zug laut Fahrplan fuhr - "fuhr nicht" zählt nicht mit.
+    fahrtage: n - frei,
     gemessen: werte.length,
     ausfall,
     median: median(werte),
@@ -2744,7 +2765,8 @@ function statsLine(st) {
   if (st.puenktlich != null) teile.push(`${Math.round(st.puenktlich * 100)} % pünktlich`);
   if (st.median != null) teile.push(`Median ${st.median > 0 ? '+' : ''}${st.median} min`);
   if (st.ausfall) teile.push(st.ausfall === 1 ? '1 Ausfall' : `${st.ausfall} Ausfälle`);
-  teile.push(`${st.gemessen + st.ausfall} von ${st.n} Tagen`);
+  const ohne = st.fahrtage - st.gemessen - st.ausfall;
+  if (ohne > 0) teile.push(`${ohne} ${ohne === 1 ? 'Tag' : 'Tage'} ohne Daten`);
   return teile.join(' · ');
 }
 
@@ -2761,7 +2783,7 @@ function delaySource(days) {
     ? 'Deutsche Bahn (CC BY 4.0) über das Archiv piebro/deutsche-bahn-data, ergänzt um eigene Messungen. '
       + 'Gemessen wird die Ankunft am Ziel des Zuges; späte Ankünfte sind die letzte Prognose davor. '
       + 'Pünktlich heißt: weniger als 6 Minuten zu spät, wie bei der DB. '
-      + '✕ = an dem Tag ausgefallen, – = kein Wert (fuhr nicht oder keine Daten).'
+      + '✕ = ausgefallen, – = fuhr laut Fahrplan nicht, ? = keine Daten (das Archiv hat an dem Tag Lücken).'
     : 'Gemessen, wenn jemand den Zug in train-maxxing angesehen hat; Tage ohne Balken fehlen dort. '
       + 'Pünktlich heißt: weniger als 6 Minuten zu spät.'));
   return box;
@@ -2789,7 +2811,7 @@ export function delayChart(days, heute = new Date(), n = 7) {
   const box = el('div', 'delay-chart' + (lang ? ' delay-chart--long' : ''));
   box.append(el('p', 'delay-chart__title', `Ankunftsverspätung – letzte ${n} Tage`));
   const NS = 'http://www.w3.org/2000/svg';
-  const W = 320, H = lang ? 120 : 138, oben = lang ? 8 : 18, unten = 30, links = 4;
+  const W = 320, H = lang ? 124 : 138, oben = lang ? 8 : 18, unten = 30, links = lang ? 22 : 4;
   const max = Math.max(10, ...werte.map((x) => x.v));
   const min = Math.min(0, ...werte.map((x) => x.v));
   const y = (v) => oben + ((max - v) / (max - min)) * (H - oben - unten);
@@ -2802,6 +2824,26 @@ export function delayChart(days, heute = new Date(), n = 7) {
   null0.setAttribute('y1', y(0).toFixed(1)); null0.setAttribute('y2', y(0).toFixed(1));
   null0.setAttribute('class', 'delay-chart__zero');
   svg.append(null0);
+  // Bei 30 Tagen stehen keine Werte über den Balken - dafür eine
+  // Minutenskala links mit Hilfslinien (5, 10, 15, 30 oder 60 min).
+  if (lang) {
+    const schritt = [5, 10, 15, 30, 60].find((st) => (max - min) / st <= 4) || 120;
+    for (let v = Math.ceil(min / schritt) * schritt; v <= max; v += schritt) {
+      const yy = y(v);
+      if (v !== 0) {
+        const l = document.createElementNS(NS, 'line');
+        l.setAttribute('x1', String(links)); l.setAttribute('x2', String(W));
+        l.setAttribute('y1', yy.toFixed(1)); l.setAttribute('y2', yy.toFixed(1));
+        l.setAttribute('class', 'delay-chart__grid');
+        svg.append(l);
+      }
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', String(links - 3)); t.setAttribute('y', (yy + 3).toFixed(1));
+      t.setAttribute('text-anchor', 'end'); t.setAttribute('class', 'delay-chart__axis');
+      t.textContent = v > 0 ? `+${v}` : String(v);
+      svg.append(t);
+    }
+  }
   const spalte = (W - links) / n;
   const text = (x, yy, t, cls) => {
     const k = document.createElementNS(NS, 'text');
@@ -2828,8 +2870,13 @@ export function delayChart(days, heute = new Date(), n = 7) {
     }
     const x = nachTag.get(d);
     const g = document.createElementNS(NS, 'g');
-    if (!x) {
-      if (!lang) svg.append(text(mx, y(0) - 4, '–', 'delay-chart__none'));
+    // Kein Wert: "fuhr nicht" (–) oder Lücke im Archiv (?), siehe
+    // DbDelayArchive::daysWithCancellations.
+    if (!x || x.nf) {
+      const leer = document.createElementNS(NS, 'g');
+      leer.append(text(mx, y(0) - 4, x ? '–' : '?', 'delay-chart__none' + (x ? '' : ' is-unknown')));
+      titel(leer, `${datum} ${x ? 'fuhr laut Fahrplan nicht' : 'keine Daten'}`);
+      svg.append(leer);
       return;
     }
     if (x.x) {
@@ -3066,6 +3113,8 @@ function renderLegs(journey, entry, state, actions) {
       // ist keine sinnvolle Antwort auf eine verpasste U-Bahn.
       const fb = leg.cancelled ? null : renderFallback(journey, leg, actions);
       if (fb) row.append(fb);
+    } else if (risiko?.days && risiko.chance < 1 && !typeOf(leg).frequent) {
+      row.append(transferOk(risiko));
     }
 
     // Lageplan des Umsteigebahnhofs — an JEDEM Umstieg, nicht nur an den
