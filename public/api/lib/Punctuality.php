@@ -208,6 +208,15 @@ final class Punctuality
         ];
     }
 
+    /** Die eigenen Messungen eines Zuges der letzten $n Tage (für den Monatsblick). */
+    public function ownDays(string $category, string $number, int $n): array
+    {
+        if ($this->dir === null || $number === '' || $category === '') {
+            return [];
+        }
+        return self::days($this->read($this->path($category, $number))['samples'] ?? [], $n);
+    }
+
     /**
      * Die Messungen der letzten $n Tage, nach Datum: [{d, v, r?}].
      *
