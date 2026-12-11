@@ -3094,6 +3094,11 @@ function renderLegs(journey, entry, state, actions) {
       if (ersatz) row.append(ersatz);
     }
 
+    // DER UMSTIEG VOR DIESEM ZUG - Warnung, Alternativen, Schätzung,
+    // Lageplan - in einem eigenen Block vor dem Abschnitt. Stand er darin,
+    // lief der farbige Balken des Zuges bis zum Lageplan hoch; er gehört
+    // aber erst ab der Abfahrt hin.
+    const umstieg = el('div', 'leg leg--transfer');
     // Umsteigezeit vor diesem Zug, wenn sie knapp ist - nach der
     // Pünktlichkeit des Zubringers, wo bekannt, sonst nach Minuten.
     const risiko = missChance(journey, leg);
@@ -3101,7 +3106,7 @@ function renderLegs(journey, entry, state, actions) {
       ? risiko.chance >= RISK_SHOW || (leg.transferMin ?? 99) <= 4
       : Boolean(leg.transferRisk && leg.transferRisk !== 'ok');
     if (knapp) {
-      row.append(renderTransferWarning(leg, risiko));
+      umstieg.append(renderTransferWarning(leg, risiko));
 
       // Bei sehr knappen Umstiegen die Alternativen gleich mitliefern:
       // die Frage ist nicht nur, ob man es schafft, sondern auch, ob man
@@ -3112,9 +3117,9 @@ function renderLegs(journey, entry, state, actions) {
       // Linie schon in der Warnung, und eine komplett andere Route zum Ziel
       // ist keine sinnvolle Antwort auf eine verpasste U-Bahn.
       const fb = leg.cancelled ? null : renderFallback(journey, leg, actions);
-      if (fb) row.append(fb);
+      if (fb) umstieg.append(fb);
     } else if (risiko?.days && risiko.chance < 1 && !typeOf(leg).frequent) {
-      row.append(transferOk(risiko));
+      umstieg.append(transferOk(risiko));
     }
 
     // Lageplan des Umsteigebahnhofs — an JEDEM Umstieg, nicht nur an den
@@ -3124,8 +3129,10 @@ function renderLegs(journey, entry, state, actions) {
     // beim Aufklappen.
     if (leg.transferMin != null) {
       const plan = renderTransferPlan(journey, leg, actions);
-      if (plan) row.append(plan);
+      if (plan) umstieg.append(plan);
     }
+
+    if (umstieg.childElementCount) wrap.append(umstieg);
 
     const line1 = el('div', 'leg__line');
     appendLegTime(line1, leg.departure, leg.departureReal, journey.departure);
