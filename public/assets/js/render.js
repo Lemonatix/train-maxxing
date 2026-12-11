@@ -2593,7 +2593,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
     panel.replaceChildren(leiste, body);
     if (aktiv === 'reihung') sequenceInto(body, leg, actions);
     else if (aktiv === 'lauf') runInto(body, leg, state, actions);
-    else if (aktiv === 'puenktlich') body.append(...punctualityFacts(journey, leg));
+    else if (aktiv === 'puenktlich') punctualityInto(body, journey, leg, actions);
     else if (aktiv === 'wetter') weatherInto(body, leg, actions);
     else body.append(...trainFacts(journey, leg, comfortEntry, state));
   };
@@ -2705,33 +2705,91 @@ async function runInto(body, leg, state, actions) {
   body.replaceChildren(...out);
 }
 
-/**
- * VERSPÄTUNG JE TAG, wie bei delaybahn: ein Balken je Tag der letzten
- * sieben, über der Null nach oben, zu früh nach unten. Farbe nach Höhe
- * (grün unter 5, gelb unter 10, rot ab 10 Minuten), der Wert steht
- * darüber, Datum darunter. Tippen/Überfahren zeigt den Grund, wo einer
- * gemessen wurde. Darunter der Median - ein Ausreißer verschiebt ihn kaum.
- *
- * Tage ohne Messung bleiben leer: gemessen wird nur, wenn jemand den Zug
- * in der App ansieht (Punctuality::record).
- *
- * @param {{d:string,v:number,r?:string}[]} days
- */
-export function delayChart(days, heute = new Date()) {
-  const tage = [];
-  for (let i = 6; i >= 0; i--) {
-    const t = new Date(heute);
-    t.setDate(t.getDate() - i);
-    tage.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
-  }
-  const nachTag = new Map((days || []).map((x) => [x.d, x]));
-  const werte = tage.map((d) => nachTag.get(d)).filter(Boolean);
-  if (werte.length === 0) return null;
+/** "2026-12-06" für einen Tag, $i Tage vor heute. */
+function isoTag(heute, i) {
+  const t = new Date(heute);
+  t.setDate(t.getDate() - i);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
 
-  const box = el('div', 'delay-chart');
-  box.append(el('p', 'delay-chart__title', 'Ankunftsverspätung pro Tag – letzte 7 Tage'));
+/** Median einer Zahlenliste, ganzzahlig gerundet. */
+function median(zahlen) {
+  const s = [...zahlen].sort((a, b) => a - b);
+  if (!s.length) return null;
+  return s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);
+}
+
+/**
+ * Kennzahlen der gezeigten Tage: Anteil pünktlich (unter 6 min, wie die
+ * DB zählt), Median, Ausfälle, Tage mit Wert.
+ */
+export function delayStats(days, n = 7, heute = new Date()) {
+  const tage = new Set(Array.from({ length: n }, (_, i) => isoTag(heute, i)));
+  const im = (days || []).filter((x) => tage.has(x.d));
+  const werte = im.filter((x) => typeof x.v === 'number').map((x) => x.v);
+  const ausfall = im.filter((x) => x.x).length;
+  return {
+    n,
+    gemessen: werte.length,
+    ausfall,
+    median: median(werte),
+    puenktlich: werte.length ? werte.filter((v) => v < 6).length / werte.length : null,
+    schlimmster: werte.length ? Math.max(...werte) : null,
+  };
+}
+
+/** "83 % pünktlich · Median +2 min · 1 Ausfall · 24 von 30 Tagen" */
+function statsLine(st) {
+  const teile = [];
+  if (st.puenktlich != null) teile.push(`${Math.round(st.puenktlich * 100)} % pünktlich`);
+  if (st.median != null) teile.push(`Median ${st.median > 0 ? '+' : ''}${st.median} min`);
+  if (st.ausfall) teile.push(st.ausfall === 1 ? '1 Ausfall' : `${st.ausfall} Ausfälle`);
+  teile.push(`${st.gemessen + st.ausfall} von ${st.n} Tagen`);
+  return teile.join(' · ');
+}
+
+/**
+ * Woher die Werte kommen - aufklappbar statt als Absatz unter jedem
+ * Diagramm: das DB-Archiv (jeder Tag, src "db") oder eigene Messungen.
+ */
+function delaySource(days) {
+  const archiv = (days || []).some((x) => x.src === 'db');
+  const box = el('details', 'delay-chart__src');
+  const kopf = el('summary', null, 'ⓘ Quelle');
+  kopf.addEventListener('click', (e) => e.stopPropagation());
+  box.append(kopf, el('p', null, archiv
+    ? 'Deutsche Bahn (CC BY 4.0) über das Archiv piebro/deutsche-bahn-data, ergänzt um eigene Messungen. '
+      + 'Gemessen wird die Ankunft am Ziel des Zuges; späte Ankünfte sind die letzte Prognose davor. '
+      + 'Pünktlich heißt: weniger als 6 Minuten zu spät, wie bei der DB. '
+      + '✕ = an dem Tag ausgefallen, – = kein Wert (fuhr nicht oder keine Daten).'
+    : 'Gemessen, wenn jemand den Zug in train-maxxing angesehen hat; Tage ohne Balken fehlen dort. '
+      + 'Pünktlich heißt: weniger als 6 Minuten zu spät.'));
+  return box;
+}
+
+/**
+ * VERSPÄTUNG JE TAG, wie bei delaybahn: ein Balken je Tag, über der Null
+ * nach oben, zu früh nach unten. Farbe nach Höhe (grün unter 5, gelb unter
+ * 10, rot ab 10 Minuten). Bei 7 Tagen steht der Wert über jedem Balken,
+ * bei 30 nur beim Tippen/Überfahren - sonst wird es unlesbar. Ausgefallene
+ * Tage tragen ein rotes ✕, Tage ohne Wert ein –.
+ *
+ * Darunter eine Zeile mit den Kennzahlen und die Quelle zum Aufklappen.
+ *
+ * @param {{d:string,v?:number,r?:string,x?:number,src?:string}[]} days
+ */
+export function delayChart(days, heute = new Date(), n = 7) {
+  const tage = Array.from({ length: n }, (_, i) => isoTag(heute, n - 1 - i));
+  const nachTag = new Map((days || []).map((x) => [x.d, x]));
+  const da = tage.map((d) => nachTag.get(d)).filter(Boolean);
+  if (da.length === 0) return null;
+  const werte = da.filter((x) => typeof x.v === 'number');
+  const lang = n > 10;
+
+  const box = el('div', 'delay-chart' + (lang ? ' delay-chart--long' : ''));
+  box.append(el('p', 'delay-chart__title', `Ankunftsverspätung – letzte ${n} Tage`));
   const NS = 'http://www.w3.org/2000/svg';
-  const W = 320, H = 138, oben = 18, unten = 30, links = 4;
+  const W = 320, H = lang ? 120 : 138, oben = lang ? 8 : 18, unten = 30, links = 4;
   const max = Math.max(10, ...werte.map((x) => x.v));
   const min = Math.min(0, ...werte.map((x) => x.v));
   const y = (v) => oben + ((max - v) / (max - min)) * (H - oben - unten);
@@ -2744,55 +2802,62 @@ export function delayChart(days, heute = new Date()) {
   null0.setAttribute('y1', y(0).toFixed(1)); null0.setAttribute('y2', y(0).toFixed(1));
   null0.setAttribute('class', 'delay-chart__zero');
   svg.append(null0);
-  const spalte = (W - links) / 7;
+  const spalte = (W - links) / n;
   const text = (x, yy, t, cls) => {
-    const n = document.createElementNS(NS, 'text');
-    n.setAttribute('x', x.toFixed(1)); n.setAttribute('y', yy.toFixed(1));
-    n.setAttribute('text-anchor', 'middle'); n.setAttribute('class', cls);
-    n.textContent = t;
-    return n;
+    const k = document.createElementNS(NS, 'text');
+    k.setAttribute('x', x.toFixed(1)); k.setAttribute('y', yy.toFixed(1));
+    k.setAttribute('text-anchor', 'middle'); k.setAttribute('class', cls);
+    k.textContent = t;
+    return k;
+  };
+  const titel = (g, t) => {
+    const k = document.createElementNS(NS, 'title');
+    k.textContent = t;
+    g.append(k);
   };
   tage.forEach((d, i) => {
     const mx = links + spalte * i + spalte / 2;
     const [, mo, ta] = d.split('-');
-    svg.append(text(mx, H - 6, `${Number(ta)}.${Number(mo)}.`, 'delay-chart__day'));
+    const datum = `${Number(ta)}.${Number(mo)}.`;
+    // Bei 30 Tagen nur jedes siebte Datum, vom heutigen aus gezählt.
+    if (!lang || (n - 1 - i) % 7 === 0) {
+      const t = text(mx, H - 6, datum, 'delay-chart__day');
+      // Der heutige Tag steht ganz rechts - sonst ragt "11.12." hinaus.
+      if (lang && i === n - 1) { t.setAttribute('x', String(W - 1)); t.setAttribute('text-anchor', 'end'); }
+      svg.append(t);
+    }
     const x = nachTag.get(d);
+    const g = document.createElementNS(NS, 'g');
     if (!x) {
-      svg.append(text(mx, y(0) - 4, '–', 'delay-chart__none'));
+      if (!lang) svg.append(text(mx, y(0) - 4, '–', 'delay-chart__none'));
+      return;
+    }
+    if (x.x) {
+      g.setAttribute('class', 'delay-chart__cancel');
+      g.append(text(mx, y(0) - 3, '✕', 'delay-chart__x'));
+      titel(g, `${datum} fiel aus`);
+      svg.append(g);
       return;
     }
     const v = x.v;
-    const g = document.createElementNS(NS, 'g');
     g.setAttribute('class', 'delay-chart__bar ' + (v >= 10 ? 'is-late' : v >= 5 ? 'is-slow' : 'is-ok'));
     const r = document.createElementNS(NS, 'rect');
     const top = Math.min(y(v), y(0));
     const hoehe = Math.max(2, Math.abs(y(v) - y(0)));
-    r.setAttribute('x', (mx - spalte * 0.28).toFixed(1));
-    r.setAttribute('width', (spalte * 0.56).toFixed(1));
+    const breite = spalte * (lang ? 0.7 : 0.56);
+    r.setAttribute('x', (mx - breite / 2).toFixed(1));
+    r.setAttribute('width', breite.toFixed(1));
     r.setAttribute('y', top.toFixed(1));
     r.setAttribute('height', hoehe.toFixed(1));
-    r.setAttribute('rx', '2');
+    r.setAttribute('rx', lang ? '1' : '2');
     g.append(r);
-    g.append(text(mx, (v >= 0 ? top - 4 : top + hoehe + 11), `${v > 0 ? '+' : ''}${v}`, 'delay-chart__val'));
-    const titel = document.createElementNS(NS, 'title');
-    titel.textContent = `${Number(ta)}.${Number(mo)}. ${v > 0 ? '+' : ''}${v} min${x.r ? ` – ${x.r}` : ''}`;
-    g.append(titel);
+    if (!lang) g.append(text(mx, (v >= 0 ? top - 4 : top + hoehe + 11), `${v > 0 ? '+' : ''}${v}`, 'delay-chart__val'));
+    titel(g, `${datum} ${v > 0 ? '+' : ''}${v} min${x.r ? ` – ${x.r}` : ''}`);
     svg.append(g);
   });
   box.append(svg);
-
-  const sortiert = werte.map((x) => x.v).sort((a, b) => a - b);
-  const m = sortiert.length % 2 ? sortiert[(sortiert.length - 1) / 2]
-    : Math.round((sortiert[sortiert.length / 2 - 1] + sortiert[sortiert.length / 2]) / 2);
-  // Woher die Werte kommen: das DB-Archiv (jeder Tag, src "db") oder die
-  // eigenen Messungen (nur, wenn jemand den Zug angesehen hat).
-  const archiv = werte.some((x) => x.src === 'db');
-  box.append(el('p', 'delay-chart__note',
-    `Median ${m > 0 ? '+' : ''}${m} min an ${werte.length} von 7 Tagen – einzelne Ausreißer verschieben ihn kaum. `
-    + (archiv
-      ? 'Quelle: Deutsche Bahn (CC BY 4.0) über das Archiv piebro/deutsche-bahn-data, ergänzt um eigene Messungen. '
-        + 'Späte Ankünfte sind die letzte Prognose davor.'
-      : 'Gemessen, wenn jemand den Zug in train-maxxing angesehen hat; Tage ohne Balken fehlen dort.')));
+  box.append(el('p', 'delay-chart__note', statsLine(delayStats(days, n, heute))));
+  box.append(delaySource(days));
   return box;
 }
 
@@ -2836,22 +2901,72 @@ function historyOf(journey, leg) {
   return journey.history?.[`${String(leg.category || '').trim()} ${String(leg.trainNumber || '').trim()}`] || null;
 }
 
-/** Reiter "Pünktlichkeit": Quote, Schnitt und die Tage der letzten Woche. */
-function punctualityFacts(journey, leg) {
+/** Welcher Zeitraum im Reiter "Pünktlichkeit" offen ist - gilt für alle Züge. */
+let punctRange = 7;
+
+/**
+ * Reiter "Pünktlichkeit": die Woche wie bisher, umschaltbar auf 30 Tage.
+ * Der Monat wird erst beim Umschalten geladen (eigene Abfrage, siehe
+ * handlePunctuality) - die Suche selbst bringt nur die Woche mit.
+ *
+ * Ohne Tageswerte bleibt die Näherung aus der Jahresstatistik.
+ */
+function punctualityInto(body, journey, leg, actions) {
   const h = historyOf(journey, leg);
-  if (!h) return [el('p', 'fahrt__muted', 'Für diesen Zug gibt es noch keine Statistik.')];
-  const out = [];
+  const cat = String(leg.category || '').trim();
+  const num = String(leg.trainNumber || '').trim();
+  const kannMonat = Boolean(actions?.loadPunctuality && cat && num);
+  const woche = h ? delayChart(h.days) : null;
+  if (!woche && !kannMonat) {
+    body.replaceChildren(h ? baselineLine(h) : el('p', 'fahrt__muted', 'Für diesen Zug gibt es noch keine Statistik.'));
+    return;
+  }
+
+  const leiste = el('div', 'punct__range');
+  leiste.setAttribute('role', 'group');
+  leiste.setAttribute('aria-label', 'Zeitraum');
+  const inhalt = el('div', 'punct__body');
+  const zeige = (n) => {
+    punctRange = n;
+    for (const b of leiste.children) {
+      const an = Number(b.dataset.n) === n;
+      b.classList.toggle('is-active', an);
+      b.setAttribute('aria-pressed', String(an));
+    }
+    if (n === 7) {
+      inhalt.replaceChildren(woche || (h ? baselineLine(h) : el('p', 'fahrt__muted', 'Tageswerte gibt es für diesen Zug noch nicht.')));
+      return;
+    }
+    inhalt.replaceChildren(el('p', 'fahrt__muted', 'Lade 30 Tage …'));
+    actions.loadPunctuality(cat, num, 30).then((res) => {
+      if (punctRange !== 30 || !inhalt.isConnected) return;
+      const monat = delayChart(res?.days, new Date(), 30);
+      inhalt.replaceChildren(monat || el('p', 'fahrt__muted', 'Für die letzten 30 Tage gibt es keine Werte.'));
+    }).catch(() => {
+      if (punctRange === 30) inhalt.replaceChildren(el('p', 'fahrt__muted', '30 Tage gerade nicht abrufbar.'));
+    });
+  };
+  for (const n of [7, 30]) {
+    const b = el('button', 'punct__btn', `${n} Tage`);
+    b.type = 'button';
+    b.dataset.n = String(n);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      zeige(n);
+    });
+    leiste.append(b);
+  }
+  body.replaceChildren(...(kannMonat ? [leiste] : []), inhalt);
+  zeige(kannMonat ? punctRange : 7);
+}
+
+/** Ohne Tageswerte: die Näherung aus Jahresstatistik bzw. eigenen Messungen. */
+function baselineLine(h) {
   const num = (v) => (typeof v === 'number' ? v.toFixed(1).replace('.', ',') : '?');
   const p = el('p', 'fahrt__fact');
-  p.append(el('span', 'fahrt__label', 'Pünktlich'), el('span', null,
-    `${Math.round((h.rate ?? 0) * 100)} % · Ø +${num(h.avg)} min`
-    + (h.samples7d > 0 ? ` · letzte 7 Tage Ø +${num(h.avg7d)} min` : '')));
+  p.append(el('span', 'fahrt__label', 'Pünktlich'), el('span', null, `${Math.round((h.rate ?? 0) * 100)} % · Ø +${num(h.avg)} min`));
   p.title = h.source === 'baseline' ? 'Näherung aus der Jahresstatistik des Betreibers.' : 'Aus eigenen Messungen.';
-  out.push(p);
-  const diagramm = delayChart(h.days);
-  if (diagramm) out.push(diagramm);
-  else out.push(el('p', 'fahrt__muted', 'Tageswerte gibt es für diesen Zug noch nicht.'));
-  return out;
+  return p;
 }
 
 /**
