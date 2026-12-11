@@ -461,6 +461,7 @@ function setupTabs() {
         loadBritishFare,
     loadBritishFare,
         loadWeather,
+        loadPunctuality,
         loadSequence,
         canRun,
         loadRun,
@@ -1032,6 +1033,7 @@ function drawTripTabs() {
     loadSwissFare,
     loadBritishFare,
     loadWeather,
+    loadPunctuality,
     loadSequence,
     canRun,
     loadRun,
@@ -1908,6 +1910,7 @@ function draw() {
     loadSwissFare,
     loadBritishFare,
     loadWeather,
+    loadPunctuality,
     loadSequence,
     canRun,
     loadRun,
@@ -2479,6 +2482,24 @@ function loadWeather(punkte) {
     }));
   }
   return weatherCache.get(key);
+}
+
+/**
+ * Pünktlichkeit eines Zuges über bis zu 31 Tage (Monatsblick im Reiter
+ * "Pünktlichkeit"). Je Zug und Tag einmal - die Werte ändern sich erst
+ * mit dem nächsten Archivtag.
+ */
+const punctualityCache = new Map();
+
+function loadPunctuality(cat, num, days = 30) {
+  const key = `${cat} ${num}:${days}:${new Date().toDateString()}`;
+  if (!punctualityCache.has(key)) {
+    punctualityCache.set(key, api.punctuality(cat, num, days).catch((err) => {
+      punctualityCache.delete(key);
+      throw err;
+    }));
+  }
+  return punctualityCache.get(key);
 }
 
 /** Schweizer Echtpreise je Abschnitt und Halbtax - eine Abfrage je Aufklappen. */
