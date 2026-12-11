@@ -37,6 +37,20 @@ final class DbDelayArchive
      */
     public function days(string $category, string $number, int $n = 7, ?string $heute = null): array
     {
+        return array_values(array_filter(
+            $this->daysWithCancellations($category, $number, $n, $heute),
+            static fn($e) => isset($e['v'])
+        ));
+    }
+
+    /**
+     * Wie days(), aber ausgefallene Tage stehen mit drin: {d, x: 1}. Für das
+     * Diagramm - "fiel aus" ist eine Auskunft, kein fehlender Wert.
+     *
+     * @return array<int,array{d:string,v?:int,r?:string,x?:int}>
+     */
+    public function daysWithCancellations(string $category, string $number, int $n = 7, ?string $heute = null): array
+    {
         $number = trim($number);
         if ($number === '') {
             return [];
@@ -47,6 +61,10 @@ final class DbDelayArchive
             $tag = date('Y-m-d', strtotime("$heute -$i days"));
             $zuege = $this->day($tag);
             $wert = self::lookup($zuege, $category, $number);
+            if (is_array($wert) && ($wert[0] ?? null) === 'x') {
+                $out[] = ['d' => $tag, 'x' => 1];
+                continue;
+            }
             // Mehr als fünf Minuten zu früh am Ziel kommt praktisch nicht
             // vor - dann fehlte die letzte Meldung (das Archiv fragt nur alle
             // sechs Stunden) oder der Zug endete woanders. ICE 1060 stand
