@@ -57,10 +57,26 @@ final class DbDelayArchive
         }
         $heute ??= date('Y-m-d');
         $out = [];
+        // Fehlt der Zug an einem Tag, gibt es zwei Gründe: Er fuhr laut
+        // Fahrplan nicht (ICE 611 am Wochenende), oder das Archiv hat den
+        // Tag nur lückenhaft (1.12.: drei Abrufe statt fünf, 15.000 statt
+        // 35.000 Züge). Unterscheiden lässt sich das an der Größe des Tages:
+        // Ist er vollständig und der Zug fehlt, fuhr er nicht ({d, nf: 1}).
+        $fehlt = [];
+        $groesse = [];
+        $gesehen = false;
         for ($i = $n - 1; $i >= 0; $i--) {
             $tag = date('Y-m-d', strtotime("$heute -$i days"));
             $zuege = $this->day($tag);
+            if ($zuege !== []) {
+                $groesse[$tag] = count($zuege);
+            }
             $wert = self::lookup($zuege, $category, $number);
+            if ($wert === null) {
+                $fehlt[] = $tag;
+                continue;
+            }
+            $gesehen = true;
             if (is_array($wert) && ($wert[0] ?? null) === 'x') {
                 $out[] = ['d' => $tag, 'x' => 1];
                 continue;
@@ -78,6 +94,19 @@ final class DbDelayArchive
                 $e['r'] = $grund;
             }
             $out[] = $e;
+        }
+        // Nur für Züge, die das Archiv überhaupt kennt - sonst stünde ein
+        // österreichischer Zug dreißig Tage lang als "fuhr nicht" da.
+        if ($gesehen && $groesse !== []) {
+            $werte = array_values($groesse);
+            sort($werte);
+            $median = $werte[intdiv(count($werte), 2)];
+            foreach ($fehlt as $tag) {
+                if (($groesse[$tag] ?? 0) >= 0.8 * $median) {
+                    $out[] = ['d' => $tag, 'nf' => 1];
+                }
+            }
+            usort($out, static fn($a, $b) => strcmp($a['d'], $b['d']));
         }
         return $out;
     }
@@ -299,6 +328,10 @@ final class DbDelayArchive
         }
         foreach ($archiv as $a) {
             $alt = $nachTag[$a['d']] ?? null;
+            // "Fuhr nicht" ist nur ein Schluss - eine eigene Messung wiegt mehr.
+            if ($alt !== null && isset($a['nf'])) {
+                continue;
+            }
             if ($alt !== null && !isset($a['r']) && isset($alt['r'])) {
                 $a['r'] = $alt['r'];
             }
