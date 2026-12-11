@@ -180,6 +180,34 @@ final class StationWalks
     }
 
     /**
+     * Liegen zwei Gleise am selben Bahnsteig? Ja, wenn ihre Einstiegskanten
+     * (board) denselben Bahnsteigpunkt berühren - dann gibt route() bewusst
+     * keinen Weg zurück (nur die Seite wechseln). Augsburg 4/5: OSM kennt den
+     * Bahnsteig als zwei Teilflächen, darum erkannte die Lage ihn nicht.
+     */
+    public function sharesPlatform(string $from, string $to): bool
+    {
+        $tracks = $this->data['tracks'] ?? [];
+        $a = $tracks[$from] ?? null;
+        $b = $tracks[$to] ?? null;
+        if ($a === null || $b === null || $a === $b) {
+            return false;
+        }
+        $nah = [$a => [], $b => []];
+        foreach ($this->data['edges'] as $e) {
+            if (($e['kind'] ?? '') !== 'board') {
+                continue;
+            }
+            foreach ([[$e['a'], $e['b']], [$e['b'], $e['a']]] as [$g, $p]) {
+                if (isset($nah[$g])) {
+                    $nah[$g][$p] = true;
+                }
+            }
+        }
+        return array_intersect_key($nah[$a], $nah[$b]) !== [];
+    }
+
+    /**
      * Das Gleis eines Abschnitts ohne Gleisnummer - die U-Bahn.
      *
      * Der Fahrplan nennt für die U-Bahn kein Gleis. Welcher Bahnsteig es
