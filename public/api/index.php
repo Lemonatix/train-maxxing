@@ -323,6 +323,9 @@ try {
         case 'livetrains':
             handleLiveTrains($http, $config, $cache);
             break;
+        case 'punctuality':
+            handlePunctuality($http, $config, $cache);
+            break;
         case 'traindetails':
             handleTrainDetails($http, $config, $cache);
             break;
@@ -1027,18 +1030,45 @@ function recordRunDelay(array $config, array $t): void
 }
 
 /**
+ * PÜNKTLICHKEIT EINES ZUGES ÜBER BIS ZU 31 TAGE - für den Monatsblick im
+ * Reiter "Pünktlichkeit". Eigene Abfrage statt mit jeder Suche: dreißig
+ * Archivtage je Zug kosten, und die meisten schauen nur die Woche an.
+ * Antwort: {days: [{d, v?, r?, x?, src?}]} - x = fiel aus.
+ */
+function handlePunctuality(Http $http, array $config, Cache $cache): void
+{
+    $cat = trim((string) ($_GET['cat'] ?? ''));
+    $num = trim((string) ($_GET['num'] ?? ''));
+    $n = max(7, min(31, (int) ($_GET['days'] ?? 30)));
+    if ($cat === '' || !preg_match('/^[0-9A-Za-z]{1,8}$/', $num)) {
+        fail('Parameter "cat" und "num" fehlen.', 400);
+    }
+    $key = "punct:$cat:$num:$n:" . date('Y-m-d');
+    $hit = $cache->get($key, 1800);
+    if (is_array($hit)) {
+        ok(['days' => $hit, 'cached' => true]);
+    }
+    $eigene = (new Punctuality((string) $config['cache_dir']))->ownDays($cat, $num, $n);
+    $tage = withArchiveDays($http, $cache, $config, $cat, $num, $eigene, $n);
+    $cache->set($key, $tage);
+    ok(['days' => $tage, 'cached' => false]);
+}
+
+/**
  * Die Tage für das Verspätungsdiagramm: das DB-Archiv (jeder Zug, jeder Tag,
  * siehe DbDelayArchive) plus die eigenen Messungen. Nur für Züge mit
  * Nummer - das Archiv kennt deutsche Halte, Österreich und die Schweiz
  * bleiben bei den eigenen Messungen.
  */
-function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, string $num, array $eigene): array
+function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, string $num, array $eigene, int $n = 7): array
 {
     if (($config['providers']['delayarchive']['enabled'] ?? true) !== true || trim($num) === '') {
         return $eigene;
     }
     try {
-        $archiv = (new DbDelayArchive($http, $cache, $config['providers']['delayarchive'] ?? []))->days($cat, $num, 7);
+        // Mit Ausfällen ({d, x: 1}): "fiel aus" steht im Diagramm.
+        $archiv = (new DbDelayArchive($http, $cache, $config['providers']['delayarchive'] ?? []))
+            ->daysWithCancellations($cat, $num, $n);
     } catch (Throwable) {
         return $eigene;
     }
