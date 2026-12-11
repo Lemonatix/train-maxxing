@@ -227,6 +227,9 @@ export const api = {
   britishFare: (params, opts) =>
     call('gbfare', { from: params.from, to: params.to }, opts),
 
+  /** Ankunftsverspätung eines Zuges je Tag, bis 31 Tage zurück: {days: [{d, v?, r?, x?}]}. */
+  punctuality: (cat, num, days, opts) => call('punctuality', { cat, num, days }, opts),
+
   /** Wetter und DWD-Warnungen an bis zu sechs Orten: [{lat, lon, time (Unix)}]. */
   weather: (points, opts) =>
     call('weather', {
