@@ -8,7 +8,7 @@
 
 import { api } from './api.js';
 import { rank, highlights, setFxRates, spliceJourney, bridgeOption, mergeAlternatives } from './scoring.js';
-import { renderResults, renderNotices, renderTripPair, kmLabel, setWalkPace, delayChart } from './render.js';
+import { renderResults, renderNotices, renderTripPair, kmLabel, setWalkPace, delayChart, punctualitySwitch } from './render.js';
 import { RouteMap, setMapTheme, trainLabel, lineKey, nextOnLine, geoErrorText, legGeometryFromRun, TRACKED_JID } from './map.js';
 import { TRAIN_MODELS } from './data/trains.js';
 import { pendingLoads } from './prefetch.js';
@@ -3140,7 +3140,9 @@ async function showTrainDetails(train, { focus = false } = {}) {
     renderTrainPanel(panel, head, res.train);
     // Der Zuglauf ist genauer als die Positionsmeldung: seine Verspätung am
     // nächsten Halt gilt jetzt auch für den Punkt auf der Karte.
-    const naechste = nextStopDelay(res.train?.stops);
+    // Nur mit Echtzeit: sonst steht "Ist" gleich "Plan" da und der Punkt
+    // würde grün, obwohl niemand etwas gemeldet hat.
+    const naechste = res.train?.hasRealtime ? nextStopDelay(res.train.stops) : null;
     if (naechste != null && train.jid) map?.setTrainDelay(train.jid, naechste);
     // Aus der Zugsuche und gerade unterwegs: den Punkt auf der Karte zeigen.
     if (focus && train.lat == null) {
@@ -3342,8 +3344,14 @@ function renderTrainPanel(panel, head, t) {
   // Ort: man hat den Zug angetippt, um zu erfahren, woran man mit ihm ist.
   const hist = renderTrainHistory(t.history);
   if (hist) panel.append(hist);
-  // Die letzten sieben Tage als Balken, wie bei delaybahn.
-  const diagramm = delayChart(t.history?.days);
+  // Die letzten sieben Tage als Balken, wie bei delaybahn - umschaltbar
+  // auf 30 Tage wie im Reiter "Pünktlichkeit" der Verbindung.
+  // Ohne Woche nur bei Zügen, die das Archiv kennen kann - nicht bei
+  // Bus und Tram.
+  const woche = delayChart(t.history?.days);
+  const bahn = /^(ICE|ICD|IC|EC|ECE|RJ|RJX|NJ|EN|TGV|FLX|WB|IRE|IR|RE|RB|S|D|EST)$/i.test(String(t.category || '').trim());
+  const diagramm = punctualitySwitch(woche, null,
+    String(t.category || '').trim(), String(t.trainNumber || '').trim(), woche || bahn ? loadPunctuality : null);
   if (diagramm) panel.append(diagramm);
 
   const list = document.createElement('ol');
@@ -3419,9 +3427,45 @@ async function fetchLiveTrains() {
     map.setLiveTrains(res.trains || []);
     const box = $('#live-note');
     if (box) box.textContent = liveNote(res);
+    britishDelays(res.trains || [], liveAbort.signal);
   } catch (err) {
     if (err.name !== 'AbortError') map.setLiveTrains([]);
   }
+}
+
+/**
+ * BRITISCHE ZÜGE FARBIG, OHNE ANTIPPEN. Die Positionen kommen von HAFAS,
+ * das in Großbritannien keine Echtzeit hat - die Punkte standen grau da und
+ * wurden erst grün, wenn man einen antippte (dann fragt der Zuglauf
+ * National Rail). Jetzt fragt die Karte für die Züge im Ausschnitt selbst
+ * nach, höchstens BRIT_MAX auf einmal und jeden Zug höchstens alle fünf
+ * Minuten; die Verspätung am nächsten Halt färbt den Punkt (setTrainDelay).
+ */
+const BRIT_MAX = 12;
+const britGefragt = new Map();
+async function britishDelays(trains, signal) {
+  const jetzt = Date.now();
+  const inGb = (t) => t.lat > 49.8 && t.lat < 61 && t.lon > -8.7 && t.lon < 1.9;
+  const offen = trains.filter((t) => t.jid && t.delay == null && inGb(t)
+    && !(jetzt - (britGefragt.get(t.jid) || 0) < 300_000)).slice(0, BRIT_MAX);
+  for (const t of offen) britGefragt.set(t.jid, jetzt);
+  // Zu dritt nebeneinander - die Karte soll nicht auf zwölf Antworten warten.
+  const reihe = [...offen];
+  const arbeiter = async () => {
+    while (reihe.length && !signal.aborted) {
+      const t = reihe.shift();
+      try {
+        const res = await api.trainDetails(t.jid, { signal });
+        // Wie beim Antippen (showTrainDetails): National Rail trägt die
+        // Ist-Zeiten nach - HAFAS hat dort nur den Fahrplan.
+        if (res?.train && !res.train.hasRealtime) await LiveTracker.addGreatBritain({}, res);
+        if (!res?.train?.hasRealtime) continue;
+        const d = nextStopDelay(res.train.stops);
+        if (d != null) map?.setTrainDelay(t.jid, d);
+      } catch { /* bleibt grau */ }
+    }
+  };
+  await Promise.all([arbeiter(), arbeiter(), arbeiter()]);
 }
 
 /**
