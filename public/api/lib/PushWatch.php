@@ -91,7 +91,22 @@ final class PushWatch
      *
      * @return bool true, wenn das Gerät neu ist
      */
-    public function save(array $sub, array $journey): bool
+    /**
+     * Vorlauf aus den Einstellungen: ['start' => Min, 'alight' => Min], je
+     * 1 bis 60. Alles andere: null, dann gelten LEAD_START/LEAD_ALIGHT.
+     */
+    public static function cleanLead(mixed $lead): ?array
+    {
+        if (!is_array($lead)) {
+            return null;
+        }
+        $ok = static fn($v): ?int => is_int($v) && $v >= 1 && $v <= 60 ? $v : null;
+        $start = $ok($lead['start'] ?? null);
+        $alight = $ok($lead['alight'] ?? null);
+        return $start === null && $alight === null ? null : array_filter(['start' => $start, 'alight' => $alight], static fn($v) => $v !== null);
+    }
+
+    public function save(array $sub, array $journey, ?array $lead = null): bool
     {
         if (!$this->isAvailable()) {
             return false;
@@ -106,6 +121,7 @@ final class PushWatch
                 'auth'   => (string) ($sub['keys']['auth'] ?? ''),
             ]],
             'journey'  => $journey,
+            'lead'     => $lead,
             'created'  => $alt['created'] ?? time(),
             // Dieselbe Fahrt noch einmal angemeldet (Seite neu geladen): was
             // schon verschickt ist, nicht noch einmal schicken.
@@ -173,7 +189,7 @@ final class PushWatch
                 }
             }
 
-            $meldungen = self::events($legs, $now, $frueh);
+            $meldungen = self::events($legs, $now, $frueh, self::cleanLead($s['lead'] ?? null));
             $gesendet = $s['sent'] ?? [];
             if (empty($s['baseline'])) {
                 // Erster Durchlauf: Änderungen, die schon bestehen, gelten
@@ -284,8 +300,11 @@ final class PushWatch
      *                   (bei einem Cron seltener als jede Minute)
      * @return array<int,array{key:string,level:int,title:string,body:string,tag:string,reminder:bool}>
      */
-    public static function events(array $legs, int $now, int $frueh = 0): array
+    public static function events(array $legs, int $now, int $frueh = 0, ?array $lead = null): array
     {
+        // Selbst gewählt (Einstellungen): eine Zeit für Fern- und Nahverkehr.
+        $leadStart = isset($lead['start']) ? [$lead['start'], $lead['start']] : self::LEAD_START;
+        $leadAlight = isset($lead['alight']) ? [$lead['alight'], $lead['alight']] : self::LEAD_ALIGHT;
         $out = [];
         $n = count($legs);
         $uhr = static fn(int $t): string => (new DateTimeImmutable('@' . $t))
@@ -307,12 +326,12 @@ final class PushWatch
             $vorlauf = static fn(array $lead) => ($l['long'] ? $lead[0] : $lead[1]) * 60;
 
             // --- Erinnerungen --------------------------------------------
-            if ($i === 0 && !$l['cancelled'] && $now >= $ab - $vorlauf(self::LEAD_START) - $frueh && $now < $ab) {
+            if ($i === 0 && !$l['cancelled'] && $now >= $ab - $vorlauf($leadStart) - $frueh && $now < $ab) {
                 $add('start', 1, 'Abfahrt in ' . $minuten($ab) . ' Min',
                     $l['label'] . ($l['direction'] !== '' ? ' → ' . $l['direction'] : '')
                     . ' · ' . $uhr($ab) . $gl($plat) . ' · ' . $l['fromName'], true);
             }
-            if ($now >= $an - $vorlauf(self::LEAD_ALIGHT) - $frueh && $now < $an + 120 && !$l['cancelled']) {
+            if ($now >= $an - $vorlauf($leadAlight) - $frueh && $now < $an + 120 && !$l['cancelled']) {
                 $wann = $minuten($an) > 0 ? 'in ' . $minuten($an) . ' Min' : 'jetzt';
                 if ($i < $n - 1) {
                     $weiter = $legs[$i + 1];
