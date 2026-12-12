@@ -208,6 +208,24 @@ final class StationWalks
         if (count($punkte) < 2) {
             return null;
         }
+        // KEIN ANLAUF ZURÜCK: Der erste Punkt ist der Einstiegspunkt am
+        // Bahnsteig, oft eine Ecke neben der Rolltreppe oder das Ende eines
+        // Stichwegs. Der Knick zielte auf ihn, dann ging es ein Stück zurück
+        // zur Rolltreppe - Zacken in Mannheim (2 -> 4). In Stuttgart lag der
+        // Querbahnsteig so nur 4 m weiter hinten und wurde weggeglättet.
+        // Liegt der nächste Punkt keine 8 m weiter auf derselben Ebene,
+        // beginnt (endet) der gezeichnete Weg gleich dort.
+        $anlauf = function (array $p, array $q): bool {
+            $kx = cos(deg2rad((float) $p[0]));
+            return $p[2] == $q[2]
+                && hypot(((float) $p[0] - (float) $q[0]) * 111320, ((float) $p[1] - (float) $q[1]) * 111320 * $kx) < 8;
+        };
+        if (count($punkte) >= 3 && $anlauf($punkte[0], $punkte[1])) {
+            array_shift($punkte);
+        }
+        if (count($punkte) >= 3 && $anlauf($punkte[count($punkte) - 1], $punkte[count($punkte) - 2])) {
+            array_pop($punkte);
+        }
         return [
             // Der Knick am Bahnsteig: vom Gleispunkt erst entlang des
             // Bahnsteigs bis auf Höhe des Wegs, dann hinüber - wie bei der
