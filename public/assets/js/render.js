@@ -11,7 +11,7 @@ import { openInfo } from './info.js';
 import { trainLabel, RouteMap, walkText, journeyKm } from './map.js';
 import { formatDuration, formatTime, formatPrice, priceOrigin, counterValue, fxInfo, comfortOf } from './scoring.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
-import { missChance, RISK_SHOW, RISK_HIGH, setTransferPace } from './prefetch.js';
+import { missChance, reliabilityOf, RISK_SHOW, RISK_HIGH, setTransferPace } from './prefetch.js';
 
 /**
  * Höchste gemeldete Auslastung einer Verbindung, für die gewählte Klasse.
@@ -720,6 +720,31 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
     b.title = n
       ? `Klappt der Umstieg nicht, fährt ${naechste(taktEng, true)} um ${formatTime(n.real || n.planned)}.`
       : `${trainLabel(taktEng)} fährt im Takt — die nächste Fahrt wird auf der Abfahrtstafel nachgeschaut.`;
+  }
+
+  // KLAPPT DIE REISE? Eine Zahl für alle Anschlüsse und Ausfälle zusammen
+  // (reliabilityOf in prefetch.js). Ein Tipp klappt auf, woraus sie besteht.
+  const sicher = reliabilityOf(j, taktAuffang);
+  if (sicher && !j.legs.some((l) => l.cancelled)) {
+    const pz = Math.max(0, Math.min(99, Math.floor(sicher.p * 100)));
+    const b = el('button', 'badge badge--fact badge--reliab');
+    b.type = 'button';
+    b.dataset.tone = pz >= 90 ? 'good' : pz >= 75 ? 'warn' : 'bad';
+    b.append(icon('swap'), el('span', 'badge__value', `${pz} %`), 'klappt');
+    if (sicher.estimate) b.classList.add('is-estimate');
+    b.title = 'Wie sicher klappt die Reise: alle Anschlüsse halten, kein Zug fällt aus. Tippen für Details.';
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const offen = card.querySelector('.reliab__detail');
+      if (offen) { offen.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+      const p = el('p', 'reliab__detail');
+      p.textContent = sicher.parts.map((x) => `${x.label} ${Math.floor(x.p * 100)} %${x.estimate ? ' (geschätzt)' : ''}`).join(' · ')
+        + (sicher.estimate ? ' — geschätzt, wo es noch keine Statistik zum Zubringer gibt.' : '');
+      badges.after(p);
+      b.setAttribute('aria-expanded', 'true');
+    });
+    badges.append(b);
   }
 
   // PÜNKTLICHKEIT AUF DIE KARTE. Die Statistik sammelt sich mit jeder
