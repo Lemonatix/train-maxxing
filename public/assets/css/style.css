@@ -5862,3 +5862,41 @@ details.is-closing > summary::before {
   font: inherit; font-size: 0.76rem; color: var(--text-dim); cursor: pointer;
 }
 .xfer__stepfree.is-active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/* Einstellungen: dasselbe Fenster wie "So rechnet train-maxxing". */
+.settings-toggle svg { display: block; margin: auto; }
+.settings .modes { width: 100%; margin: 0.2rem 0 0.4rem; }
+.settings .sync { margin: 0; padding: 0; border: 0; background: none; }
+.settings .sync__title { display: none; }
+.settings__sub { margin: 0.8rem 0 0.3rem; font-size: 0.82rem; color: var(--text); }
+.settings__hint { margin: 0.2rem 0 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
+.settings__devices { list-style: none; margin: 0; padding: 0; }
+.settings__device {
+  display: flex; gap: 0.6rem; align-items: baseline; padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border); font-size: 0.84rem;
+}
+.settings__device-name { flex: 1 1 auto; }
+.settings__device.is-self .settings__device-name { color: var(--accent); }
+.settings__device-seen { color: var(--text-muted); font-size: 0.76rem; }
+.settings__link { background: none; border: 0; padding: 0; font: inherit; font-size: 0.76rem; color: var(--text-dim); text-decoration: underline; cursor: pointer; }
+.settings__field { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin: 0.35rem 0; font-size: 0.84rem; }
+.settings__field select { min-width: 9rem; }
+
+/* Die nächste Reise, groß über der Liste. */
+.trips__next {
+  margin: 0 0 1rem; padding: 0.9rem 1rem 0.8rem; border-radius: 12px;
+  border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  background: var(--surface-card);
+}
+.trips__next.is-late { border-left-color: var(--amber); }
+.trips__next.is-cancelled { border-left-color: var(--red, #f87171); }
+.trips__next-head { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.trips__next-when { color: var(--accent); font-weight: 600; }
+.trips__next.is-late .trips__next-when { color: var(--amber); }
+.trips__next-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; margin: 0.35rem 0 0.15rem; }
+.trips__next-time { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.trips__next-plan { margin-left: 0.4rem; font-size: 0.9rem; font-weight: 400; color: var(--text-muted); }
+.trips__next-delay { margin-left: 0.3rem; font-size: 0.9rem; color: var(--amber); }
+.trips__next-route { font-size: 1.05rem; font-weight: 600; }
+.trips__next-info { margin: 0.2rem 0 0.6rem; font-size: 0.85rem; color: var(--text-dim); }
+.trips__next-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
