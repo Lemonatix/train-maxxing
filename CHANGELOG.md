@@ -25,6 +25,10 @@
 - **Umstiegswege am Marienplatz und Odeonsplatz (Entwurf):** S-Bahn,
   U3/U6 und U4/U5, welcher Bahnsteig gilt, richtet sich nach Linie und
   Richtung. Noch nicht abgenommen – sichtbar nur mit `?wegpruefung`.
+- **Zwölf weitere Bahnhöfe mit Umstiegsweg (Entwurf):** Berlin Südkreuz,
+  Gesundbrunnen, Ostbahnhof, Spandau, Friedrichstraße, Hamburg-Altona und
+  -Harburg, Frankfurt Flughafen und Süd, Köln Messe/Deutz, Wien Praterstern,
+  Zürich Stadelhofen. Noch nicht abgenommen.
 - **Nächste Reise groß obenauf** im Reisen-Tab: Abfahrt, Gleis, Verspätung,
   wie lange noch. Gemerkte Reisen stehen jetzt über den Pendelstrecken.
 - Quelle und Erklärung des Lageplans stehen unter „ⓘ Infos“ statt als
