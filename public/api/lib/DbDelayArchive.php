@@ -12,6 +12,11 @@
  *
  * DATEI: {"date": "2026-11-22", "trains": {"ICE 618": [11, 36], "RB 17178": [0], ...}}
  *   [Minuten] oder [Minuten, Grund-Code]; ausgefallen: ["x"].
+ *
+ * SCHWEIZ: Dieselbe Form unter ch/<Tag>.json und ch/stops/, aus den
+ * Ist-Daten von opentransportdata.swiss (bin/ch_daily_delays.py). Kennen
+ * beide Quellen einen Zug, gewinnt am Ziel die DB (sie misst bis zum echten
+ * Ziel), an Schweizer Halten die Schweiz. Einträge tragen src 'db' oder 'ch'.
  */
 final class DbDelayArchive
 {
@@ -62,23 +67,31 @@ final class DbDelayArchive
         // Tag nur lückenhaft (1.12.: drei Abrufe statt fünf, 15.000 statt
         // 35.000 Züge). Unterscheiden lässt sich das an der Größe des Tages:
         // Ist er vollständig und der Zug fehlt, fuhr er nicht ({d, nf: 1}).
+        // Je Quelle (DB, Schweiz) getrennt: Fehlt an einem Tag die Schweizer
+        // Datei, ist der DB-Teil trotzdem vollständig - und umgekehrt.
         $fehlt = [];
-        $groesse = [];
-        $gesehen = false;
+        $groesse = ['db' => [], 'ch' => []];
+        $gesehen = [];
         for ($i = $n - 1; $i >= 0; $i--) {
             $tag = date('Y-m-d', strtotime("$heute -$i days"));
-            $zuege = $this->day($tag);
-            if ($zuege !== []) {
-                $groesse[$tag] = count($zuege);
+            $teile = $this->dayParts($tag);
+            $wert = null;
+            $quelle = null;
+            foreach ($teile as $q => $zuege) {
+                if ($zuege !== []) {
+                    $groesse[$q][$tag] = count($zuege);
+                }
+                if ($wert === null && ($w = self::lookup($zuege, $category, $number)) !== null) {
+                    [$wert, $quelle] = [$w, $q];
+                }
             }
-            $wert = self::lookup($zuege, $category, $number);
             if ($wert === null) {
                 $fehlt[] = $tag;
                 continue;
             }
-            $gesehen = true;
+            $gesehen[$quelle] = true;
             if (is_array($wert) && ($wert[0] ?? null) === 'x') {
-                $out[] = ['d' => $tag, 'x' => 1];
+                $out[] = ['d' => $tag, 'x' => 1, 'src' => $quelle];
                 continue;
             }
             // Mehr als fünf Minuten zu früh am Ziel kommt praktisch nicht
@@ -88,7 +101,7 @@ final class DbDelayArchive
             if ($wert === null || !is_int($wert[0] ?? null) || $wert[0] < -5) {
                 continue;
             }
-            $e = ['d' => $tag, 'v' => $wert[0]];
+            $e = ['d' => $tag, 'v' => $wert[0], 'src' => $quelle];
             $grund = isset($wert[1]) ? (DbApi::reasonText((int) $wert[1]) ?? null) : null;
             if ($grund !== null) {
                 $e['r'] = $grund;
@@ -97,12 +110,20 @@ final class DbDelayArchive
         }
         // Nur für Züge, die das Archiv überhaupt kennt - sonst stünde ein
         // österreichischer Zug dreißig Tage lang als "fuhr nicht" da.
-        if ($gesehen && $groesse !== []) {
-            $werte = array_values($groesse);
-            sort($werte);
-            $median = $werte[intdiv(count($werte), 2)];
+        if ($gesehen !== []) {
+            $median = [];
+            foreach (array_keys($gesehen) as $q) {
+                $werte = array_values($groesse[$q]);
+                sort($werte);
+                $median[$q] = $werte === [] ? 0 : $werte[intdiv(count($werte), 2)];
+            }
             foreach ($fehlt as $tag) {
-                if (($groesse[$tag] ?? 0) >= 0.8 * $median) {
+                // Vollständig in jeder Quelle, die den Zug sonst kennt.
+                $voll = true;
+                foreach ($median as $q => $m) {
+                    $voll = $voll && $m > 0 && ($groesse[$q][$tag] ?? 0) >= 0.8 * $m;
+                }
+                if ($voll) {
                     $out[] = ['d' => $tag, 'nf' => 1];
                 }
             }
@@ -152,7 +173,8 @@ final class DbDelayArchive
                 $faecher[self::bucket($num)] = true;
             }
         }
-        $daten = $this->shards('stops', $tage, array_keys($faecher), 21 * 86400);
+        $daten = $this->shards('stops', $tage, array_keys($faecher), 21 * 86400)
+            + $this->shards('ch/stops', $tage, array_keys($faecher), 21 * 86400);
 
         $out = [];
         foreach ($wuensche as [$cat, $num, $eva]) {
@@ -161,9 +183,15 @@ final class DbDelayArchive
                 continue;
             }
             $f = self::bucket($num);
+            // Ein Schweizer Halt (UIC 85...) zuerst aus den Schweizer Ist-Daten:
+            // In der DB-Datei fehlt er sonst und zählte als pünktlich.
+            $arten = str_starts_with($eva, '85') ? ['ch/stops', 'stops'] : ['stops', 'ch/stops'];
             $reihe = [];
             foreach ($tage as $tag) {
-                $halte = self::lookup($daten["stops:$tag:$f"] ?? [], $cat, trim($num));
+                $halte = null;
+                foreach ($arten as $art) {
+                    $halte ??= self::lookup($daten["$art:$tag:$f"] ?? [], $cat, trim($num));
+                }
                 if ($halte === null) {
                     continue; // fuhr an dem Tag nicht (oder nicht im Archiv)
                 }
@@ -292,20 +320,39 @@ final class DbDelayArchive
         return $alter < 9 ? min($lang, 6 * 3600) : $lang;
     }
 
+    /** Ein Tag aus beiden Quellen, die DB gewinnt je Zug (siehe dayParts). */
     private function day(string $tag): array
     {
-        $key = 'dbdelay:' . $tag;
+        $teile = $this->dayParts($tag);
+        return $teile['db'] + $teile['ch'];
+    }
+
+    /**
+     * Ein Tag je Quelle: 'db' (<Tag>.json) und 'ch' (ch/<Tag>.json, Ist-Daten
+     * von opentransportdata.swiss, bin/ch_daily_delays.py). Getrennt, weil
+     * die Frage "war der Tag vollständig?" je Quelle beantwortet werden muss.
+     *
+     * @return array{db:array,ch:array}
+     */
+    private function dayParts(string $tag): array
+    {
+        return ['db' => $this->dayFile('', $tag), 'ch' => $this->dayFile('ch/', $tag)];
+    }
+
+    private function dayFile(string $ordner, string $tag): array
+    {
+        $key = 'dbdelay:' . $ordner . $tag;
         $hit = $this->cache->get($key, self::ttl($tag, 40 * 86400));
         if (is_array($hit)) {
             return $hit;
         }
-        if ($this->cache->get('dbdelay-miss:' . $tag, 3600) !== null) {
+        if ($this->cache->get('dbdelay-miss:' . $ordner . $tag, 3600) !== null) {
             return [];
         }
-        $res = $this->http->getJson($this->base . $tag . '.json', ['User-Agent' => 'train-maxxing']);
+        $res = $this->http->getJson($this->base . $ordner . $tag . '.json', ['User-Agent' => 'train-maxxing']);
         $zuege = $res['ok'] ? ($res['json']['trains'] ?? null) : null;
         if (!is_array($zuege)) {
-            $this->cache->set('dbdelay-miss:' . $tag, 1);
+            $this->cache->set('dbdelay-miss:' . $ordner . $tag, 1);
             return [];
         }
         $this->cache->set($key, $zuege);
@@ -335,7 +382,7 @@ final class DbDelayArchive
             if ($alt !== null && !isset($a['r']) && isset($alt['r'])) {
                 $a['r'] = $alt['r'];
             }
-            $nachTag[$a['d']] = $a + ['src' => 'db'];
+            $nachTag[$a['d']] = $a + ['src' => 'db'];  // 'ch' bleibt stehen
         }
         ksort($nachTag);
         return array_values($nachTag);
