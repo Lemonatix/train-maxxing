@@ -19,6 +19,9 @@
 - **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
   ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
   die Suchergebnisse der DB.
+- **„Klappt zu 92 %“** an jeder Verbindung mit Umstieg: eine Zahl dafür,
+  dass alle Anschlüsse halten und kein Zug ausfällt. Antippen zeigt die
+  Teile („Umstieg Augsburg Hbf 83 %“). Takt-Umstiege zählen nicht.
 - **Nächste Reise groß obenauf** im Reisen-Tab: Abfahrt, Gleis, Verspätung,
   wie lange noch. Gemerkte Reisen stehen jetzt über den Pendelstrecken.
 - Quelle und Erklärung des Lageplans stehen unter „ⓘ Infos“ statt als
