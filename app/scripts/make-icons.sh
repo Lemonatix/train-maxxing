@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# App-Symbol und Startbild aus den beiden Vorlagen erzeugen.
+# App-Symbol und Startbild aus den Vorlagen erzeugen.
 #
 #   scripts/make-icons.sh
 #
 # Vorlagen (108 x 108, wie ein adaptives Android-Symbol):
 #   resources/icon-foreground.svg   die Zugfront auf Schienen, transparent
 #   resources/icon-background.svg   der dunkle Grund mit leichtem Schein
+#   resources/icon-web.svg          beides zusammen, das Motiv in voller
+#                                   Größe - für die Website, wo kein
+#                                   Launcher zuschneidet
 #
 # Daraus:
 #   - ic_launcher_foreground / ic_launcher_background: die beiden Ebenen des
@@ -25,10 +28,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 FG_SVG="resources/icon-foreground.svg"
 BG_SVG="resources/icon-background.svg"
+WEB_SVG="resources/icon-web.svg"
 RES="android/app/src/main/res"
 APP_BG="#0a0e17"    # Hintergrund der App (manifest.webmanifest)
 
-for f in "$FG_SVG" "$BG_SVG"; do [ -f "$f" ] || { echo "Vorlage fehlt: $f" >&2; exit 1; }; done
+for f in "$FG_SVG" "$BG_SVG" "$WEB_SVG"; do [ -f "$f" ] || { echo "Vorlage fehlt: $f" >&2; exit 1; }; done
 [ -d "$RES" ] || { echo "Kein Android-Projekt - erst: npx cap add android" >&2; exit 1; }
 
 TMP=$(mktemp -d)
@@ -95,41 +99,55 @@ done
 # Vektorgrafiken der Capacitor-Vorlage, falls noch da - niemand braucht sie.
 rm -f "$RES/drawable-v24/ic_launcher_foreground.xml" "$RES/drawable/ic_launcher_background.xml"
 
-voll 512 resources/icon-512.png square
+# Fertiges Symbol (Website-Vorlage), mit runden Ecken: $3 = round | square | none
+web() {
+  local s=$1 out=$2 form=$3
+  rsvg-convert -w "$s" -h "$s" "$WEB_SVG" -o "$TMP/w.png"
+  if [ "$form" = none ]; then command cp -f "$TMP/w.png" "$out"; return; fi
+  local maske
+  if [ "$form" = round ]; then
+    maske="circle $((s / 2)),$((s / 2)) $((s / 2)),0"
+  else
+    maske="roundrectangle 0,0 $((s - 1)),$((s - 1)) $((s * 22 / 100)),$((s * 22 / 100))"
+  fi
+  magick "$TMP/w.png" \( -size "${s}x${s}" xc:black -fill white -draw "$maske" \) \
+    -alpha off -compose CopyOpacity -composite "$out"
+}
+
+web 512 resources/icon-512.png square
 
 # --- Website (public/assets/icons/) -----------------------------------
-# Dieselben zwei Vorlagen, damit Tab, Home-Bildschirm und App gleich
-# aussehen. Relativ eingebunden (index.html, manifest.webmanifest, sw.js,
+# Die Website-Vorlage: dasselbe Motiv wie in der App, nur größer, weil
+# Browser nicht zuschneiden. Relativ eingebunden (index.html, manifest.webmanifest, sw.js,
 # live.js) - das Tool läuft in jedem Unterordner.
 WEB="../public/assets/icons"
 mkdir -p "$WEB"
 
-# Tab-Symbol als SVG: beide Ebenen in einem abgerundeten Quadrat. Die
-# Vorlagen ohne ihr äußeres <svg> ineinandergesetzt; die Verläufe heißen
-# verschieden (glow, g), stören sich also nicht.
+# Tab-Symbol als SVG: die Website-Vorlage ohne ihr äußeres <svg> in einem
+# abgerundeten Quadrat.
 innen() { sed -e '1d' -e '$d' "$1"; }
 {
   echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">'
   echo '  <!-- Erzeugt von app/scripts/make-icons.sh - nicht von Hand ändern. -->'
   echo '  <clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath>'
   echo '  <g clip-path="url(#ecken)">'
-  innen "$BG_SVG"
-  innen "$FG_SVG"
+  innen "$WEB_SVG"
   echo '  </g>'
   echo '</svg>'
 } > "$WEB/favicon.svg"
 
-voll 192 "$WEB/icon-192.png" square
-voll 512 "$WEB/icon-512.png" square
-voll 32 "$WEB/favicon-32.png" square
+web 192 "$WEB/icon-192.png" square
+web 512 "$WEB/icon-512.png" square
+web 32 "$WEB/favicon-32.png" square
 
 # "maskable" fürs Manifest: randlos - Android schneidet selbst zu.
 bg 512 "$TMP/b.png"; fg 512 "$TMP/f.png"
 magick "$TMP/b.png" "$TMP/f.png" -composite "$WEB/icon-maskable-512.png"
 
-# iPhone-Home-Bildschirm: randlos und ohne Transparenz, iOS rundet selbst ab.
-bg 180 "$TMP/b.png"; fg 180 "$TMP/f.png"
-magick "$TMP/b.png" "$TMP/f.png" -composite -background "$APP_BG" -flatten "$WEB/apple-touch-icon.png"
+# iPhone-Home-Bildschirm: randlos und ohne Transparenz, iOS rundet selbst ab
+# (schneidet aber nicht zu - also die Website-Vorlage).
+web 180 "$TMP/a.png" none
+magick "$TMP/a.png" -background "$APP_BG" -flatten "$WEB/apple-touch-icon.png"
 
 # Benachrichtigung (Android-Statusleiste): nur der Umriss zählt, die Farbe
 # setzt das System. Scheibe und Lichter müssen deshalb DURCHSICHTIG sein,
@@ -144,4 +162,4 @@ magick "$TMP/f.png" -fuzz 12% -transparent "$APP_BG" -fill white -colorize 100 "
 { find "$RES" -name '*.png'; printf '%s\n' resources/icon-512.png "$WEB"/*.png; } \
   | xargs -d '\n' magick mogrify -define png:exclude-chunks=date,time
 
-echo "Symbole und Startbilder erzeugt aus $FG_SVG und $BG_SVG (App und Website)"
+echo "Symbole und Startbilder erzeugt aus $FG_SVG, $BG_SVG und $WEB_SVG (App und Website)"
