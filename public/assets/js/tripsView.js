@@ -171,8 +171,14 @@ function withRuns(journey, runs) {
     });
     const ein = live(leg.from);
     const aus = live(leg.to);
+    // Gleiswechsel aus dem Zuglauf: "Wichtig für deine Reisen" sagte schon
+    // "Gleis 15 statt 14", die Karte zeigte weiter Gl. 14.
+    const gleis = (ort, r) => (r?.platform && ort && String(r.platform).trim() !== String(ort.platform || '').trim()
+      ? { ...ort, platformReal: String(r.platform).trim() } : ort);
     return {
       ...leg,
+      from: gleis(leg.from, ein),
+      to: gleis(leg.to, aus),
       stops,
       departureReal: ein?.departureReal ?? leg.departureReal,
       arrivalReal: aus?.arrivalReal ?? leg.arrivalReal,
