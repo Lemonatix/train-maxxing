@@ -1370,8 +1370,9 @@ function withDelfi(array $journeys): array
                 $ab = $journeys[$i]['legs'][$k]['from'] ?? [];
                 $pa = $ort($an);
                 $pb = $ort($ab);
-                $glA = trim((string) ($an['platform'] ?? ''));
-                $glB = trim((string) ($ab['platform'] ?? ''));
+                // Bei einem Gleiswechsel das neue Gleis.
+                $glA = trim((string) ($an['platformReal'] ?? $an['platform'] ?? ''));
+                $glB = trim((string) ($ab['platformReal'] ?? $ab['platform'] ?? ''));
                 // U-Bahn-Gleise sind keine DB-Gleise: "1" ist am Hbf auch
                 // die S-Bahn tief. Dafür gilt das Wegenetz nicht.
                 $u = static fn(array $l): bool => strtoupper(trim((string) ($l['category'] ?? ''))) === 'U'
@@ -3185,8 +3186,17 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         // Hand gezeichnet und abgenommen ist (StationWalks), gibt es den Weg
         // doch - nur dort, und nur aus abgenommenen Abschnitten. Mit
         // review=1 auch die übrigen, für die Prüfung.
-        'walk' => stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to,
+        'walk' => $weg = stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to,
             ($_GET['review'] ?? '') === '1', $gleich),
+        // OHNE TREPPEN: nur, wenn der kürzeste Weg Treppen oder Rolltreppen
+        // hat und es über Aufzüge auch geht.
+        'walkStepFree' => $ohne = ($weg !== null && array_filter($weg['changes'] ?? [], static fn($c) => $c['kind'] !== 'elevator') !== []
+            ? stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to, ($_GET['review'] ?? '') === '1', $gleich, true)
+            : null),
+        // Wo im Zug der Weg anfängt bzw. ankommt: "vorne", "mitte", "hinten" -
+        // für beide Varianten, der Aufzug liegt oft woanders als die Treppe.
+        'trainParts' => $weg !== null ? walkTrainParts(trim((string) ($_GET['eva'] ?? '')), $from, $to, $weg) : null,
+        'trainPartsStepFree' => $ohne !== null ? walkTrainParts(trim((string) ($_GET['eva'] ?? '')), $from, $to, $ohne) : null,
         // Gehzeit laut offiziellem Wegenetz des Bahnhofs (DELFI), wo es eins
         // gibt - ohne gezeichneten Weg, nur die Minuten.
         'delfiWalk' => (new DelfiData(__DIR__ . '/data/delfi'))->walk($lat, $lon, $from, $to),
@@ -3214,13 +3224,37 @@ function trackWithoutSectors(string $gleis, array $bekannt): string
 }
 
 /** Der Laufweg aus dem gezeichneten Wegenetz des Bahnhofs, sonst null. */
-function stationWalk(string $eva, string $from, string $to, bool $review, bool $same): ?array
+function stationWalk(string $eva, string $from, string $to, bool $review, bool $same, bool $stepFree = false): ?array
 {
     if ($same || $from === $to) {
         return null;
     }
     $netz = StationWalks::load(__DIR__ . '/data/walks', $eva);
-    return $netz?->route($from, $to, $review);
+    return $netz?->route($from, $to, $review, $stepFree);
+}
+
+/**
+ * Vorne, Mitte oder hinten im Zug - am Ankunfts- und am Abfahrtsgleis.
+ * fromPrev: der Halt vor dem Umstieg (woher der ankommende Zug kommt),
+ * toNext: der Halt danach (wohin der abfahrende fährt), je "lat,lon".
+ */
+function walkTrainParts(string $eva, string $from, string $to, array $weg): ?array
+{
+    $netz = StationWalks::load(__DIR__ . '/data/walks', $eva);
+    $pts = $weg['points'] ?? [];
+    if ($netz === null || count($pts) < 2) {
+        return null;
+    }
+    $lage = static function (string $k): ?array {
+        return preg_match('/^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/', (string) ($_GET[$k] ?? ''), $m) === 1
+            ? [(float) $m[1], (float) $m[2]] : null;
+    };
+    $vor = $lage('fromPrev');
+    $nach = $lage('toNext');
+    return [
+        'from' => $vor ? $netz->trainPart($from, $pts[0], $vor, true) : null,
+        'to'   => $nach ? $netz->trainPart($to, $pts[count($pts) - 1], $nach, false) : null,
+    ];
 }
 
 /**
