@@ -1043,7 +1043,7 @@ function handlePunctuality(Http $http, array $config, Cache $cache): void
     if ($cat === '' || !preg_match('/^[0-9A-Za-z]{1,8}$/', $num)) {
         fail('Parameter "cat" und "num" fehlen.', 400);
     }
-    $key = "punct2:$cat:$num:$n:" . date('Y-m-d');
+    $key = "punct3:$cat:$num:$n:" . date('Y-m-d');
     $hit = $cache->get($key, 1800);
     if (is_array($hit)) {
         ok(['days' => $hit, 'cached' => true]);
@@ -1055,10 +1055,10 @@ function handlePunctuality(Http $http, array $config, Cache $cache): void
 }
 
 /**
- * Die Tage für das Verspätungsdiagramm: das DB-Archiv (jeder Zug, jeder Tag,
- * siehe DbDelayArchive) plus die eigenen Messungen. Nur für Züge mit
- * Nummer - das Archiv kennt deutsche Halte, Österreich und die Schweiz
- * bleiben bei den eigenen Messungen.
+ * Die Tage für das Verspätungsdiagramm: das DB-Archiv und die Schweizer
+ * Ist-Daten (jeder Zug, jeder Tag, siehe DbDelayArchive) plus die eigenen
+ * Messungen. Nur für Züge mit Nummer - Österreich bleibt bei den eigenen
+ * Messungen.
  */
 function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, string $num, array $eigene, int $n = 7): array
 {
