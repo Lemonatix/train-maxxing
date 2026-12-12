@@ -220,11 +220,63 @@ final class StationWalks
             return $p[2] == $q[2]
                 && hypot(((float) $p[0] - (float) $q[0]) * 111320, ((float) $p[1] - (float) $q[1]) * 111320 * $kx) < 8;
         };
-        if (count($punkte) >= 3 && $anlauf($punkte[0], $punkte[1])) {
-            array_shift($punkte);
+        // Auch über mehrere kurze Stücke (Köln 1 -> 6: nach der Treppe 3 m
+        // vom Zug weg und 25 m zurück), zusammen höchstens 8 m.
+        $kappen = function (array $punkte) use ($anlauf): array {
+            $weg = 0.0;
+            while (count($punkte) >= 3 && $anlauf($punkte[0], $punkte[1])) {
+                $kx = cos(deg2rad((float) $punkte[0][0]));
+                $weg += hypot(((float) $punkte[0][0] - (float) $punkte[1][0]) * 111320,
+                    ((float) $punkte[0][1] - (float) $punkte[1][1]) * 111320 * $kx);
+                if ($weg >= 8) {
+                    break;
+                }
+                array_shift($punkte);
+            }
+            return $punkte;
+        };
+        $punkte = array_reverse($kappen(array_reverse($kappen($punkte))));
+        // ÜBERSCHIESSEN KAPPEN: Kreuzt das erste (letzte) Stück des Wegs die
+        // Laufachse auf dem Bahnsteig, biegt er dort ab, statt bis zum Ende
+        // des Stücks und zurück zu laufen. Stuttgart 8 -> 4: der Querbahnsteig
+        // traf den Bahnsteig 3/4 in der Mitte, der Weg lief wegen der Treppe
+        // daneben - am Ende stand ein Haken nach links.
+        // KEINE UMKEHR AM ENDE: Läuft der Weg am ersten (letzten) Punkt
+        // spitz zurück (unter 60 Grad), fällt der Punkt weg - der Einstieg
+        // lag hinter der Treppe, vom Zug weg (Aschaffenburg, Graz, Duisburg).
+        $abst = static function (array $p, array $q): float {
+            $kx = cos(deg2rad((float) $p[0]));
+            return hypot(((float) $p[0] - (float) $q[0]) * 111320, ((float) $p[1] - (float) $q[1]) * 111320 * $kx);
+        };
+        $spitz = static function (array $vor, array $p, array $nach) use ($abst): bool {
+            $kx = cos(deg2rad((float) $p[0]));
+            $v = [((float) $vor[1] - (float) $p[1]) * $kx, (float) $vor[0] - (float) $p[0]];
+            $n = [((float) $nach[1] - (float) $p[1]) * $kx, (float) $nach[0] - (float) $p[0]];
+            $l = hypot(...$v) * hypot(...$n);
+            return $l > 0 && ($v[0] * $n[0] + $v[1] * $n[1]) / $l > cos(deg2rad(60));
+        };
+        $ende = function (string $track, array $punkte) use ($abst, $spitz): array {
+            for ($runde = 0; $runde < 6; $runde++) {
+                $k = $this->elbow($track, $punkte[0], $punkte[1] ?? null);
+                $p0 = $k['ziel'] ?? $punkte[0];
+                $davor = $k['punkte'] !== null ? $k['punkte'][count($k['punkte']) - 1]
+                    : $this->data['nodes'][$this->data['tracks'][$track]];
+                if (count($punkte) < 3 || $punkte[1][2] != $p0[2] || $abst($p0, $punkte[1]) >= 15
+                    || $abst($davor, $p0) < 1 || !$spitz($davor, $p0, $punkte[1])) {
+                    return [$punkte, $k];
+                }
+                array_shift($punkte);
+            }
+            return [$punkte, $this->elbow($track, $punkte[0], $punkte[1] ?? null)];
+        };
+        [$punkte, $vorn] = $ende($from, $punkte);
+        [$rueck, $hinten] = $ende($to, array_reverse($punkte));
+        $punkte = array_reverse($rueck);
+        if ($vorn['ziel'] !== null) {
+            $punkte[0] = $vorn['ziel'];
         }
-        if (count($punkte) >= 3 && $anlauf($punkte[count($punkte) - 1], $punkte[count($punkte) - 2])) {
-            array_pop($punkte);
+        if ($hinten['ziel'] !== null) {
+            $punkte[count($punkte) - 1] = $hinten['ziel'];
         }
         return [
             // Der Knick am Bahnsteig: vom Gleispunkt erst entlang des
@@ -234,8 +286,8 @@ final class StationWalks
             // Haken zu Gleis 3. Je Seite eine Liste von Punkten in
             // Laufrichtung (Gleis -> Weg bzw. Weg -> Gleis).
             'elbows'   => [
-                'from' => $this->elbow($from, $punkte[0]),
-                'to'   => ($e = $this->elbow($to, $punkte[count($punkte) - 1])) === null ? null : array_reverse($e),
+                'from' => $vorn['punkte'],
+                'to'   => $hinten['punkte'] === null ? null : array_reverse($hinten['punkte']),
             ],
             'points'   => self::smooth($punkte),
             'steps'    => array_map(static fn($x) => isset($x['m']) ? ['m' => (int) round($x['m'] / 5) * 5] + $x : $x, $schritte),
@@ -397,14 +449,18 @@ final class StationWalks
      * die Mitte, die Mitte entlang bis auf Höhe des Wegs, dann hinüber.
      *
      * @param array{0:float,1:float,2:mixed} $ziel
-     * @return ?list<array{0:float,1:float,2:mixed}>  in Richtung Gleis -> Weg
+     * @param ?array $weiter der Punkt danach im Weg - kreuzt das Stück die
+     *                     Laufachse, beginnt der Weg dort (ziel)
+     * @return array{punkte: ?list<array{0:float,1:float,2:mixed}>, ziel: ?array}
+     *         Knickpunkte in Richtung Gleis -> Weg, ggf. der neue Wegbeginn
      */
-    private function elbow(string $track, array $ziel): ?array
+    private function elbow(string $track, array $ziel, ?array $weiter = null): array
     {
+        $nichts = ['punkte' => null, 'ziel' => null];
         $gleis = $this->data['tracks'][$track] ?? null;
         $g = $gleis === null ? null : ($this->data['nodes'][$gleis] ?? null);
         if ($g === null) {
-            return null;
+            return $nichts;
         }
         $nah = [];
         foreach ($this->data['edges'] as $e) {
@@ -437,10 +493,15 @@ final class StationWalks
             // an einem Bahnsteig mit nur einem Gleis 4 m zur Bahnsteigseite.
             $abstand = null;
             $pg = $this->data['nodes'][$this->data['tracks'][$this->partner[$track] ?? ''] ?? ''] ?? null;
+            $soll = match ($seite[1] ?? '') { 'R' => 1.0, 'L' => -1.0, default => 0.0 };
             if ($pg !== null) {
                 [$px, $py] = $xy($pg);
                 $q = $px * $quer[0] + $py * $quer[1];
-                if (abs($q) >= 5 && abs($q) <= 25) {
+                $t = $px * $achse[0] + $py * $achse[1];
+                // Nur ein Gegengleis gleich daneben und auf der Bahnsteigseite:
+                // in Aschaffenburg liegen die Gleispunkte von 1 und 2 200 m
+                // auseinander, der Versatz lief in den Abstand mit ein.
+                if (abs($q) >= 5 && abs($q) <= 25 && abs($t) <= 30 && $q * $soll >= 0) {
                     $abstand = $q / 2;
                 }
             }
@@ -472,7 +533,7 @@ final class StationWalks
             [$mx, $my] = [$abstand * $quer[0], $abstand * $quer[1]];
         } else {
             if (count($nah) < 2) {
-                return null;
+                return $nichts;
             }
             $best = 0.0;
             foreach ($nah as $i => $p) {
@@ -487,7 +548,7 @@ final class StationWalks
                 }
             }
             if ($achse === null || $best < 20) {
-                return null;
+                return $nichts;
             }
             // Die Mitte geht dann durch den Schwerpunkt der Einstiegspunkte.
         }
@@ -496,10 +557,23 @@ final class StationWalks
             $t = ($x - $mx) * $achse[0] + ($y - $my) * $achse[1];
             return [$mx + $t * $achse[0], $my + $t * $achse[1]];
         };
+        $geo = static fn(float $x, float $y): array => [(float) $g[0] + $y / 111320, (float) $g[1] + $x / (111320 * $kx), $ziel[2]];
         [$sx, $sy] = $xy($ziel);
+        $neuesZiel = null;
+        if ($weiter !== null && $weiter[2] == $ziel[2]) {
+            // Abstand quer zur Laufachse, vorzeichenbehaftet.
+            $quer = static fn(float $x, float $y): float => ($x - $mx) * $achse[1] - ($y - $my) * $achse[0];
+            [$wx, $wy] = $xy($weiter);
+            $qz = $quer($sx, $sy);
+            $qw = $quer($wx, $wy);
+            if ($qz * $qw < 0 && abs($qz) >= 1) {
+                $f = $qz / ($qz - $qw);
+                [$sx, $sy] = [$sx + $f * ($wx - $sx), $sy + $f * ($wy - $sy)];
+                $neuesZiel = $geo($sx, $sy);
+            }
+        }
         [$ax, $ay] = $lot(0.0, 0.0);   // vom Gleispunkt quer auf die Mitte
         [$ex, $ey] = $lot($sx, $sy);   // auf Höhe des Wegs
-        $geo = static fn(float $x, float $y): array => [(float) $g[0] + $y / 111320, (float) $g[1] + $x / (111320 * $kx), $ziel[2]];
         $out = [];
         // Unter drei Metern lohnt kein Knick.
         if (hypot($ax, $ay) >= 3) {
@@ -508,7 +582,7 @@ final class StationWalks
         if (hypot($ex - $ax, $ey - $ay) >= 3 && hypot($sx - $ex, $sy - $ey) >= 3) {
             $out[] = $geo($ex, $ey);
         }
-        return $out === [] ? null : $out;
+        return ['punkte' => $out === [] ? null : $out, 'ziel' => $neuesZiel];
     }
 
     /**
