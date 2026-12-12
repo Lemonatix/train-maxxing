@@ -12,7 +12,6 @@ import { LiveTracker } from './live.js';
 import { api } from './api.js';
 import { trainLabel } from './map.js';
 import { renderJourneyCard } from './render.js';
-import { createSyncPanel } from './syncView.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
 
@@ -222,9 +221,6 @@ export function initTrips(root, actions) {
   // "Vergangen" bleibt offen, wenn die Liste neu gezeichnet wird - etwa nach
   // dem Löschen einer alten Reise. Vorher klappte es dabei jedes Mal zu.
   let vergangenOffen = false;
-  // Einmal gebaut und bei jedem Zeichnen wieder angehängt: Eingabefeld und
-  // Zustand des Kastens sollen die Echtzeit-Aktualisierung überleben.
-  const syncPanel = createSyncPanel();
   let aktiv = false;
 
   trips.onChange(() => { if (aktiv) render(); });
@@ -392,21 +388,88 @@ export function initTrips(root, actions) {
     return box;
   }
 
+  /**
+   * DIE NÄCHSTE REISE groß obenauf, wenn sie in den nächsten 36 Stunden
+   * abfährt: wann, von wo, welches Gleis, wie viel Verspätung. Nur Anzeige -
+   * sie fragt nichts eigenes ab und startet keine Verfolgung, sie liest
+   * dieselbe Echtzeit wie die Karte darunter. Der Knopf schaltet die
+   * Verfolgung genauso wie der in der Karte.
+   */
+  function renderNext(t, jetzt) {
+    const ab0 = Date.parse(t.journey.departure);
+    if (!Number.isFinite(ab0) || ab0 - jetzt > 36 * 3600_000) return null;
+    const s = live.get(t.key);
+    const runs = new Map(LiveTracker.trackableLegs(t.journey).map((l, i) => [l, s?.runs?.[i]]));
+    const j = withRuns(t.journey, runs);
+    const erster = j.legs.find((l) => l.mode !== 'walk') || j.legs[0];
+    const ab = Date.parse(erster?.departureReal || erster?.departure || t.journey.departure);
+    const plan = Date.parse(erster?.departure || t.journey.departure);
+    const delay = Number.isFinite(ab) && Number.isFinite(plan) ? Math.round((ab - plan) / 60000) : 0;
+    const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const min = Math.round((ab - jetzt) / 60000);
+    const bis = min <= 0 ? 'fährt jetzt' : min < 60 ? `in ${min} min`
+      : min < 24 * 60 ? `in ${Math.floor(min / 60)} h ${min % 60} min` : dayLabel(t.journey.departure);
+    const von = t.from?.name || j.legs[0]?.from?.name || '?';
+    const nach = t.to?.name || j.legs[j.legs.length - 1]?.to?.name || '?';
+
+    const box = el('section', 'trips__next' + (s?.cancelled ? ' is-cancelled' : delay >= 5 ? ' is-late' : ''));
+    box.setAttribute('aria-label', 'Nächste Reise');
+    const kopf = el('div', 'trips__next-head');
+    kopf.append(el('span', 'trips__next-kicker', 'Nächste Reise'), el('span', 'trips__next-when', bis));
+    box.append(kopf);
+
+    const zeile = el('div', 'trips__next-main');
+    const zeit = el('span', 'trips__next-time', uhr(ab));
+    if (delay > 0) zeit.append(el('s', 'trips__next-plan', uhr(plan)), el('span', 'trips__next-delay', `+${delay}`));
+    zeile.append(zeit, el('span', 'trips__next-route', `${von} → ${nach}`));
+    box.append(zeile);
+
+    const info = [];
+    if (erster && erster.mode !== 'walk') info.push(trainLabel(erster));
+    const gl = erster?.from?.platformReal || erster?.from?.platform;
+    if (gl) info.push(erster?.from?.platformReal ? `Gleis ${gl} (statt ${erster.from.platform})` : `Gleis ${gl}`);
+    const umstiege = j.legs.filter((l) => l.mode !== 'walk').length - 1;
+    info.push(umstiege <= 0 ? 'direkt' : `${umstiege} Umstieg${umstiege === 1 ? '' : 'e'}`);
+    if (s?.cancelled) info.unshift('fällt aus');
+    box.append(el('p', 'trips__next-info', info.join(' · ')));
+
+    const reihe = el('div', 'trips__next-row');
+    if (LiveTracker.trackableLegs(t.journey).length > 0) {
+      const an = actions.isTracking?.(t.journey);
+      const b = el('button', 'live-btn' + (an ? ' is-on' : ''), an ? 'Wird verfolgt' : 'Verfolgen');
+      b.type = 'button';
+      b.addEventListener('click', (e) => { e.stopPropagation(); actions.track(t.journey); render(); });
+      reihe.append(b);
+    }
+    const hin = el('button', 'live-btn', 'Details');
+    hin.type = 'button';
+    hin.addEventListener('click', () => root.querySelector(`[data-trip="${CSS.escape(t.key)}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    reihe.append(hin);
+    box.append(reihe);
+    return box;
+  }
+
   function render() {
     const alle = trips.all();
     const jetzt = Date.now();
     const kommend = alle.filter((t) => !isPast(t, jetzt));
     const vorbei = alle.filter((t) => isPast(t, jetzt)).reverse();
 
-    const out = [...pendeln.render()];
+    // REIHENFOLGE: erst die gemerkten Reisen (mit "Wichtig" und der
+    // nächsten Reise obenauf), dann die Pendelstrecken, zuletzt Vergangenes.
+    const out = [];
+    const pendelTeil = pendeln.render();
     const wichtig = renderAlerts(kommend, jetzt);
     if (wichtig) out.push(wichtig);
+    const naechste = kommend[0] && renderNext(kommend[0], jetzt);
+    if (naechste) out.push(naechste);
     if (alle.length === 0) {
       // Den Hinweis aufs Pendeln nur, solange es keine Pendelstrecke gibt.
       out.push(el('p', 'trips__empty',
         'Noch keine Reisen gemerkt. In der Trefferliste merkt der Stern ☆ an einer Verbindung sie hier vor — '
         + 'mit Zügen und Gleisen, und am Reisetag direkt zum Verfolgen.'
-        + (out.length ? '' : ' Eine Strecke, die du regelmäßig fährst, merkt „Pendelstrecke“ über der Trefferliste.')));
+        + (pendelTeil.length ? '' : ' Eine Strecke, die du regelmäßig fährst, merkt „Pendelstrecke“ über der Trefferliste.')));
     }
 
     let tag = null;
@@ -422,6 +485,8 @@ export function initTrips(root, actions) {
       liste.append(renderTrip(t));
     }
 
+    out.push(...pendelTeil);
+
     if (vorbei.length) {
       const det = el('details', 'trips__past');
       det.open = vergangenOffen;
@@ -433,7 +498,7 @@ export function initTrips(root, actions) {
       out.push(det);
     }
 
-    out.push(syncPanel.el);
+    // Der Abgleich steht jetzt in den Einstellungen (Zahnrad oben).
     root.replaceChildren(...out);
   }
 
@@ -441,10 +506,5 @@ export function initTrips(root, actions) {
     activate() { aktiv = true; render(); },
     deactivate() { aktiv = false; },
     render,
-    /** Ein Link mit Sync-Code wurde geöffnet. */
-    offerSync(code) {
-      syncPanel.offer(code);
-      syncPanel.el.scrollIntoView({ block: 'center' });
-    },
   };
 }
