@@ -661,26 +661,33 @@ final class DbVendo
             $fromEva = (string) ($a['abfahrtsOrtExtId'] ?? '');
             $toEva   = (string) ($a['ankunftsOrtExtId'] ?? '');
 
+            // Plan- und Echtzeitgleis getrennt: "platform" ist das geplante,
+            // "platformReal" das neue bei einem Gleiswechsel. Vorher stand
+            // nur eines da, und die Anzeige wusste nichts vom Wechsel.
+            $gleise = static function (?array $h): array {
+                $plan = trim((string) ($h['gleis'] ?? ''));
+                $ist = trim((string) ($h['ezGleis'] ?? ''));
+                return [
+                    'platform'     => ($plan ?: $ist) ?: null,
+                    'platformReal' => $ist !== '' && $plan !== '' && $ist !== $plan ? $ist : null,
+                ];
+            };
             $from = [
                 'id'       => $fromEva,
                 'name'     => (string) ($a['abfahrtsOrt'] ?? ''),
                 'country'  => $this->countryFromEva($fromEva),
-                'platform' => ($a['halte'][0]['ezGleis'] ?? null) ?: (($a['halte'][0]['gleis'] ?? null) ?: null),
                 'lat'      => null,
                 'lon'      => null,
-            ];
+            ] + $gleise($a['halte'][0] ?? null);
             $to = [
                 'id'       => $toEva,
                 'name'     => (string) ($a['ankunftsOrt'] ?? ''),
                 'country'  => $this->countryFromEva($toEva),
-                // Ankunftsgleis: der letzte Halt des Abschnitts. Fehlte bisher -
-                // ohne Gleis gab es keinen Umstiegsweg im Lageplan.
-                'platform' => ($a['halte'] ?? []) !== []
-                    ? ((end($a['halte'])['ezGleis'] ?? null) ?: ((end($a['halte'])['gleis'] ?? null) ?: null))
-                    : null,
                 'lat'      => null,
                 'lon'      => null,
-            ];
+                // Ankunftsgleis: der letzte Halt des Abschnitts. Fehlte bisher -
+                // ohne Gleis gab es keinen Umstiegsweg im Lageplan.
+            ] + $gleise(($a['halte'] ?? []) !== [] ? end($a['halte']) : null);
 
             foreach ([$from['country'], $to['country']] as $c) {
                 if ($c !== '') {
