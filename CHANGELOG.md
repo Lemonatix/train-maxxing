@@ -14,6 +14,11 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
   aufklappbar statt eines Absatzes. Ausgefallene Tage tragen ein rotes ✕,
   Tage, an denen der Zug laut Fahrplan nicht fährt, ein –, Lücken im
   Archiv ein ?. Die 30 Tage haben eine Minutenskala.
+- **Pünktlichkeit für Schweizer Züge:** Tagesdiagramm, 30 Tage und
+  Umstiegsschätzung jetzt auch für IC, IR, RE, S-Bahn und Co. in der
+  Schweiz – aus den Ist-Daten von opentransportdata.swiss, jede Nacht
+  vorgerechnet. An Schweizer Umsteigebahnhöfen zählt die Verspätung genau
+  dort.
 - **Umstieg aus den Zugdaten:** An jedem Umstieg steht, an wie vielen der
   letzten Tage er gereicht hätte – nicht mehr nur an den knappen.
 - **Ausstieg links oder rechts:** Am Ausstieg jedes Zuges steht, auf
