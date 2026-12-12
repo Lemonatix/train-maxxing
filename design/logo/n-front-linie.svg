@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- N: Linienzeichnung - Kopf und Gleise als eine durchgehende Kontur im Verlauf, Scheibe gefüllt. Leicht, modern. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M54 22 C67 22 75.5 31 77 45 L78.5 66 Q79 74 72 76.5 Q63 79 54 79 Q45 79 36 76.5 Q29 74 29.5 66 L31 45 C32.5 31 41 22 54 22 Z" fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M54 30 C63 30 69 36 70.4 46 L71 52.5 Q71.2 55 68.5 55.4 C63.7 56.1 58.8 56.4 54 56.4 C49.2 56.4 44.3 56.1 39.5 55.4 Q36.8 55 37 52.5 L37.6 46 C39 36 45 30 54 30 Z" fill="url(#g)"/>
+    <path d="M38 66 H70" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M40 84 L33 104 M68 84 L75 104 M37.5 93 H70.5" stroke="url(#g)" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  </g>
+</svg>

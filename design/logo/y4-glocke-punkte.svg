@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Y4: Glocke (Shinkansen-artig), unten breit, mit zwei runden Lichtern weit außen. Kurzes Gleis in Zugbreite, Fahrtlinien seitlich. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath><filter id="schein" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+  <g clip-path="url(#ecken)">
+    <rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M37 72 L33 90 M71 72 L75 90" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M35 81.5 H73" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <g stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"><path d="M22 40 L13 36" opacity="0.6"/><path d="M20 52 L9 52" opacity="0.45"/><path d="M86 40 L95 36" opacity="0.6"/><path d="M88 52 L99 52" opacity="0.45"/></g>
+    <path d="M54 22 C62.5 22 67.5 28.5 69 39 C70.5 50 77 58.5 84 63.5 C88 66.5 87 72 81 72.5 C72 73.5 63 74 54 74 C45 74 36 73.5 27 72.5 C21 72 20 66.5 24 63.5 C31 58.5 37.5 50 39 39 C40.5 28.5 45.5 22 54 22 Z" fill="url(#g)"/><path d="M54 28 C59.5 28 63 32.5 64 40 L64.8 47.5 Q65 50 62.5 50.3 C59.7 50.6 56.8 50.8 54 50.8 C51.2 50.8 48.3 50.6 45.5 50.3 Q43 50 43.2 47.5 L44 40 C45 32.5 48.5 28 54 28 Z" fill="#0a0e17"/><g fill="#e6fbff"><g opacity="0.5" filter="url(#schein)"><circle cx="31" cy="66.5" r="2.4"/><circle cx="77" cy="66.5" r="2.4"/></g><circle cx="31" cy="66.5" r="2.4"/><circle cx="77" cy="66.5" r="2.4"/></g>
+  </g>
+</svg>

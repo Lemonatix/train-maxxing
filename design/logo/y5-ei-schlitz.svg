@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Y5: ovaler, hoher Kopf, umlaufendes Visier und ein langer Lichtschlitz ganz unten. Kurzes Gleis in Zugbreite, Fahrtlinien seitlich. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath><filter id="schein" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+  <g clip-path="url(#ecken)">
+    <rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M37 72 L33 90 M71 72 L75 90" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M35 81.5 H73" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <g stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"><path d="M22 40 L13 36" opacity="0.6"/><path d="M20 52 L9 52" opacity="0.45"/><path d="M86 40 L95 36" opacity="0.6"/><path d="M88 52 L99 52" opacity="0.45"/></g>
+    <path d="M54 20 C68 20 77 33 77 49 C77 63 68 73 54 73 C40 73 31 63 31 49 C31 33 40 20 54 20 Z" fill="url(#g)"/><path d="M33 46 C33 35 42 27 54 27 C66 27 75 35 75 46 L75 50 Q75 53 72 53 H36 Q33 53 33 50 Z" fill="#0a0e17"/><g fill="none" stroke="#e6fbff" stroke-linecap="round" stroke-linejoin="round"><path d="M42 66 H66" stroke-width="4.6" opacity="0.45" filter="url(#schein)"/><path d="M42 66 H66" stroke-width="1.8"/></g>
+  </g>
+</svg>

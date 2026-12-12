@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- M: Front im Tunnelportal - der Bogen rahmt den Kopf, Gleise so breit wie der Zug. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M14 108 V52 C14 28 32 12 54 12 C76 12 94 28 94 52 V108" fill="none" stroke="url(#g)" stroke-width="3" opacity="0.45"/>
+    <path d="M37 78 L28 106 M71 78 L80 106" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M34 87 H74 M31 98 H77" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <path d="M54 28 C66 28 74 36 75.5 49 L77 68 Q77.5 75 71 77 Q62.5 79.5 54 79.5 Q45.5 79.5 37 77 Q30.5 75 31 68 L32.5 49 C34 36 42 28 54 28 Z" fill="url(#g)"/>
+    <path d="M54 34 C62.5 34 68 40 69.3 50 L69.8 55 Q70 57.5 67.3 58 C62.9 58.7 58.5 59 54 59 C49.5 59 45.1 58.7 40.7 58 Q38 57.5 38.2 55 L38.7 50 C40 40 45.5 34 54 34 Z" fill="#0a0e17"/>
+    <path d="M37 68 H71" stroke="#0a0e17" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Entwurf E: Front eines Hochgeschwindigkeitszugs - breite, flache Scheibe oben, die Nase läuft nach unten spitz zu, schmale Lichtschlitze außen. Breit und rund wie ein ICE 3, Fahrtlinien seitlich. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs>
+  <g clip-path="url(#ecken)">
+    <rect width="108" height="108" fill="url(#glow)"/>
+    <!-- Kopf: oben breit gerundet, Flanken laufen zur Nasenspitze zusammen -->
+    <path d="M54 24 C71 24 82 32 84 46 C85 54 83 61 78 66 C72 72 63 76 54 76 C45 76 36 72 30 66 C25 61 23 54 24 46 C26 32 37 24 54 24 Z" fill="url(#g)"/>
+    <!-- Scheibe: breit und flach, unten gerade -->
+    <path d="M54 30 C67 30 75.5 36 77.5 45 Q78.2 49 74.5 49.8 C67.5 51.2 60.5 51.8 54 51.8 C47.5 51.8 40.5 51.2 33.5 49.8 Q29.8 49 30.5 45 C32.5 36 41 30 54 30 Z" fill="#0a0e17"/>
+    <!-- Lichtschlitze außen, der Form folgend -->
+    <path d="M33 55 H41" stroke="#0a0e17" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M75 55 H67" stroke="#0a0e17" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- Mittelgrat zur Spitze -->
+    <path d="M27 60 H81" stroke="#0a0e17" stroke-width="1.3" opacity="0.5"/>
+    <!-- Fahrtlinien -->
+    <g stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"><path d="M10 50 H18" opacity="0.6"/><path d="M8 58 H19" opacity="0.4"/><path d="M90 50 H98" opacity="0.6"/><path d="M89 58 H100" opacity="0.4"/></g>
+  </g>
+</svg>

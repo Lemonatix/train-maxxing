@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- W2: C wie gehabt (läuft links aus dem Bild), dazu drei Fahrtlinien über und unter dem Heck. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M-4 44 H52 C66 44 80 49 92 60.5 C95 63.5 93.5 67.5 89 67.5 H-4 Z" fill="url(#g)"/>
+    <path d="M-4 49.5 H54 C62 49.5 70 51.5 77 55.5 Q78.5 56.5 76.5 56.5 H-4 Z" fill="#0a0e17"/>
+    <path d="M24 44 V67.5" stroke="#0a0e17" stroke-width="2"/>
+    <path d="M-4 62 H86" stroke="#0a0e17" stroke-width="1.4" opacity="0.7"/>
+    <g stroke="url(#g)" stroke-linecap="round" stroke-width="2.6">
+      <path d="M6 37 H30" opacity="0.6"/>
+      <path d="M2 75 H20" opacity="0.7"/>
+      <path d="M8 82 H34" opacity="0.4"/>
+    </g>
+    <path d="M28 75 H94" stroke="url(#g)" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- T: schräg von vorn - man sieht die Front und die lange Nase nach links hinten, Gleise laufen mit. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M50 108 L64 62 M84 108 L88 62" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>
+    <path d="M56 96 H86 M60 82 H87" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <!-- Wagenkasten nach hinten links -->
+    <path d="M4 40 L50 34 L50 62 L4 66 Z" fill="url(#g)" opacity="0.75"/>
+    <path d="M4 45 L44 40.5 L44 48 L4 52 Z" fill="#0a0e17" opacity="0.85"/>
+    <!-- Nase und Front -->
+    <path d="M50 34 C60 31 74 31 82 36 C90 41 93 52 93 62 C93 68 89 71 83 71 L60 71 C54 71 50 67 50 62 Z" fill="url(#g)"/>
+    <path d="M56 38 C64 36 74 36.5 80 40 C85 43 87.5 48 88 53 Q88.2 55 86 55 H59 Q56 55 56 52 Z" fill="#0a0e17"/>
+    <path d="M60 63 H68 M80 63 H87" stroke="#0a0e17" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

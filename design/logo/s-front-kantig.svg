@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- S: kantig, facettiert - Achteck-Kopf mit geteilter Scheibe, wirkt technisch und schnell. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M33 80 L25 106 M75 80 L83 106" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M30 89 H78 M27.5 99 H80.5" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <path d="M42 20 H66 L80 34 L82 66 L72 78 H36 L26 66 L28 34 Z" fill="url(#g)" stroke-linejoin="round"/>
+    <path d="M43.5 26 H64.5 L74.5 36 L75.5 52 H32.5 L33.5 36 Z" fill="#0a0e17"/>
+    <path d="M54 26 V52" stroke="url(#g)" stroke-width="2"/>
+    <path d="M31 63 H43 M65 63 H77" stroke="#0a0e17" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M26 66 H82" stroke="#0a0e17" stroke-width="1.2" opacity="0.4"/>
+  </g>
+</svg>

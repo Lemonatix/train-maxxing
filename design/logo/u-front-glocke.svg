@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- U: Glocke - schmale Kuppel, die nach unten weit ausläuft wie beim Shinkansen; die Breite unten nimmt die Gleise auf. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M33 80 L25 106 M75 80 L83 106" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M30 89 H78 M27.5 99 H80.5" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <path d="M54 20 C63 20 68 27 69.5 38 C71 50 78 60 86 66 C90 69 89 76 83 77 C74 78.5 64 79 54 79 C44 79 34 78.5 25 77 C19 76 18 69 22 66 C30 60 37 50 38.5 38 C40 27 45 20 54 20 Z" fill="url(#g)"/>
+    <path d="M54 26 C60 26 63.5 31 64.5 39 L65.3 47 Q65.5 49.5 63 49.8 C60 50.2 57 50.4 54 50.4 C51 50.4 48 50.2 45 49.8 Q42.5 49.5 42.7 47 L43.5 39 C44.5 31 48 26 54 26 Z" fill="#0a0e17"/>
+    <path d="M28 69 H40 M68 69 H80" stroke="#0a0e17" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

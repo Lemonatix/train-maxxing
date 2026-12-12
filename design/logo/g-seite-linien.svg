@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Entwurf G: C (langer Zug, schräge Frontscheibe, Wagenübergang), aber mit Heck im Bild und drei Fahrtlinien dahinter. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs>
+  <g clip-path="url(#ecken)">
+    <rect width="108" height="108" fill="url(#glow)"/>
+    <!-- drei Fahrtlinien hinter dem Zug -->
+    <g stroke="url(#g)" stroke-linecap="round" stroke-width="2.6">
+      <path d="M8 48 H20" opacity="0.75"/>
+      <path d="M4 55.5 H19" opacity="0.55"/>
+      <path d="M9 63 H20" opacity="0.4"/>
+    </g>
+    <!-- Körper mit gerundetem Heck -->
+    <path d="M28 44 H58 C70 44 81 49 91 60.5 C94 63.5 92.5 67.5 88 67.5 H28 Q24 67.5 24 63.5 V48 Q24 44 28 44 Z" fill="url(#g)"/>
+    <!-- Fensterband mit schräger Frontscheibe -->
+    <path d="M30 49.5 H60 C67 49.5 73.5 51.5 79.5 55.5 Q81 56.5 79 56.5 H30 Q28.5 56.5 28.5 55 V51 Q28.5 49.5 30 49.5 Z" fill="#0a0e17"/>
+    <!-- Wagenübergang -->
+    <path d="M46 44 V67.5" stroke="#0a0e17" stroke-width="1.8" opacity="0.85"/>
+    <!-- Zierlinie und Licht -->
+    <path d="M27 62 H85" stroke="#0a0e17" stroke-width="1.4" opacity="0.7"/>
+    <circle cx="88" cy="62.8" r="1.4" fill="#0a0e17"/>
+    <path d="M22 75 H92" stroke="url(#g)" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+  </g>
+</svg>

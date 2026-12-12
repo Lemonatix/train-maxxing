@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Logo-Entwürfe train-maxxing</title>
+<style>
+ body{background:#0a0e17;color:#cbd5e1;font:15px system-ui;margin:24px}
+ h2{font-size:16px;margin:28px 0 8px} .row{display:flex;gap:22px;align-items:end;flex-wrap:wrap}
+ figure{margin:0;text-align:center;font-size:12px;color:#94a3b8}
+ .round img{border-radius:22%} .circle img{border-radius:50%}
+ .light{background:#e8ecf3;padding:12px;border-radius:12px}
+</style>
+<h1 style="font-size:20px">Logo-Entwürfe – A, B oder C?</h1>
+<div id="x"></div>
+<script>
+const e=[['0-heute.svg','Heute'],['a-seite.svg','A · Seitenansicht, lange Nase'],['b-front.svg','B · Front, schnell'],['c-schwung.svg','C · Reduziert, Schwung']];
+let h='';for(const[f,t]of e){h+=`<h2>${t}</h2><div class="row">
+<figure class="round"><img src="${f}" width="192"><br>App-Symbol</figure>
+<figure class="circle"><img src="${f}" width="96"><br>runde Maske</figure>
+<figure class="round"><img src="${f}" width="48"><br>48 px</figure>
+<figure><img src="${f}" width="24"><br>Favicon</figure>
+<figure class="light round"><img src="${f}" width="64"><br>auf hellem Grund</figure></div>`}
+document.getElementById('x').innerHTML=h;
+</script>

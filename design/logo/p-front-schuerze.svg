@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- P: Velaro-artig - Scheibe läuft weit herum, darunter eine kantige Schürze, die die Gleisbreite aufnimmt. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs> <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M37 78 L28 106 M71 78 L80 106" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M34 87 H74 M31 98 H77" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <path d="M54 20 C69 20 78 30 79 46 L79.5 58 L84 72 Q85 77 79 78 H29 Q23 77 24 72 L28.5 58 L29 46 C30 30 39 20 54 20 Z" fill="url(#g)"/>
+    <path d="M54 26 C65 26 72 33 73 45 L73.3 55 Q73.4 58 70.4 58.3 C65 58.9 59.5 59.2 54 59.2 C48.5 59.2 43 58.9 37.6 58.3 Q34.6 58 34.7 55 L35 45 C36 33 43 26 54 26 Z" fill="#0a0e17"/>
+    <path d="M29 66 H79" stroke="#0a0e17" stroke-width="1.6" opacity="0.6"/>
+    <path d="M33 71 H42 M66 71 H75" stroke="#0a0e17" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

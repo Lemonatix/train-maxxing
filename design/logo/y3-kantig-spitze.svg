@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Y3: kantiger Kopf mit geteilter Scheibe und dreieckigem Spitzensignal (zwei unten, eins oben). Kurzes Gleis in Zugbreite, Fahrtlinien seitlich. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath><filter id="schein" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+  <g clip-path="url(#ecken)">
+    <rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M37 72 L33 90 M71 72 L75 90" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M35 81.5 H73" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <g stroke="url(#g)" stroke-width="2.4" stroke-linecap="round"><path d="M22 40 L13 36" opacity="0.6"/><path d="M20 52 L9 52" opacity="0.45"/><path d="M86 40 L95 36" opacity="0.6"/><path d="M88 52 L99 52" opacity="0.45"/></g>
+    <path d="M43 22 H65 L78 35 L80 64 L71 72 H37 L28 64 L30 35 Z" fill="url(#g)"/><path d="M44.5 28 H63.5 L72.5 37 L73.5 51 H34.5 L35.5 37 Z" fill="#0a0e17"/><path d="M54 28 V51" stroke="url(#g)" stroke-width="2"/><g fill="#e6fbff"><g opacity="0.5" filter="url(#schein)"><rect x="33" y="59" width="9" height="3" rx="1.5"/><rect x="66" y="59" width="9" height="3" rx="1.5"/><circle cx="54" cy="25" r="1.5"/></g><rect x="33" y="59" width="9" height="3" rx="1.5"/><rect x="66" y="59" width="9" height="3" rx="1.5"/><circle cx="54" cy="25" r="1.5"/></g>
+  </g>
+</svg>

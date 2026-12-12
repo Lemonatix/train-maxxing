@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- O: Front bei Nacht - ein Lichtband, dessen Schein auf die Gleise fällt. -->
+  <defs><radialGradient id="glow" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#1b2140"/><stop offset="0.6" stop-color="#0d1222"/><stop offset="1" stop-color="#0a0e17"/></radialGradient><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="22" y1="30" x2="90" y2="80"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.55" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/></linearGradient><clipPath id="ecken"><rect width="108" height="108" rx="24"/></clipPath></defs>
+  <defs>
+    <linearGradient id="schein" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a5f3fc" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#a5f3fc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#ecken)"><rect width="108" height="108" fill="url(#glow)"/>
+    <path d="M38 70 L70 70 L86 108 L22 108 Z" fill="url(#schein)"/>
+    <path d="M37 78 L28 106 M71 78 L80 106" stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/><path d="M34 87 H74 M31 98 H77" stroke="url(#g)" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+    <path d="M54 22 C66 22 74 30 75.5 43 L77 62 Q77.5 69 71 71 Q62.5 73.5 54 73.5 Q45.5 73.5 37 71 Q30.5 69 31 62 L32.5 43 C34 30 42 22 54 22 Z" fill="url(#g)"/>
+    <path d="M54 28 C62.5 28 68 34 69.3 44 L69.8 49 Q70 51.5 67.3 52 C62.9 52.7 58.5 53 54 53 C49.5 53 45.1 52.7 40.7 52 Q38 51.5 38.2 49 L38.7 44 C40 34 45.5 28 54 28 Z" fill="#0a0e17"/>
+    <path d="M38 63 H70" stroke="#e6fbff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>
