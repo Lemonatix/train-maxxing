@@ -51,11 +51,13 @@ Website ist damit auch in der App, sobald neu gebaut wird.
 Andere Website-Adresse: in `package.json` unter `trainMaxxing.site`, oder
 einmalig `TRAIN_MAXXING_SITE=https://…/ npm run apk`.
 
-Symbol und Startbild kommen aus zwei Vorlagen: `resources/icon-foreground.svg`
-(die Zugfront auf Schienen im Farbverlauf der Oberfläche) und
-`resources/icon-background.svg` (der dunkle Grund mit leichtem Schein). Getrennt,
-weil Android daraus ein adaptives Symbol macht und es je nach Hersteller rund,
-eckig oder als Tropfen zuschneidet. Nach einer Änderung: `scripts/make-icons.sh`
+Symbol und Startbild kommen aus Vorlagen: `resources/icon-foreground.svg`
+(die Zugfront auf einem Gleis mit Lichtkegeln und Fahrtlinien, im Farbverlauf
+der Oberfläche) und `resources/icon-background.svg` (der dunkle Grund mit
+leichtem Schein). Getrennt, weil Android daraus ein adaptives Symbol macht und
+es je nach Hersteller rund, eckig oder als Tropfen zuschneidet - das Motiv ist
+deshalb auf 72 % verkleinert. `resources/icon-web.svg` ist dasselbe Symbol mit
+dem Motiv in voller Größe, für die Website, wo nichts zugeschnitten wird. Nach einer Änderung: `scripts/make-icons.sh`
 (braucht `rsvg-convert` und ImageMagick). Das fertige Symbol liegt danach auch
 als `resources/icon-512.png` bereit, z. B. für den Download-Link auf der Website.
 
