@@ -281,6 +281,8 @@ export const api = {
       // U-Bahn ohne Gleisnummer: Linie und nächster Halt (StationWalks::trackFor).
       fromLine: extra.fromLine || '', fromToward: extra.fromToward || '',
       toLine: extra.toLine || '', toToward: extra.toToward || '',
+      // Halt davor/danach: vorne oder hinten im Zug (walkTrainParts).
+      fromPrev: extra.fromPrev || '', toNext: extra.toNext || '',
       lat: lat.toFixed(5), lon: lon.toFixed(5),
       from: from || '', to: to || '',
       // Mit EVA-Nummer kommt an deutschen Bahnhöfen der Zustand der Aufzüge
