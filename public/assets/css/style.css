@@ -1511,6 +1511,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .map__xwalk-arrow.is-other-level { opacity: 0.3; }
 .map__xwalk.is-other-level, .map__xwalk-casing.is-other-level { opacity: 0.3; }
+/* Treppe/Rolltreppe: Farbverlauf von der gezeigten Ebene zur anderen. */
+.map__xwalk-stop { stop-color: var(--xwalk); }
+
 /* Das Stück am Bahnsteig, bis zum Gleispunkt: so dick wie der Weg, mit
    demselben Rand - dünner wirkte es wie ein Bruch in der Linie. Nur eine
    Spur blasser: wie lang es wirklich ist, hängt am Wagen. */
@@ -4125,6 +4128,8 @@ dialog.info[open] { display: flex; flex-direction: column; }
 
 /* Gleis aus dem Fahrplan der letzten Tage (Rückfall): gedämpft, gestrichelt. */
 .leg__platform.is-planned { opacity: 0.75; border-style: dashed; }
+/* Gleiswechsel laut Echtzeit: das neue Gleis in Warnfarbe. */
+.leg__platform.is-changed { color: var(--amber); border-color: var(--amber); background: var(--amber-soft); }
 /* "Ausstieg rechts" neben dem Gleis am Ausstieg. */
 .leg__exit { font-size: 0.68rem; color: var(--text-dim); white-space: nowrap; }
 /* Vor dem Gleis: sie schiebt nach rechts, das Gleis folgt dicht dahinter. */
@@ -5841,3 +5846,19 @@ details.is-closing > summary::before {
   font: inherit; font-size: 0.74rem; color: var(--text-muted); cursor: pointer;
 }
 .punct__btn.is-active { background: var(--accent-soft); color: var(--accent); }
+
+/* Quelle und Erklärung des Lageplans, zugeklappt. */
+.xfer__info { margin-top: 0.3rem; font-size: 0.72rem; color: var(--text-muted); }
+.xfer__info > summary { cursor: pointer; list-style: none; width: max-content; }
+.xfer__info > summary::-webkit-details-marker { display: none; }
+.xfer__info > .xfer__source { margin: 0.2rem 0 0; }
+
+/* Der Umstiegsweg in Schritten, über der Karte. */
+.xfer__steps { margin: 0.2rem 0 0.4rem; padding-left: 1.3rem; font-size: 0.8rem; line-height: 1.45; }
+.xfer__steps li::marker { color: var(--xwalk); font-weight: 600; }
+.xfer__stepfree {
+  display: inline-block; margin: 0 0 0.4rem; padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border); border-radius: 6px; background: none;
+  font: inherit; font-size: 0.76rem; color: var(--text-dim); cursor: pointer;
+}
+.xfer__stepfree.is-active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
