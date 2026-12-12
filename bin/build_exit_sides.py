@@ -101,10 +101,24 @@ def compute(d, lat0):
                 plats.append((refs(t), pts))
 
     out = {}
-    for gleis, linien in rails.items():
+    alle_refs = {x for rs, _ in plats for x in rs}
+
+    def passend(gleis):
         # "4" passt auch zu den Abschnitten "4 Nord", "4a".
         muster = re.compile(rf'^{re.escape(gleis)}(?:[ ]?[^\d].*)?$')
-        meine = [pts for rs, pts in plats if any(muster.match(x) for x in rs)]
+        return [pts for rs, pts in plats if any(muster.match(x) for x in rs)]
+
+    for gleis, linien in sorted(rails.items(), key=lambda kv: len(kv[0])):
+        meine = passend(gleis)
+        # DB-INTERNE NUMMERN: In Freiburg tragen die Gleise 301 bis 308,
+        # die Bahnsteige aber 1 bis 8 ("2;3"). Ohne Bahnsteig zur dreistelligen
+        # Nummer gilt sie als Gleis "Nummer ohne Hunderter" - wenn es das
+        # nicht schon unter eigener Nummer gibt.
+        if not meine and re.fullmatch(r'[1-9]\d\d', gleis) and gleis not in alle_refs:
+            kurz = str(int(gleis) % 100)
+            if kurz != '0' and kurz not in rails and kurz not in out:
+                meine = passend(kurz)
+                gleis = kurz if meine else gleis
         stimmen = []
         for pts in meine:
             for p in pts[::max(1, len(pts) // 20)]:
