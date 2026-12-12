@@ -992,6 +992,20 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
   pruefe('laut Echtzeit schon weg: sicher weg', missChance(reise(mitEchtzeit, 0.9), mitEchtzeit).chance, 1);
   pruefe('ohne Statistik keine Schätzung', missChance({ legs: [ec, ir(8)] }, ir(8)), null);
 
+  const { reliabilityOf } = await import('../public/assets/js/prefetch.js');
+  const r1 = reliabilityOf(reise(unzuverlaessig, 0.6));
+  pruefe('Klappt-Zahl: ein wackeliger Umstieg (40 % weg) gibt rund 60 %',
+    [Math.round(r1.p * 100), r1.estimate, r1.parts.length], [60, false, 1]);
+  pruefe('Klappt-Zahl: direkt und ohne Ausfalldaten gibt es keine', reliabilityOf({ legs: [ec] }), null);
+  const ausfall = { legs: [ec], history: { 'EC 98': { rate: 0.9,
+    days: [...Array(9)].map((_, i) => ({ d: `2026-11-0${i + 1}`, v: 0 })).concat([{ d: '2026-11-10', x: true }, { d: '2026-11-11', nf: true }]) } } };
+  pruefe('Klappt-Zahl: 1 Ausfall an 10 Tagen (nf zählt nicht) gibt 90 %',
+    Math.round(reliabilityOf(ausfall).p * 100), 91);
+  pruefe('Klappt-Zahl: Taktumstiege zählen nicht',
+    reliabilityOf(reise(unzuverlaessig, 0.6), () => true), null);
+  pruefe('Klappt-Zahl: ohne Statistik geschätzt',
+    reliabilityOf({ legs: [ec, ir(8)] }).estimate, true);
+
   // Am Ziel pünktlich, am Umstiegsbahnhof Z (EVA 8000013) oft 10 min zu spät.
   const tag = (d, v) => ({ d: `2026-11-${d}`, v });
   const zielGut = [tag(10, 0), tag(11, 0), tag(12, 1), tag(13, 0)];
