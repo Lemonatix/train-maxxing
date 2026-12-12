@@ -570,7 +570,7 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
         'error' => $fehler,
     ], static fn($v) => $v !== null);
 
-    $key = 'live3:' . implode(',', array_map(static fn($v) => round((float) $v, 2), $bbox))
+    $key = 'live4:' . implode(',', array_map(static fn($v) => round((float) $v, 2), $bbox))
          . ':' . implode('+', $products);
     $cached = $cache->get($key, 30);
     if ($cached !== null) {
@@ -613,6 +613,13 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
         foreach ($res['data'] as $t) {
             // Je Feld nur, was darin fährt - so kommt kein Zug doppelt.
             if ($t['lat'] < $s || $t['lat'] > $n || $t['lon'] < $w || $t['lon'] > $e) {
+                continue;
+            }
+            // BUSSE NUR, WENN BUSSE GEFRAGT SIND. HAFAS führt manche
+            // Buslinien als Fernverkehr ("Bus L40", "Bus L95" um Bregenz) -
+            // sie standen beim weiten Zoom zwischen den ICE.
+            if ($liveProdukte !== [] && !in_array('bus', $liveProdukte, true)
+                && preg_match('/^bus$/i', trim((string) ($t['category'] ?? '')))) {
                 continue;
             }
             $zuege[($t['jid'] ?? '') !== '' ? $t['jid'] : $t['lat'] . ',' . $t['lon']] = $t;
