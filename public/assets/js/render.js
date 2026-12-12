@@ -992,7 +992,9 @@ const WX_SVG = {
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   sunCloud: '<path d="M8 2.5v1.5M2.5 8H4M4.1 4.1l1 1M11.9 4.1l-1 1"/><path d="M5.2 10.3A3.2 3.2 0 1 1 10.6 6"/>'
     + '<path d="M9 20a3.5 3.5 0 0 1-.5-6.96A4.8 4.8 0 0 1 17.6 12a3 3 0 0 1 .4 8z"/>',
-  moonCloud: '<path d="M11.5 7.5A4 4 0 1 1 6 3a3.2 3.2 0 0 0 5.5 4.5z"/>'
+  // Der Mond links oben mit Abstand zur Wolke, wie die Sonne daneben -
+  // vorher lief seine Spitze in die Wolke hinein.
+  moonCloud: '<path d="M10.06 7.07A3.6 3.6 0 1 1 5.93 2.94A3 3 0 0 0 10.06 7.07z"/>'
     + '<path d="M9 20a3.5 3.5 0 0 1-.5-6.96A4.8 4.8 0 0 1 17.6 12a3 3 0 0 1 .4 8z"/>',
   cloud: WX_CLOUD,
   fog: '<path d="M4 9h16M3 13h18M5 17h14M8 21h8"/>',
@@ -2186,9 +2188,20 @@ function walkSteps(walk, teile, fromTrack, toTrack) {
   if (teile?.to && TEIL[teile.to]) zeilen.push(`Der Aufgang liegt ${TEIL[teile.to]} des Anschlusszugs`);
   const wrap = el('div', 'xfer__route');
   for (const z of zeilen) ol.append(el('li', null, z));
-  if (zeilen.length) wrap.append(ol);
+  // Zum Aufklappen: die Karte zeigt den Weg schon, die Schritte sind zum
+  // Nachlesen. Offen bleibt offen, auch beim Umschalten "Ohne Treppen".
+  if (zeilen.length) {
+    const mehr = el('details', 'xfer__steps-box');
+    mehr.open = schritteOffen;
+    mehr.addEventListener('toggle', () => { schritteOffen = mehr.open; });
+    mehr.append(el('summary', 'xfer__steps-title', `Weg in Schritten (${zeilen.length})`), ol);
+    wrap.append(mehr);
+  }
   return wrap;
 }
+
+/** Ist "Weg in Schritten" aufgeklappt? Gilt für alle Lagepläne der Sitzung. */
+let schritteOffen = false;
 
 function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = null) {
   // "Ohne Treppen" gewählt: derselbe Plan mit dem Weg über die Aufzüge.
@@ -3087,7 +3100,22 @@ function punctualityInto(body, journey, leg, actions) {
     body.replaceChildren(h ? baselineLine(h) : el('p', 'fahrt__muted', 'Für diesen Zug gibt es noch keine Statistik.'));
     return;
   }
+  body.replaceChildren(punctualitySwitch(woche, h ? baselineLine(h) : null, cat, num,
+    kannMonat ? actions.loadPunctuality : null));
+}
 
+/**
+ * Pünktlichkeit mit Umschalter "7 Tage | 30 Tage" - im Reiter
+ * "Pünktlichkeit" der Verbindung und im Zug auf der Live-Karte. Die Woche
+ * ist schon da ($woche, sonst $ersatz), der Monat wird erst beim Umschalten
+ * geladen ($load(cat, num, 30), siehe handlePunctuality). Ohne $load nur die
+ * Woche.
+ *
+ * @returns {HTMLElement|null}
+ */
+export function punctualitySwitch(woche, ersatz, cat, num, load) {
+  if (!load || !cat || !num) return woche || ersatz || null;
+  const box = el('div', 'punct');
   const leiste = el('div', 'punct__range');
   leiste.setAttribute('role', 'group');
   leiste.setAttribute('aria-label', 'Zeitraum');
@@ -3099,17 +3127,22 @@ function punctualityInto(body, journey, leg, actions) {
       b.classList.toggle('is-active', an);
       b.setAttribute('aria-pressed', String(an));
     }
-    if (n === 7) {
-      inhalt.replaceChildren(woche || (h ? baselineLine(h) : el('p', 'fahrt__muted', 'Tageswerte gibt es für diesen Zug noch nicht.')));
+    if (n === 7 && woche) {
+      inhalt.replaceChildren(woche);
       return;
     }
-    inhalt.replaceChildren(el('p', 'fahrt__muted', 'Lade 30 Tage …'));
-    actions.loadPunctuality(cat, num, 30).then((res) => {
-      if (punctRange !== 30 || !inhalt.isConnected) return;
-      const monat = delayChart(res?.days, new Date(), 30);
-      inhalt.replaceChildren(monat || el('p', 'fahrt__muted', 'Für die letzten 30 Tage gibt es keine Werte.'));
+    // Ohne Woche aus der Suche (nur die Näherung aus der Jahresstatistik)
+    // kommen auch die 7 Tage aus der Abfrage für den Monat - dieselbe,
+    // zwischengespeichert. Vorher standen bei "7 Tage" keine Balken, bei
+    // "30 Tage" schon.
+    inhalt.replaceChildren(el('p', 'fahrt__muted', `Lade ${n} Tage …`));
+    load(cat, num, 30).then((res) => {
+      if (punctRange !== n || !inhalt.isConnected) return;
+      const bild = delayChart(res?.days, new Date(), n);
+      inhalt.replaceChildren(bild || (n === 7 && ersatz)
+        || el('p', 'fahrt__muted', `Für die letzten ${n} Tage gibt es keine Werte.`));
     }).catch(() => {
-      if (punctRange === 30) inhalt.replaceChildren(el('p', 'fahrt__muted', '30 Tage gerade nicht abrufbar.'));
+      if (punctRange === n) inhalt.replaceChildren((n === 7 && ersatz) || el('p', 'fahrt__muted', `${n} Tage gerade nicht abrufbar.`));
     });
   };
   for (const n of [7, 30]) {
@@ -3122,8 +3155,9 @@ function punctualityInto(body, journey, leg, actions) {
     });
     leiste.append(b);
   }
-  body.replaceChildren(...(kannMonat ? [leiste] : []), inhalt);
-  zeige(kannMonat ? punctRange : 7);
+  box.append(leiste, inhalt);
+  zeige(punctRange);
+  return box;
 }
 
 /** Ohne Tageswerte: die Näherung aus Jahresstatistik bzw. eigenen Messungen. */
