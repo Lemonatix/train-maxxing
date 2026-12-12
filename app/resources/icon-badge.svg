@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <!-- Benachrichtigungssymbol (Android-Statusleiste und Benachrichtigung):
+       Android nimmt nur den Umriss und färbt ihn selbst. Deshalb eine eigene,
+       einfarbige Vorlage ohne Schein und Lichtkegel - aus dem farbigen Motiv
+       abgeleitet würden die zu einem verwaschenen Klecks. Derselbe Kopf wie
+       in icon-foreground.svg, Scheibe und Scheinwerfer ausgespart, darunter
+       ein einfaches Gleis. -->
+  <defs><mask id="loch"><rect width="108" height="108" fill="#fff"/>
+    <g>
+      <path d="M54 35 C64.5 35 71 39.5 72.6 46.5 Q73 49.5 70 50 C64.6 50.9 59.3 51.3 54 51.3 C48.7 51.3 43.4 50.9 38 50 Q35 49.5 35.4 46.5 C37 39.5 43.5 35 54 35 Z" fill="#000"/>
+      <path d="M33.5 56 L42.5 58.5 M74.5 56 L65.5 58.5" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+    </g></mask></defs>
+  <g fill="#fff" stroke="#fff" stroke-linecap="round">
+    <g transform="translate(54 71.5) scale(0.8 1.2) translate(-54 -71.5)" mask="url(#loch)" stroke="none">
+      <path d="M54 30 C68 30 77 37 78.5 48 L79.5 60 Q80 66 74 68.5 Q64 71.5 54 71.5 Q44 71.5 34 68.5 Q28 66 28.5 60 L29.5 48 C31 37 40 30 54 30 Z"/>
+    </g>
+    <path d="M39.5 76 L34 96 M68.5 76 L74 96" stroke-width="4" fill="none"/>
+    <path d="M37.5 84 H70.5" stroke-width="3.4"/>
+  </g>
+</svg>
