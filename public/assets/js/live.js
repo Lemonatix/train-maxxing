@@ -25,6 +25,7 @@
  * enthalten '|' und '#' und sind hunderte Zeichen lang.
  */
 
+import { notifyLead } from './settings.js';
 import { api } from './api.js';
 import { siteUrl } from './site.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
@@ -362,7 +363,7 @@ ${url.href}`);
     if (nativePush()) {
       try {
         const token = await nativeToken();
-        const res = await api.pushSubscribe({ subscription: { endpoint: 'fcm:' + token }, journey: this.journey, confirm });
+        const res = await api.pushSubscribe({ subscription: { endpoint: 'fcm:' + token }, journey: this.journey, confirm, lead: notifyLead() });
         this.push = { on: true, running: Boolean(res.running) };
         return true;
       } catch (err) {
@@ -387,7 +388,7 @@ ${url.href}`);
       if (!sub) {
         sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
       }
-      const res = await api.pushSubscribe({ subscription: sub.toJSON(), journey: this.journey, confirm });
+      const res = await api.pushSubscribe({ subscription: sub.toJSON(), journey: this.journey, confirm, lead: notifyLead() });
       this.push = { on: true, running: Boolean(res.running ?? running) };
       return true;
     } catch (err) {
