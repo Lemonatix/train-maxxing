@@ -693,6 +693,19 @@ Flughafen, Brig (Bahnsteige als „2/3“, „11/12“ statt einzeln), St. Pölt
 Klagenfurt, Villach, Lugano, Biel, Zug, Spiez, Thun, Bellinzona, Arth-Goldau
 (die meisten Gleise in OSM nicht an Unterführung oder Treppen angeschlossen).
 
+**Marienplatz und Odeonsplatz (12. Dezember 2026, Entwurf).** Die
+ersten Münchner U-Bahn-Knoten außerhalb des Hbf. OSM nummeriert die
+Bahnsteige dort nach der MVG ("51", "81"), und Gleis 2 der S-Bahn am
+Marienplatz hat zwei Bahnsteige (spanische Lösung, Ein- und Ausstieg).
+`bin/build_walks.py --gleis <Gleis>=<w|r><id>,…` ordnet Gleise deshalb von
+Hand zu. Marienplatz: S-Bahn 1/2 (Ebene −2/−3) und U3/U6 Nord/Süd (−4),
+60–80 m. Odeonsplatz: U3/U6 am Mittelbahnsteig (−2), U4/U5 Richtung
+Hauptbahnhof bzw. Lehel (−3), 80 m. Die Richtung der Bahnsteige kommt aus den
+OSM-Linienrelationen bzw. den Gleisnummern der MVG-Tafel (1 = Nord/West). Die
+U-Bahn-Halte haben bei der DB sechsstellige Nummern (624886, 638143 …); sie
+zeigen über `aliases.json` auf das Netz, und `StationWalks::load` nimmt
+jetzt sechs- und siebenstellige Nummern an. Noch nicht abgenommen.
+
 #### Verspätung je Tag aus dem DB-Archiv
 
 Das Diagramm im Reiter „Zug“ zeigt je Tag der letzten Woche die Verspätung am
