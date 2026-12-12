@@ -579,10 +579,106 @@ final class StationWalks
         if (hypot($ax, $ay) >= 3) {
             $out[] = $geo($ax, $ay);
         }
-        if (hypot($ex - $ax, $ey - $ay) >= 3 && hypot($sx - $ex, $sy - $ey) >= 3) {
+        // KIPPT DIE ACHSE, KEIN LAUF AUF IHR: Stimmt die Gleisrichtung
+        // nicht (Karlsruhe Gleis 2: 236 statt rund 248 Grad), liegt die
+        // "Mitte" nach 75 m 15 m daneben - jenseits von Gleis 3, auf
+        // Bahnsteig 3/4. Endet der Lauf auf der Mitte auf einem anderen
+        // Bahnsteig, jenseits eines Nachbargleises, geht der Weg direkt
+        // über den eigenen zum Wegbeginn.
+        $gekippt = is_array($seite) && is_numeric($seite[0] ?? null)
+            && $this->andererBahnsteig($track, $geo($ex, $ey))
+            && $this->kreuztGleis($track, $geo($ax, $ay), $geo($ex, $ey));
+        if (!$gekippt && hypot($ex - $ax, $ey - $ay) >= 3 && hypot($sx - $ex, $sy - $ey) >= 3) {
             $out[] = $geo($ex, $ey);
         }
         return ['punkte' => $out === [] ? null : $out, 'ziel' => $neuesZiel];
+    }
+
+    /**
+     * Kreuzt die Strecke $a -> $b (gleiche Ebene) die Schiene eines
+     * Nachbargleises? Die Schiene: Gleispunkt und Richtung aus exit_sides.json,
+     * so weit, wie seine Einstiegspunkte reichen (plus 10 m).
+     */
+    private function kreuztGleis(string $eigenes, array $a, array $b): bool
+    {
+        $kx = cos(deg2rad((float) $a[0]));
+        $xy = static fn($p): array => [((float) $p[1] - (float) $a[1]) * 111320 * $kx, ((float) $p[0] - (float) $a[0]) * 111320];
+        [$bx, $by] = $xy($b);
+        foreach ($this->data['tracks'] as $track => $id) {
+            $track = (string) $track;
+            $g = $this->data['nodes'][$id] ?? null;
+            $s = $this->seiten[$track] ?? null;
+            if ($track === $eigenes || $g === null || !is_array($s) || !is_numeric($s[0] ?? null)
+                || abs((float) $g[2] - (float) $a[2]) > 0.01) {
+                continue;
+            }
+            $w = deg2rad((float) $s[0]);
+            [$ux, $uy] = [sin($w), cos($w)];
+            [$gx, $gy] = $xy($g);
+            // Abstand quer zur Schiene, an beiden Enden der Strecke.
+            $qa = (0 - $gx) * $uy - (0 - $gy) * $ux;
+            $qb = ($bx - $gx) * $uy - ($by - $gy) * $ux;
+            // Ein Nachbargleis, gleich daneben und gleichlaufend, deutlich
+            // überquert - nicht das Gleis gegenüber am selben Bahnsteig.
+            // Weit weg laufende Gleise (Weichen, Bogen) zählen nicht: ihre
+            // Linie aus einer Richtung stimmt dort nicht.
+            $dw = abs(fmod(abs((float) $s[0] - (float) ($this->seiten[$eigenes][0] ?? $s[0])) + 90, 180) - 90);
+            if ($qa * $qb >= 0 || abs($qa) < 4 || abs($qa) > 20 || abs($qb) < 4 || $dw > 15
+                || ($this->partner[$eigenes] ?? null) === $track) {
+                continue;
+            }
+            $f = $qa / ($qa - $qb);
+            $t = ($f * $bx - $gx) * $ux + ($f * $by - $gy) * $uy;
+            [$von, $bis] = [-10.0, 10.0];
+            foreach ($this->data['edges'] as $e) {
+                if (($e['kind'] ?? '') === 'board' && ($e['a'] === $id || $e['b'] === $id)) {
+                    [$px, $py] = $xy($this->data['nodes'][$e['a'] === $id ? $e['b'] : $e['a']]);
+                    $tp = ($px - $gx) * $ux + ($py - $gy) * $uy;
+                    [$von, $bis] = [min($von, $tp - 10), max($bis, $tp + 10)];
+                }
+            }
+            if ($t >= $von && $t <= $bis) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Liegt $p auf einem anderen Bahnsteig? Ja, wenn ein Einstieg eines
+     * anderen Gleises (der nicht auch einer von $eigenes ist) mehr als 3 m
+     * näher liegt als der nächste eigene - auf derselben Ebene.
+     */
+    private function andererBahnsteig(string $eigenes, array $p): bool
+    {
+        $gleis = $this->data['tracks'][$eigenes] ?? null;
+        $kx = cos(deg2rad((float) $p[0]));
+        $eigen = [];
+        $fremd = [];
+        foreach ($this->data['edges'] as $e) {
+            if (($e['kind'] ?? '') !== 'board') {
+                continue;
+            }
+            [$g, $n] = str_starts_with($e['a'], 'G') ? [$e['a'], $e['b']] : [$e['b'], $e['a']];
+            if ($g === $gleis) {
+                $eigen[$n] = true;
+            } else {
+                $fremd[$n] = true;
+            }
+        }
+        $nah = function (array $ids) use ($p, $kx): float {
+            $best = INF;
+            foreach (array_keys($ids) as $id) {
+                $n = $this->data['nodes'][$id] ?? null;
+                if ($n !== null && abs((float) $n[2] - (float) $p[2]) < 0.01) {
+                    $best = min($best, hypot(((float) $n[0] - (float) $p[0]) * 111320, ((float) $n[1] - (float) $p[1]) * 111320 * $kx));
+                }
+            }
+            return $best;
+        };
+        $dEigen = $nah($eigen);
+        $dFremd = $nah(array_diff_key($fremd, $eigen));
+        return $dFremd + 3 < $dEigen;
     }
 
     /**
