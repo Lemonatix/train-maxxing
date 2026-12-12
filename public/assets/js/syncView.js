@@ -1,5 +1,5 @@
 /**
- * Der Kasten "Auf mehreren Geräten" unter den gemerkten Reisen - siehe sync.js.
+ * Der Kasten "Auf mehreren Geräten" in den Einstellungen (settings.js) - siehe sync.js.
  *
  * Drei Zustände: aus (Code erstellen oder eingeben), Angebot (ein Link mit
  * Code wurde geöffnet - erst fragen, dann verbinden) und an (Stand, Code für
@@ -165,7 +165,7 @@ export function createSyncPanel() {
       det.append(qr);
     }
     det.append(el('p', 'sync__hint',
-      'Auf dem anderen Gerät unter „Reisen" eingeben. In der App vom iPhone-Home-Bildschirm bitte '
+      'Auf dem anderen Gerät unter Einstellungen (Zahnrad oben) eingeben. In der App vom iPhone-Home-Bildschirm bitte '
       + 'eintippen: ein Link öffnet Safari, und Safari hat einen eigenen Speicher.'));
     det.append(el('p', 'sync__hint',
       'Wer den Code hat, sieht deine gemerkten Reisen, Lieblingsorte, Pendelstrecken und Abos. Nicht öffentlich teilen.'));
