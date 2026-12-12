@@ -1,13 +1,19 @@
 # Änderungen
 
-## 1.7 (in Arbeit)
+## 1.7 (Dezember 2026)
+
+Die Umstiegswege an den neuen Bahnhöfen, die Schweizer Pünktlichkeitsdaten,
+die Korrektur hängender ÖBB-Prognosen und das U6-Endgleis kommen vom Server
+und gelten auch für ältere Apps, sobald die Website aktualisiert ist. Der
+Rest – Einstellungen, Klappt-Zahl, Wege in Schritten, britische Echtzeit und
+Preise, das neue Symbol – kommt mit dem Update.
 
 ### Neu
+
 - **Neues Symbol:** eine Zugfront, die auf einem Gleis aus dem Bild
   herausfährt, mit Lichtkegeln der Scheinwerfer und Fahrtlinien - in der App,
   im Browser-Tab, auf dem Home-Bildschirm und in Benachrichtigungen. In der
   Statusleiste ein eigener klarer Umriss, das Startbild ist größer.
-
 - **Einstellungen** hinter dem Zahnrad oben: Normal/Nerd, der Abgleich
   per Code (vorher unten im Reisen-Tab) mit der Liste der Geräte, die ihn
   nutzen (Namen verschlüsselt), und die Zeiten der Mitteilungen – wie lange
@@ -37,9 +43,48 @@
   wie lange noch. Gemerkte Reisen stehen jetzt über den Pendelstrecken.
 - Quelle und Erklärung des Lageplans stehen unter „ⓘ Infos“ statt als
   Absatz unter jeder Karte.
+- **Pünktlichkeit über 30 Tage:** Im Reiter „Pünktlichkeit“ lässt sich
+  zwischen der Woche und den letzten 30 Tagen umschalten. Darunter steht
+  eine Zeile mit Anteil pünktlich, Median und Ausfällen; die Quelle ist
+  aufklappbar statt eines Absatzes. Ausgefallene Tage tragen ein rotes ✕,
+  Tage, an denen der Zug laut Fahrplan nicht fährt, ein –, Lücken im
+  Archiv ein ?. Die 30 Tage haben eine Minutenskala.
+- **Pünktlichkeit für Schweizer Züge:** Tagesdiagramm, 30 Tage und
+  Umstiegsschätzung jetzt auch für IC, IR, RE, S-Bahn und Co. in der
+  Schweiz – aus den Ist-Daten von opentransportdata.swiss, jede Nacht
+  vorgerechnet. An Schweizer Umsteigebahnhöfen zählt die Verspätung genau
+  dort.
+- **Umstieg aus den Zugdaten:** An jedem Umstieg steht, an wie vielen der
+  letzten Tage er gereicht hätte – nicht mehr nur an den knappen.
+- **Echtzeit in Großbritannien:** Mit einem Schlüssel des Rail Data
+  Marketplace zeigt die Live-Verfolgung auf britischen Abschnitten Ist-
+  und erwartete Zeiten von National Rail, das Gleis am Einstieg und
+  Ausfälle samt Grund, etwa London Kings Cross - Cambridge oder
+  Thameslink ab St Pancras. Der Zuglauf zeigt auch die Halte vor dem
+  Einstieg mit Ist-Zeiten, und Fahrten über zwei Stunden bleiben bis zum
+  Ziel in Echtzeit.
+- **Preise in Großbritannien:** Unter Verbindungen mit britischem Teil
+  stehen aufklappbar die Preise von National Rail: Anytime, Off-Peak und
+  Super Off-Peak, einfach und hin und zurück, etwa London Kings Cross -
+  Cambridge Super Off-Peak Single £25,00. Ist eine Fahrkarte nur über einen
+  Betreiber oder Weg günstiger, steht das daneben.
+
+### Verbessert
+
+- **Wettersymbole als Zeichnung** statt Emoji – der Mond kam auf manchen
+  Geräten als weißes Kästchen an.
+- **Der farbige Balken eines Zuges beginnt erst an der Abfahrt:** Warnung,
+  Alternativen und Lageplan des Umstiegs davor stehen in einem eigenen Block
+  über dem Abschnitt.
+- **Am selben Bahnsteig** steht im Lageplan ein Hinweis statt eines Wegs,
+  auch wo OpenStreetMap den Bahnsteig in Teilflächen zerlegt (Augsburg 4/5).
 
 ### Behoben
 
+- **Endgleis der U-Bahn an der Endstation:** Die U6 nach Klinikum
+  Großhadern hatte nie ein Ankunftsgleis. Es kommt jetzt aus der Wende –
+  von welchem Gleis die Bahnen dort wieder abfahren – und steht in der
+  Verbindung und der Live-Verfolgung.
 - **Hängende Verspätung an der Grenze:** RJX 366 stand in Buchs SG mit
   +261, weil der ÖBB die Abfahrtsmeldung fehlte und ihre Prognose immer
   weiter auf „jetzt“ rutschte. Pünktlich angekommen, viel zu lange Haltezeit
@@ -55,19 +100,6 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
 
 ### Neu
 
-- **Pünktlichkeit über 30 Tage:** Im Reiter „Pünktlichkeit“ lässt sich
-  zwischen der Woche und den letzten 30 Tagen umschalten. Darunter steht
-  eine Zeile mit Anteil pünktlich, Median und Ausfällen; die Quelle ist
-  aufklappbar statt eines Absatzes. Ausgefallene Tage tragen ein rotes ✕,
-  Tage, an denen der Zug laut Fahrplan nicht fährt, ein –, Lücken im
-  Archiv ein ?. Die 30 Tage haben eine Minutenskala.
-- **Pünktlichkeit für Schweizer Züge:** Tagesdiagramm, 30 Tage und
-  Umstiegsschätzung jetzt auch für IC, IR, RE, S-Bahn und Co. in der
-  Schweiz – aus den Ist-Daten von opentransportdata.swiss, jede Nacht
-  vorgerechnet. An Schweizer Umsteigebahnhöfen zählt die Verspätung genau
-  dort.
-- **Umstieg aus den Zugdaten:** An jedem Umstieg steht, an wie vielen der
-  letzten Tage er gereicht hätte – nicht mehr nur an den knappen.
 - **Ausstieg links oder rechts:** Am Ausstieg jedes Zuges steht, auf
   welcher Seite in Fahrtrichtung der Bahnsteig liegt, etwa „Ausstieg
   rechts · Gl. 13“ (das Gleis bleibt ganz rechts, auf dem Handy steht die
@@ -94,18 +126,6 @@ sobald die Website aktualisiert ist. Der Rest kommt mit dem Update.
 - **„Einstieg ab …“:** Steht der Zug am Einstieg schon vor der Abfahrt
   bereit, zeigt die Live-Verfolgung über „ab 13:36“, ab wann man
   einsteigen kann.
-- **Echtzeit in Großbritannien:** Mit einem Schlüssel des Rail Data
-  Marketplace zeigt die Live-Verfolgung auf britischen Abschnitten Ist-
-  und erwartete Zeiten von National Rail, das Gleis am Einstieg und
-  Ausfälle samt Grund, etwa London Kings Cross - Cambridge oder
-  Thameslink ab St Pancras. Der Zuglauf zeigt auch die Halte vor dem
-  Einstieg mit Ist-Zeiten, und Fahrten über zwei Stunden bleiben bis zum
-  Ziel in Echtzeit.
-- **Preise in Großbritannien:** Unter Verbindungen mit britischem Teil
-  stehen aufklappbar die Preise von National Rail: Anytime, Off-Peak und
-  Super Off-Peak, einfach und hin und zurück, etwa London Kings Cross -
-  Cambridge Super Off-Peak Single £25,00. Ist eine Fahrkarte nur über einen
-  Betreiber oder Weg günstiger, steht das daneben.
 
 ### Verbessert
 
