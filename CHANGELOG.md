@@ -18,13 +18,14 @@ Preise, das neue Symbol – kommt mit dem Update.
   per Code (vorher unten im Reisen-Tab) mit der Liste der Geräte, die ihn
   nutzen (Namen verschlüsselt), und die Zeiten der Mitteilungen – wie lange
   vor Abfahrt und Aussteigen erinnert wird.
-- **Umstiegswege in Schritten:** über dem Lageplan steht der Weg als kurze
-  Liste („Treppe runter → ca. 85 m durch die Unterführung → Treppe hoch zu
-  Gleis 10“), dazu, ob der Abgang eher vorne oder hinten im Zug liegt.
+- **Umstiegswege in Schritten:** unter dem Lageplan lässt sich der Weg als
+  kurze Liste aufklappen („Treppe runter → ca. 85 m durch die Unterführung →
+  Treppe hoch zu Gleis 10“), dazu, ob der Abgang eher vorne oder hinten im
+  Zug liegt.
 - **Ohne Treppen:** wo der kürzeste Weg Treppen hat, zeigt ein Knopf den Weg
   über die Aufzüge – mit eigener Karte und eigenen Schritten.
-- **Der Weg läuft erst am Bahnsteig entlang** und dann hinüber, statt quer
-  über das Nachbargleis (Mannheim 2 → 4). Treppen und Rolltreppen bekommen
+- **Der Weg läuft erst über die Mitte des Bahnsteigs** und dann hinüber,
+  statt quer über das Nachbargleis oder auf dem Gleis (Mannheim 2 → 4). Treppen und Rolltreppen bekommen
   einen Farbverlauf zur anderen Ebene.
 - **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
   ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
@@ -48,7 +49,8 @@ Preise, das neue Symbol – kommt mit dem Update.
   eine Zeile mit Anteil pünktlich, Median und Ausfällen; die Quelle ist
   aufklappbar statt eines Absatzes. Ausgefallene Tage tragen ein rotes ✕,
   Tage, an denen der Zug laut Fahrplan nicht fährt, ein –, Lücken im
-  Archiv ein ?. Die 30 Tage haben eine Minutenskala.
+  Archiv ein ?. Die 30 Tage haben eine Minutenskala. Dasselbe gibt es
+  beim Antippen eines Zuges auf der Live-Karte.
 - **Pünktlichkeit für Schweizer Züge:** Tagesdiagramm, 30 Tage und
   Umstiegsschätzung jetzt auch für IC, IR, RE, S-Bahn und Co. in der
   Schweiz – aus den Ist-Daten von opentransportdata.swiss, jede Nacht
@@ -78,6 +80,15 @@ Preise, das neue Symbol – kommt mit dem Update.
   über dem Abschnitt.
 - **Am selben Bahnsteig** steht im Lageplan ein Hinweis statt eines Wegs,
   auch wo OpenStreetMap den Bahnsteig in Teilflächen zerlegt (Augsburg 4/5).
+- **Britische Züge auf der Karte farbig:** Die Karte fragt für die Züge im
+  Ausschnitt selbst bei National Rail nach. Vorher standen sie grau da und
+  wurden erst beim Antippen grün – auch ohne echte Meldung.
+- **Busse nur noch beim Hineinzoomen:** Buslinien, die HAFAS als Fernverkehr
+  führt („Bus L40“), standen beim weiten Zoom zwischen den ICE.
+- **Die Kennzeichen an einer Verbindung sind gleich groß:** „99 % klappt“
+  war größer als „91 % pünktlich“.
+- **Der Mond am Wolkensymbol** steht frei neben der Wolke, statt in sie
+  hineinzuragen.
 
 ### Behoben
 
@@ -91,6 +102,12 @@ Preise, das neue Symbol – kommt mit dem Update.
   und danach keine Echtzeit mehr: Solche Prognosen werden jetzt verworfen,
   Karte und Verfolgung rechnen dort nach Fahrplan.
 - **„Vergangen“ klappt nicht mehr zu,** wenn man darin eine alte Reise löscht.
+- **Balken bei „7 Tage“:** Wo die Suche keine Wochenwerte mitbrachte, stand
+  im Reiter „Pünktlichkeit“ bei 7 Tagen nur ein Satz, bei 30 Tagen aber das
+  Diagramm. Jetzt gibt es für beide die Balken.
+- **Ausstiegsseite in Freiburg (Breisgau):** Dort fehlte „Ausstieg
+  links/rechts“, weil OpenStreetMap die Gleise intern als 301 bis 308
+  führt. Solche Nummern werden jetzt den Bahnsteigen 1 bis 8 zugeordnet.
 
 ## 1.6.2 (Dezember 2026)
 
