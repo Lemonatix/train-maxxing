@@ -20,6 +20,7 @@ import { LiveTracker } from './live.js';
 import { setupAutocomplete, renderFavoriteChips, isStation } from './autocomplete.js';
 import { places } from './favorites.js';
 import { setupInfoButton } from './info.js';
+import { settings } from './settings.js';
 import { initBoard } from './board.js';
 import { trips, isPast, tripKey } from './trips.js';
 import { initTrips } from './tripsView.js';
@@ -237,6 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // passende Kachel-Quelle wählt und kein Flash entsteht.
   setupTheme();
   setupInfoButton();
+  settings.setup();
   // Eine geteilte Suche aus der URL hat Vorrang vor gespeicherten Werten.
   const shared = applyShareUrl();
   map = new RouteMap($('#map'));
@@ -508,7 +510,7 @@ function setupTabs() {
     if (!m) return false;
     history.replaceState(null, '', location.pathname + location.search + TAB_HASH.trips);
     show('trips', { remember: false });
-    tripsView?.offerSync(m[1]);
+    settings.offerSync(m[1]);
     return true;
   };
   window.addEventListener('hashchange', () => {
