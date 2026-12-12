@@ -54,7 +54,7 @@ final class StationWalks
      */
     public static function load(string $dir, string $eva): ?self
     {
-        if (!preg_match('/^\d{7}$/', $eva)) {
+        if (!preg_match('/^\d{6,7}$/', $eva)) {
             return null;
         }
         if (!is_file("$dir/$eva.json")) {
