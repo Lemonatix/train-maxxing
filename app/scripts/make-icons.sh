@@ -9,6 +9,7 @@
 #   resources/icon-web.svg          beides zusammen, das Motiv in voller
 #                                   Größe - für die Website, wo kein
 #                                   Launcher zuschneidet
+#   resources/icon-badge.svg        einfarbiger Umriss für Benachrichtigungen
 #
 # Daraus:
 #   - ic_launcher_foreground / ic_launcher_background: die beiden Ebenen des
@@ -29,10 +30,11 @@ cd "$(dirname "$0")/.."
 FG_SVG="resources/icon-foreground.svg"
 BG_SVG="resources/icon-background.svg"
 WEB_SVG="resources/icon-web.svg"
+BADGE_SVG="resources/icon-badge.svg"
 RES="android/app/src/main/res"
 APP_BG="#0a0e17"    # Hintergrund der App (manifest.webmanifest)
 
-for f in "$FG_SVG" "$BG_SVG" "$WEB_SVG"; do [ -f "$f" ] || { echo "Vorlage fehlt: $f" >&2; exit 1; }; done
+for f in "$FG_SVG" "$BG_SVG" "$WEB_SVG" "$BADGE_SVG"; do [ -f "$f" ] || { echo "Vorlage fehlt: $f" >&2; exit 1; }; done
 [ -d "$RES" ] || { echo "Kein Android-Projekt - erst: npx cap add android" >&2; exit 1; }
 
 TMP=$(mktemp -d)
@@ -81,11 +83,12 @@ XML
 done
 rm -f "$RES/values/ic_launcher_background.xml"
 
-# Startbild: das Motiv mittig. Die Ebene ist zwei Drittel der kürzeren
-# Seite groß; der Zug darin nimmt davon gut die Hälfte ein.
+# Startbild: das Motiv mittig. Die Ebene ist so breit wie die kürzere
+# Seite; der Zug darin (fürs adaptive Symbol auf 72 % verkleinert) nimmt
+# davon gut ein Viertel ein.
 splash() {
   local w=$1 h=$2 out=$3
-  local s=$(( (w < h ? w : h) * 2 / 3 ))
+  local s=$(( w < h ? w : h ))
   fg "$s" "$TMP/s.png"
   magick -size "${w}x${h}" "xc:$APP_BG" "$TMP/s.png" -gravity center -composite "$out"
 }
@@ -150,10 +153,9 @@ web 180 "$TMP/a.png" none
 magick "$TMP/a.png" -background "$APP_BG" -flatten "$WEB/apple-touch-icon.png"
 
 # Benachrichtigung (Android-Statusleiste): nur der Umriss zählt, die Farbe
-# setzt das System. Scheibe und Lichter müssen deshalb DURCHSICHTIG sein,
-# sonst wird der Zug ein weißer Klecks.
-fg 96 "$TMP/f.png"
-magick "$TMP/f.png" -fuzz 12% -transparent "$APP_BG" -fill white -colorize 100 "$WEB/badge-96.png"
+# setzt das System - eigene einfarbige Vorlage, Scheibe und Lichter
+# durchsichtig.
+rsvg-convert -w 96 -h 96 "$BADGE_SVG" -o "$WEB/badge-96.png"
 
 # Ohne Zeitstempel: ImageMagick schreibt sonst Erstell- und Änderungsdatum
 # in jedes PNG, und Git sähe nach jedem Lauf Dutzende "geänderte" Bilder,
@@ -162,4 +164,4 @@ magick "$TMP/f.png" -fuzz 12% -transparent "$APP_BG" -fill white -colorize 100 "
 { find "$RES" -name '*.png'; printf '%s\n' resources/icon-512.png "$WEB"/*.png; } \
   | xargs -d '\n' magick mogrify -define png:exclude-chunks=date,time
 
-echo "Symbole und Startbilder erzeugt aus $FG_SVG, $BG_SVG und $WEB_SVG (App und Website)"
+echo "Symbole und Startbilder erzeugt aus den Vorlagen in resources/ (App und Website)"
