@@ -3968,7 +3968,7 @@ function handlePushSubscribe(Http $http, array $config): void
         fail('Gerade zu viele Benachrichtigungen angemeldet. Bitte später erneut versuchen.', 503);
     }
     $slim = pushSlim($journey);
-    $watch->save($sub, $slim);
+    $watch->save($sub, $slim, PushWatch::cleanLead($body['lead'] ?? null));
 
     $bestaetigt = null;
     if (!empty($body['confirm'])) {
@@ -4012,7 +4012,18 @@ function handleSync(array $config): void
         if (!TripSync::validId($id)) {
             fail('Ungültige Sync-Kennung.', 400);
         }
-        ok($store->get($id));
+        // Geräte: dieses eintragen (dev, verschlüsselter Name dn), eines
+        // austragen (forget). Nur wohlgeformtes kommt durch.
+        $dev = (string) ($_GET['dev'] ?? '');
+        $dn = (string) ($_GET['dn'] ?? '');
+        $forget = (string) ($_GET['forget'] ?? '');
+        $geraete = $store->devices(
+            $id,
+            TripSync::validDevice($dev) ? $dev : null,
+            preg_match('/^[A-Za-z0-9_-]{16,300}$/', $dn) ? $dn : null,
+            TripSync::validDevice($forget) ? $forget : null
+        );
+        ok($store->get($id) + ['devices' => $geraete]);
     }
 
     $raw = (string) file_get_contents('php://input', false, null, 0, TripSync::MAX_BYTES + 1001);
