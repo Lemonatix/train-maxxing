@@ -1522,6 +1522,11 @@ function nurTaktGekappt(j) {
  * oder keine gefunden wurde, bleibt es bei der vorsichtigen Formulierung:
  * ohne Gegenbeweis kann es die letzte Bahn des Tages gewesen sein.
  */
+/** Woher die Werte am Umstiegsbahnhof kommen: Schweizer Halte (UIC 85…) aus den Ist-Daten. */
+function archivName(feeder) {
+  return /^0*85/.test(String(feeder?.to?.id || '')) ? 'Ist-Daten von opentransportdata.swiss' : 'DB-Archiv';
+}
+
 /**
  * Entspannter Umstieg mit Tageswerten des Zubringers: eine ruhige Zeile
  * "Umstieg hätte an 13 von 14 Tagen gereicht" - die Schätzung steht dann
@@ -1534,7 +1539,7 @@ function transferOk(risiko) {
   box.append(el('span', 'leg__transfer-next',
     `${trainLabel(risiko.feeder)}: Umstieg hätte an ${d.ok} von ${d.n} Tagen gereicht`));
   box.title = (d.atStop
-    ? 'Aus der Ankunftsverspätung des Zuges an genau diesem Bahnhof in den letzten zwei Wochen (DB-Archiv)'
+    ? `Aus der Ankunftsverspätung des Zuges an genau diesem Bahnhof in den letzten zwei Wochen (${archivName(risiko.feeder)})`
     : 'Aus der Verspätung des ankommenden Zuges an seinem Ziel in den letzten Tagen')
     + `, abzüglich des Fußwegs. Geschätzt: etwa ${Math.max(1, Math.round(risiko.chance * 100))} % Risiko.`;
   return box;
@@ -1602,7 +1607,7 @@ function renderTransferWarning(leg, risiko = null) {
           + `Anschluss in etwa ${prozent >= 100 ? 'fast allen' : `${Math.max(10, prozent) / 10} von 10`} Fällen weg`);
     t.title = (risiko.days
       ? (risiko.days.atStop
-        ? 'Aus der Ankunftsverspätung des Zuges an genau diesem Bahnhof in den letzten zwei Wochen (DB-Archiv). '
+        ? `Aus der Ankunftsverspätung des Zuges an genau diesem Bahnhof in den letzten zwei Wochen (${archivName(risiko.feeder)}). `
         : 'Aus der Verspätung des ankommenden Zuges an seinem Ziel in den letzten Tagen. ')
       : '')
       + 'Geschätzt aus der Pünktlichkeit des ankommenden Zuges'
@@ -2775,13 +2780,21 @@ function statsLine(st) {
  * Diagramm: das DB-Archiv (jeder Tag, src "db") oder eigene Messungen.
  */
 function delaySource(days) {
-  const archiv = (days || []).some((x) => x.src === 'db');
+  const db = (days || []).some((x) => x.src === 'db');
+  const ch = (days || []).some((x) => x.src === 'ch');
+  const archiv = db || ch;
+  // opentransportdata.swiss verlangt die Nennung als Bezugsort.
+  const herkunft = [
+    db ? 'Deutsche Bahn (CC BY 4.0) über das Archiv piebro/deutsche-bahn-data' : null,
+    ch ? 'Ist-Daten von opentransportdata.swiss' : null,
+  ].filter(Boolean).join(' und ');
   const box = el('details', 'delay-chart__src');
   const kopf = el('summary', null, 'ⓘ Quelle');
   kopf.addEventListener('click', (e) => e.stopPropagation());
   box.append(kopf, el('p', null, archiv
-    ? 'Deutsche Bahn (CC BY 4.0) über das Archiv piebro/deutsche-bahn-data, ergänzt um eigene Messungen. '
-      + 'Gemessen wird die Ankunft am Ziel des Zuges; späte Ankünfte sind die letzte Prognose davor. '
+    ? `${herkunft}, ergänzt um eigene Messungen. `
+      + (ch ? 'Gemessen wird die Ankunft am Ziel des Zuges, bei Zielen im Ausland am letzten Halt mit Ist-Zeit. '
+        : 'Gemessen wird die Ankunft am Ziel des Zuges; späte Ankünfte sind die letzte Prognose davor. ')
       + 'Pünktlich heißt: weniger als 6 Minuten zu spät, wie bei der DB. '
       + '✕ = ausgefallen, – = fuhr laut Fahrplan nicht, ? = keine Daten (das Archiv hat an dem Tag Lücken).'
     : 'Gemessen, wenn jemand den Zug in train-maxxing angesehen hat; Tage ohne Balken fehlen dort. '
