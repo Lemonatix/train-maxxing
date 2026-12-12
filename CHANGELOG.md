@@ -2,6 +2,28 @@
 
 ## 1.7 (in Arbeit)
 
+### Neu
+
+- **Einstellungen** hinter dem Zahnrad oben: Normal/Nerd, der Abgleich
+  per Code (vorher unten im Reisen-Tab) mit der Liste der Geräte, die ihn
+  nutzen (Namen verschlüsselt), und die Zeiten der Mitteilungen – wie lange
+  vor Abfahrt und Aussteigen erinnert wird.
+- **Umstiegswege in Schritten:** über dem Lageplan steht der Weg als kurze
+  Liste („Treppe runter → ca. 85 m durch die Unterführung → Treppe hoch zu
+  Gleis 10“), dazu, ob der Abgang eher vorne oder hinten im Zug liegt.
+- **Ohne Treppen:** wo der kürzeste Weg Treppen hat, zeigt ein Knopf den Weg
+  über die Aufzüge – mit eigener Karte und eigenen Schritten.
+- **Der Weg läuft erst am Bahnsteig entlang** und dann hinüber, statt quer
+  über das Nachbargleis (Mannheim 2 → 4). Treppen und Rolltreppen bekommen
+  einen Farbverlauf zur anderen Ebene.
+- **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
+  ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
+  die Suchergebnisse der DB.
+- **Nächste Reise groß obenauf** im Reisen-Tab: Abfahrt, Gleis, Verspätung,
+  wie lange noch. Gemerkte Reisen stehen jetzt über den Pendelstrecken.
+- Quelle und Erklärung des Lageplans stehen unter „ⓘ Infos“ statt als
+  Absatz unter jeder Karte.
+
 ### Behoben
 
 - **Hängende Verspätung an der Grenze:** RJX 366 stand in Buchs SG mit
