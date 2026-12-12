@@ -191,10 +191,11 @@ final class StationWalks
             // Bahnsteigs bis auf Höhe des Wegs, dann hinüber - wie bei der
             // SBB. Vorher ging eine schräge Gerade quer über den Bahnsteig,
             // in Mannheim (Gleis 2/3 an einer Insel) sah das aus wie ein
-            // Haken zu Gleis 3.
+            // Haken zu Gleis 3. Je Seite eine Liste von Punkten in
+            // Laufrichtung (Gleis -> Weg bzw. Weg -> Gleis).
             'elbows'   => [
                 'from' => $this->elbow($a, $punkte[0]),
-                'to'   => $this->elbow($b, $punkte[count($punkte) - 1]),
+                'to'   => ($e = $this->elbow($b, $punkte[count($punkte) - 1])) === null ? null : array_reverse($e),
             ],
             'points'   => self::smooth($punkte),
             'steps'    => array_map(static fn($x) => isset($x['m']) ? ['m' => (int) round($x['m'] / 5) * 5] + $x : $x, $schritte),
@@ -344,13 +345,19 @@ final class StationWalks
     }
 
     /**
-     * Der Punkt auf der Bahnsteigachse durch den Gleispunkt, auf Höhe von
-     * $ziel - oder null, wenn der Knick nichts bringt. Die Achse ergibt sich
-     * aus den Einstiegspunkten des Gleises: die zwei, die am weitesten
-     * auseinanderliegen, spannen den Bahnsteig auf.
+     * Die Knickpunkte vom Gleispunkt zu $ziel, über die Bahnsteigmitte -
+     * oder null, wenn der Knick nichts bringt. Die Mitte ergibt sich aus den
+     * Einstiegspunkten des Gleises (Treppen, Aufzüge auf dem Bahnsteig): ihr
+     * Schwerpunkt liegt auf ihr, die zwei, die am weitesten auseinander-
+     * liegen, geben die Richtung.
+     *
+     * DURCH DIE MITTE, NICHT DURCH DEN GLEISPUNKT: der liegt auf der Schiene.
+     * Lief die Achse durch ihn, ging der Weg in Mannheim (2 -> 4) auf dem
+     * Gleis entlang statt auf dem Bahnsteig. Jetzt: vom Gleispunkt quer auf
+     * die Mitte, die Mitte entlang bis auf Höhe des Wegs, dann hinüber.
      *
      * @param array{0:float,1:float,2:mixed} $ziel
-     * @return ?array{0:float,1:float,2:mixed}
+     * @return ?list<array{0:float,1:float,2:mixed}>  in Richtung Gleis -> Weg
      */
     private function elbow(string $gleis, array $ziel): ?array
     {
@@ -385,14 +392,31 @@ final class StationWalks
         if ($achse === null || $best < 20) {
             return null;
         }
-        [$sx, $sy] = $xy($ziel);
-        $t = $sx * $achse[0] + $sy * $achse[1];
-        [$ex, $ey] = [$t * $achse[0], $t * $achse[1]];
-        // Unter drei Metern lohnt kein Knick.
-        if (hypot($ex, $ey) < 3 || hypot($sx - $ex, $sy - $ey) < 3) {
-            return null;
+        // Ein Punkt der Mitte: der Schwerpunkt der Einstiegspunkte.
+        [$mx, $my] = [0.0, 0.0];
+        foreach ($nah as $p) {
+            [$px, $py] = $xy($p);
+            $mx += $px / count($nah);
+            $my += $py / count($nah);
         }
-        return [(float) $g[0] + $ey / 111320, (float) $g[1] + $ex / (111320 * $kx), $ziel[2]];
+        // Lotfußpunkt auf der Mitte (Achse durch [$mx, $my]).
+        $lot = static function (float $x, float $y) use ($mx, $my, $achse): array {
+            $t = ($x - $mx) * $achse[0] + ($y - $my) * $achse[1];
+            return [$mx + $t * $achse[0], $my + $t * $achse[1]];
+        };
+        [$sx, $sy] = $xy($ziel);
+        [$ax, $ay] = $lot(0.0, 0.0);   // vom Gleispunkt quer auf die Mitte
+        [$ex, $ey] = $lot($sx, $sy);   // auf Höhe des Wegs
+        $geo = static fn(float $x, float $y): array => [(float) $g[0] + $y / 111320, (float) $g[1] + $x / (111320 * $kx), $ziel[2]];
+        $out = [];
+        // Unter drei Metern lohnt kein Knick.
+        if (hypot($ax, $ay) >= 3) {
+            $out[] = $geo($ax, $ay);
+        }
+        if (hypot($ex - $ax, $ey - $ay) >= 3 && hypot($sx - $ex, $sy - $ey) >= 3) {
+            $out[] = $geo($ex, $ey);
+        }
+        return $out === [] ? null : $out;
     }
 
     /**
