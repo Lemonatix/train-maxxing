@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.7 (in Arbeit)
+
+### Behoben
+
+- **Hängende Verspätung an der Grenze:** RJX 366 stand in Buchs SG mit
+  +261, weil der ÖBB die Abfahrtsmeldung fehlte und ihre Prognose immer
+  weiter auf „jetzt“ rutschte. Pünktlich angekommen, viel zu lange Haltezeit
+  und danach keine Echtzeit mehr: Solche Prognosen werden jetzt verworfen,
+  Karte und Verfolgung rechnen dort nach Fahrplan.
+- **„Vergangen“ klappt nicht mehr zu,** wenn man darin eine alte Reise löscht.
+
 ## 1.6.2 (Dezember 2026)
 
 Umstiegswege in Zürich, Ausstiegsseite, Auslastung und die
