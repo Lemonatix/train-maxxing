@@ -120,7 +120,7 @@ export const api = {
   pushUnsubscribe: (endpoint) => post('pushunsubscribe', { endpoint }),
 
   /** Gemerkte Reisen abgleichen - `data` ist verschlüsselt, siehe sync.js. */
-  syncGet: (id) => call('sync', { id }),
+  syncGet: (id, extra = {}) => call('sync', { id, ...extra }),
   syncPut: (id, base, data) => post('sync', { id, base, data }),
 
   /**
