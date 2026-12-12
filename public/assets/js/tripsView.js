@@ -28,9 +28,11 @@ const RECHECK_AFTER_MS = 6 * 3600_000;
 /**
  * Bis so kurz vor der Abfahrt werden ALLE Züge einer Reise nachgeladen, nicht
  * nur der erste - für den Kasten "Wichtig für deine Reisen": eine Störung auf
- * dem zweiten Abschnitt will man vor dem Losfahren wissen.
+ * dem zweiten Abschnitt will man vor dem Losfahren wissen. Gleich dem
+ * Fenster des Kastens: mit drei Stunden stand dort bei einer Reise am Abend
+ * nur, was den ersten Zug betraf - der Kasten wirkte wie "nur ein Hinweis".
  */
-const ALL_RUNS_BEFORE_MS = 3 * 3600_000;
+const ALL_RUNS_BEFORE_MS = LIVE_WINDOW_MS;
 /** So viele Hinweise stehen sofort da, der Rest ist einen Tipp entfernt. */
 const ALERTS_VISIBLE = 4;
 
