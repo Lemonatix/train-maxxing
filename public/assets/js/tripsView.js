@@ -213,6 +213,9 @@ function dayLabel(iso) {
 export function initTrips(root, actions) {
   const live = new Map(); // key -> {at, delay, cancelled, error}
   const offen = new Set(); // Reisen mit aufgeklapptem Streckenverlauf
+  // "Vergangen" bleibt offen, wenn die Liste neu gezeichnet wird - etwa nach
+  // dem Löschen einer alten Reise. Vorher klappte es dabei jedes Mal zu.
+  let vergangenOffen = false;
   // Einmal gebaut und bei jedem Zeichnen wieder angehängt: Eingabefeld und
   // Zustand des Kastens sollen die Echtzeit-Aktualisierung überleben.
   const syncPanel = createSyncPanel();
@@ -415,6 +418,8 @@ export function initTrips(root, actions) {
 
     if (vorbei.length) {
       const det = el('details', 'trips__past');
+      det.open = vergangenOffen;
+      det.addEventListener('toggle', () => { vergangenOffen = det.open; });
       det.append(el('summary', null, `Vergangen (${vorbei.length})`));
       const ol = el('ol', 'trips__list');
       for (const t of vorbei) ol.append(renderTrip(t));
