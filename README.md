@@ -706,6 +706,20 @@ U-Bahn-Halte haben bei der DB sechsstellige Nummern (624886, 638143 …); sie
 zeigen über `aliases.json` auf das Netz, und `StationWalks::load` nimmt
 jetzt sechs- und siebenstellige Nummern an. Noch nicht abgenommen.
 
+**Zwölf weitere in Berlin, Hamburg, Frankfurt, Köln, Wien und Zürich
+(12. Dezember 2026, Entwurf).** Berlin Südkreuz, Gesundbrunnen, Ostbahnhof,
+Spandau, Friedrichstraße · Hamburg-Altona, Harburg · Frankfurt Flughafen
+Fernbahnhof, Frankfurt Süd · Köln Messe/Deutz · Wien Praterstern · Zürich
+Stadelhofen, mit neuen Bahnsteigdaten (`platforms/`). Geprüft mit
+`bin/walk_pairs.php`, längster Weg 130 m (Südkreuz 3 → 7, Messe/Deutz 1 → 9).
+Viele S-Bahn-Gleise hängen in OSM nicht am Wegenetz; sie fehlen und stehen in
+`note`: Südkreuz 1, 2, 11, 12 · Gesundbrunnen 1–4 · Ostbahnhof 4, 5, 8–11 ·
+Spandau 1, 2 · Friedrichstraße 5, 6, 11, 12 · Altona 1–6, 9, 10 (in OSM
+nicht am Querbahnsteig) · Harburg 11, 12 · Flughafen 1–3, 24 (OSM nennt die
+Fernbahngleise „Fern 4“ usw., im Netz wie im Fahrplan „4“). Ohne Netz:
+Hamburg Dammtor und Berlin Alexanderplatz (nur je ein Bahnsteig
+angeschlossen). Noch nicht abgenommen, nur mit `?wegpruefung` zu sehen.
+
 #### Verspätung je Tag aus dem DB-Archiv
 
 Das Diagramm im Reiter „Zug“ zeigt je Tag der letzten Woche die Verspätung am
