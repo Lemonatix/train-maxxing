@@ -171,6 +171,79 @@ export async function decryptState(key, data) {
   };
 }
 
+// --- Geräte ---------------------------------------------------------------
+
+const DEVICE_KEY = 'train-maxxing:device';
+
+/** Ein Name, den man wiedererkennt: "App (Android)", "Firefox auf Linux". */
+export function guessDeviceName(ua = navigator.userAgent, nativ = Boolean(window.Capacitor?.isNativePlatform?.())) {
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS'
+    : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
+  if (nativ) return `App${os ? ` (${os})` : ''}`;
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return os ? `${br} auf ${os}` : br;
+}
+
+/** Dieses Gerät: zufällige Kennung (bleibt), Name (änderbar). */
+export function thisDevice() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null'); } catch { /* kaputt */ }
+  if (!d || !/^[0-9a-f]{16}$/.test(d.id || '')) {
+    d = { id: hex(crypto.getRandomValues(new Uint8Array(8)).buffer), name: null };
+    try { localStorage.setItem(DEVICE_KEY, JSON.stringify(d)); } catch { /* privat */ }
+  }
+  return { id: d.id, name: d.name || guessDeviceName() };
+}
+
+function renameDevice(name) {
+  const d = thisDevice();
+  const n = String(name || '').trim().slice(0, 40);
+  try { localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: d.id, name: n || null })); } catch { /* privat */ }
+}
+
+/** Kurzer Text, verschlüsselt mit dem Schlüssel des Codes - für Gerätenamen. */
+async function encryptText(key, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text)));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv);
+  out.set(ct, 12);
+  return b64url(out);
+}
+
+async function decryptText(key, data) {
+  try {
+    const raw = unb64url(data);
+    return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12)));
+  } catch {
+    return null;
+  }
+}
+
+/** Zuletzt vom Server gemeldete Geräte, Namen entschlüsselt. */
+let devices = [];
+/** Verschlüsselter Name dieses Geräts, je Code und Name nur einmal rechnen. */
+let nameCipher = { for: '', data: '' };
+
+async function deviceParams(code, key) {
+  const d = thisDevice();
+  const fuer = `${code}|${d.name}`;
+  if (nameCipher.for !== fuer) nameCipher = { for: fuer, data: await encryptText(key, d.name) };
+  return { dev: d.id, dn: nameCipher.data };
+}
+
+async function takeDevices(key, list) {
+  if (!Array.isArray(list)) return;
+  const ich = thisDevice().id;
+  devices = await Promise.all(list.map(async (x) => ({
+    id: x.id,
+    seen: x.seen,
+    self: x.id === ich,
+    name: (x.name && await decryptText(key, x.name)) || 'Unbekanntes Gerät',
+  })));
+}
+
 // --- Einstellungen ---------------------------------------------------------
 
 /** Abos und Lieblingszüge, ohne Zeitstempel - für den Vergleich. */
@@ -286,7 +359,8 @@ async function runOnce() {
   const cfg = load();
   if (!cfg) return;
   const { id, key } = await keysOf(cfg.code);
-  let remote = await api.syncGet(id);
+  let remote = await api.syncGet(id, await deviceParams(cfg.code, key));
+  await takeDevices(key, remote.devices);
   for (let runde = 0; runde < 4; runde++) {
     const fern = remote.data
       ? await decryptState(key, remote.data)
@@ -348,6 +422,25 @@ function schedule(ms) {
 export const sync = {
   status: () => status,
   code: () => load()?.code || null,
+  /** Geräte mit diesem Code, neueste zuerst: {id, seen, self, name}. */
+  devices: () => devices,
+  thisDevice,
+
+  /** Dieses Gerät umbenennen; der neue Name geht beim nächsten Abgleich mit. */
+  rename(name) {
+    renameDevice(name);
+    return syncNow();
+  },
+
+  /** Ein altes Gerät aus der Liste nehmen (der Code gilt dort weiter). */
+  async forget(devId) {
+    const cfg = load();
+    if (!cfg) return;
+    const { id, key } = await keysOf(cfg.code);
+    const r = await api.syncGet(id, { forget: devId });
+    await takeDevices(key, r.devices);
+    setStatus({});
+  },
   enabled: () => Boolean(load()),
   syncNow,
 
@@ -374,6 +467,10 @@ export const sync = {
   /** Dieses Gerät trennen. Die Reisen bleiben hier und auf den anderen Geräten. */
   disconnect() {
     clearTimeout(timer);
+    const cfg = load();
+    // Sich selbst austragen - im Hintergrund, Fehler egal.
+    if (cfg) keysOf(cfg.code).then(({ id }) => api.syncGet(id, { forget: thisDevice().id })).catch(() => {});
+    devices = [];
     save(null);
     setStatus({ state: 'off', at: null, error: null });
   },
