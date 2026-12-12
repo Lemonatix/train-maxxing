@@ -97,6 +97,56 @@ final class TripSync
         }
     }
 
+    /** Geräte je Code: so viele höchstens, so lange gemerkt. */
+    public const MAX_DEVICES = 12;
+    public const DEVICE_AGE = 90 * 86400;
+
+    /** Gerätekennung: zufällig im Browser erzeugt, 16 Hex-Zeichen. */
+    public static function validDevice(string $dev): bool
+    {
+        return (bool) preg_match('/^[0-9a-f]{16}$/', $dev);
+    }
+
+    /**
+     * WELCHE GERÄTE den Code nutzen, für die Einstellungen. Der Name kommt
+     * verschlüsselt (mit dem Schlüssel des Codes) - der Server sieht nur
+     * eine Zufallskennung und wann sie zuletzt da war.
+     *
+     * @param ?string $dev    dieses Gerät eintragen (null: nur lesen)
+     * @param ?string $name   verschlüsselter Name, base64url
+     * @param ?string $forget dieses Gerät austragen
+     * @return list<array{id:string, seen:int, name:?string}>
+     */
+    public function devices(string $id, ?string $dev = null, ?string $name = null, ?string $forget = null, ?int $now = null): array
+    {
+        $now ??= time();
+        $path = $this->dir . '/' . $id . '.dev';
+        $liste = json_decode((string) @file_get_contents($path), true);
+        $liste = is_array($liste) ? $liste : [];
+        $vorher = $liste;
+        if ($forget !== null) {
+            unset($liste[$forget]);
+        }
+        if ($dev !== null) {
+            $alt = $liste[$dev] ?? [];
+            // Nur einmal pro Viertelstunde schreiben, nicht bei jedem Abgleich.
+            if ($now - (int) ($alt['seen'] ?? 0) > 900 || ($name !== null && $name !== ($alt['name'] ?? null))) {
+                $liste[$dev] = ['seen' => $now, 'name' => $name ?? ($alt['name'] ?? null)];
+            }
+        }
+        $liste = array_filter($liste, static fn($d) => is_array($d) && $now - (int) ($d['seen'] ?? 0) < self::DEVICE_AGE);
+        uasort($liste, static fn($a, $b) => $b['seen'] <=> $a['seen']);
+        $liste = array_slice($liste, 0, self::MAX_DEVICES, true);
+        if ($liste !== $vorher && is_file($this->file($id))) {
+            @file_put_contents($path, json_encode($liste), LOCK_EX);
+        }
+        $out = [];
+        foreach ($liste as $k => $d) {
+            $out[] = ['id' => (string) $k, 'seen' => (int) $d['seen'], 'name' => is_string($d['name'] ?? null) ? $d['name'] : null];
+        }
+        return $out;
+    }
+
     public function count(): int
     {
         return count(glob($this->dir . '/*.json') ?: []);
@@ -110,6 +160,7 @@ final class TripSync
             if (@filemtime($f) < $grenze) {
                 @unlink($f);
                 @unlink($f . '.lock');
+                @unlink(substr($f, 0, -5) . '.dev');
             }
         }
     }
