@@ -1558,9 +1558,12 @@ export class RouteMap {
     // eine Spur blasser, aber da, sonst hängen Weg und Gleise lose im Bild.
     // Mit Knick (walk.elbows): erst am Bahnsteig entlang, dann hinüber.
     const rolle = Object.fromEntries(this.gleispunkte().filter((gl) => gl.rolle).map((gl) => [gl.rolle, gl.pos]));
+    // Je Seite eine Liste von Punkten in Laufrichtung; ein einzelner Punkt
+    // (Server vor dem 12.12.) geht auch.
     const knick = walk.elbows || {};
-    const anfang = rolle['is-from'] ? [rolle['is-from'], ...(knick.from ? [knick.from] : []), pts[0]] : null;
-    const ende = rolle['is-to'] ? [pts[pts.length - 1], ...(knick.to ? [knick.to] : []), rolle['is-to']] : null;
+    const punkte = (k) => (!k ? [] : typeof k[0] === 'number' ? [k] : k);
+    const anfang = rolle['is-from'] ? [rolle['is-from'], ...punkte(knick.from), pts[0]] : null;
+    const ende = rolle['is-to'] ? [pts[pts.length - 1], ...punkte(knick.to), rolle['is-to']] : null;
     for (const [linie, lv] of [[anfang, pts[0][2]], [ende, pts[pts.length - 1][2]]]) {
       if (!linie) continue;
       for (const cls of ['map__xwalk-board-casing', 'map__xwalk-board']) {
