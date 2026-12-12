@@ -1299,7 +1299,7 @@ Website nach `public/assets/icons/`:
 | `favicon.svg`, `favicon-32.png` | Browser-Tab (das PNG für Browser ohne SVG-Favicons) |
 | `apple-touch-icon.png` | iPhone-Home-Bildschirm — randlos, iOS rundet selbst |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Web-App-Manifest; „maskable" randlos für Android |
-| `badge-96.png` | Benachrichtigung in der Android-Statusleiste: nur der weiße Umriss, Scheibe und Lichter durchsichtig — ein farbiges Logo würde dort ein Klecks |
+| `badge-96.png` | Benachrichtigung in der Android-Statusleiste: nur der weiße Umriss, Scheibe und Lichter durchsichtig — aus eigener Vorlage `icon-badge.svg`, weil Lichtkegel und Schein des farbigen Logos dort ein Klecks würden |
 
 Eingebunden sind sie relativ, das Tool läuft in jedem Unterordner. Nach einer
 Änderung an den SVGs: `app/scripts/make-icons.sh`, dann `public/assets/icons/`
