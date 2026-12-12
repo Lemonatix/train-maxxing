@@ -287,7 +287,7 @@ export const api = {
       from: from || '', to: to || '',
       // Mit EVA-Nummer kommt an deutschen Bahnhöfen der Zustand der Aufzüge
       // und Rolltreppen von der DB dazu (FaSta).
-      eva: /^\d{7}$/.test(String(eva || '')) ? String(eva) : '',
+      eva: /^\d{6,7}$/.test(String(eva || '')) ? String(eva) : '',
       // Prüfmodus für die gezeichneten Laufwege (?wegpruefung in der
       // Adresse): dann kommen auch noch nicht abgenommene Wege mit.
       review: reviewWalks() ? '1' : '',
