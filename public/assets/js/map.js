@@ -590,6 +590,9 @@ function stopsOf(journey) {
 // ---------------------------------------------------------------------------
 
 export class RouteMap {
+  /** Für eindeutige Verlaufs-IDs der Treppenstücke. */
+  static gradZaehler = 0;
+
   /**
    * @param {HTMLElement} container
    * @param {{mode?: 'routes'|'works'|'station'}} [opts]
@@ -1533,24 +1536,37 @@ export class RouteMap {
       this.renderAcrossArrow(g, toPx, aufEbene);
       return;
     }
-    // In Stücke je Ebene teilen: jedes Stück eine Linie.
-    const stuecke = [];
-    for (let i = 1; i < pts.length; i++) {
-      const lv = pts[i - 1][2];
-      const letztes = stuecke[stuecke.length - 1];
-      if (letztes && letztes.lv === lv) letztes.pts.push(pts[i]);
-      else stuecke.push({ lv, pts: [pts[i - 1], pts[i]] });
+    // In Stücke je Ebene teilen: jedes Stück eine Linie. Dazwischen die
+    // Übergänge (Treppe, Rolltreppe, Aufzug) - die bekommen einen
+    // Farbverlauf: kräftig am Ende auf der gezeigten Ebene, blass am anderen.
+    // So sieht man, dass es dort in die andere Etage geht.
+    const laeufe = [];
+    for (const p of pts) {
+      const letzter = laeufe[laeufe.length - 1];
+      if (letzter && letzter.lv === p[2]) letzter.pts.push(p);
+      else laeufe.push({ lv: p[2], pts: [p] });
+    }
+    const stuecke = laeufe.filter((l) => l.pts.length >= 2);
+    const uebergaenge = [];
+    for (let k = 1; k < laeufe.length; k++) {
+      const a = laeufe[k - 1].pts[laeufe[k - 1].pts.length - 1];
+      const b = laeufe[k].pts[0];
+      uebergaenge.push({ a, b });
     }
     // DAS STÜCK AM BAHNSTEIG: vom Gleispunkt bis zum Anfang des Wegs und vom
     // Ende bis zum Gleispunkt. Wie lang es ist, hängt am Wagen - deshalb
     // eine Spur blasser, aber da, sonst hängen Weg und Gleise lose im Bild.
+    // Mit Knick (walk.elbows): erst am Bahnsteig entlang, dann hinüber.
     const rolle = Object.fromEntries(this.gleispunkte().filter((gl) => gl.rolle).map((gl) => [gl.rolle, gl.pos]));
-    for (const [pos, p] of [[rolle['is-from'], pts[0]], [rolle['is-to'], pts[pts.length - 1]]]) {
-      if (!pos) continue;
+    const knick = walk.elbows || {};
+    const anfang = rolle['is-from'] ? [rolle['is-from'], ...(knick.from ? [knick.from] : []), pts[0]] : null;
+    const ende = rolle['is-to'] ? [pts[pts.length - 1], ...(knick.to ? [knick.to] : []), rolle['is-to']] : null;
+    for (const [linie, lv] of [[anfang, pts[0][2]], [ende, pts[pts.length - 1][2]]]) {
+      if (!linie) continue;
       for (const cls of ['map__xwalk-board-casing', 'map__xwalk-board']) {
         const pl = document.createElementNS(NS, 'polyline');
-        pl.setAttribute('points', [pos, p].map((q) => toPx([q[0], q[1]]).map((v) => v.toFixed(1)).join(',')).join(' '));
-        pl.setAttribute('class', cls + (aufEbene(p[2]) ? '' : ' is-other-level'));
+        pl.setAttribute('points', linie.map((q) => toPx([q[0], q[1]]).map((v) => v.toFixed(1)).join(',')).join(' '));
+        pl.setAttribute('class', cls + (aufEbene(lv) ? '' : ' is-other-level'));
         g.append(pl);
       }
     }
@@ -1564,12 +1580,46 @@ export class RouteMap {
         g.append(pl);
       }
     }
+    const defs = document.createElementNS(NS, 'defs');
+    g.append(defs);
+    for (const { a, b } of uebergaenge) {
+      const [x0, y0] = toPx([a[0], a[1]]);
+      const [x1, y1] = toPx([b[0], b[1]]);
+      const id = `xwalk-grad-${++RouteMap.gradZaehler}`;
+      const grad = document.createElementNS(NS, 'linearGradient');
+      grad.setAttribute('id', id);
+      grad.setAttribute('gradientUnits', 'userSpaceOnUse');
+      grad.setAttribute('x1', x0.toFixed(1)); grad.setAttribute('y1', y0.toFixed(1));
+      grad.setAttribute('x2', x1.toFixed(1)); grad.setAttribute('y2', y1.toFixed(1));
+      for (const [off, lv] of [['0', a[2]], ['1', b[2]]]) {
+        const st = document.createElementNS(NS, 'stop');
+        st.setAttribute('offset', off);
+        st.setAttribute('class', 'map__xwalk-stop');
+        st.setAttribute('stop-opacity', aufEbene(lv) ? '1' : '0.25');
+        grad.append(st);
+      }
+      defs.append(grad);
+      const pfad = `${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+      const casing = document.createElementNS(NS, 'polyline');
+      casing.setAttribute('points', pfad);
+      casing.setAttribute('class', 'map__xwalk-casing' + (aufEbene(a[2]) || aufEbene(b[2]) ? '' : ' is-other-level'));
+      g.append(casing);
+      const pl = document.createElementNS(NS, 'polyline');
+      pl.setAttribute('points', pfad);
+      pl.setAttribute('class', 'map__xwalk is-level-change');
+      // Inline, sonst gewinnt die gelbe Linienfarbe aus dem Stylesheet.
+      pl.style.stroke = `url(#${id})`;
+      g.append(pl);
+    }
     // Pfeile über den ganzen Weg, die Stücke am Bahnsteig eingeschlossen -
     // die sind oft der längste Teil (München Hbf: Gleis 6 bis zum Querbahnsteig).
     const ganz = [];
-    if (rolle['is-from']) ganz.push({ lv: pts[0][2], pts: [rolle['is-from'], pts[0]] });
-    ganz.push(...stuecke);
-    if (rolle['is-to']) ganz.push({ lv: pts[pts.length - 1][2], pts: [pts[pts.length - 1], rolle['is-to']] });
+    if (anfang) ganz.push({ lv: pts[0][2], pts: anfang });
+    for (let k = 0; k < laeufe.length; k++) {
+      if (k > 0) ganz.push({ lv: uebergaenge[k - 1].b[2], pts: [uebergaenge[k - 1].a, uebergaenge[k - 1].b] });
+      if (laeufe[k].pts.length >= 2) ganz.push(laeufe[k]);
+    }
+    if (ende) ganz.push({ lv: pts[pts.length - 1][2], pts: ende });
     this.renderWalkArrows(g, ganz, toPx, aufEbene);
   }
 
