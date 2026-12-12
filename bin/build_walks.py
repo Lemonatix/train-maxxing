@@ -2,7 +2,13 @@
 Wegenetz eines Bahnhofs für den Umstiegsplan (lib/StationWalks.php), aus
 den Fußwegen, Treppen und Rolltreppen in OpenStreetMap.
 
-    python3 bin/build_walks.py <overpass.json> <EVA> "<Name>" [--neu]
+    python3 bin/build_walks.py <overpass.json> <EVA> "<Name>" [--neu] [--gleis <Gleis>=<w|r><id>,… …]
+
+--gleis ordnet Gleise von Hand Bahnsteigen zu (w = Weg, r = Relation in
+OSM), statt sie aus ref/local_ref zu lesen. Für U-Bahn und S-Bahn tief, wo
+OSM eigene Nummern trägt ("51", "81") und ein Gleis mehrere Bahnsteige hat
+(spanische Lösung am Marienplatz). Ohne platforms/<EVA>.json steht der
+Gleispunkt dann in der Mitte der Bahnsteige.
 
 <overpass.json> ist die Antwort von Overpass auf diese Abfrage (R = 450 m
 um den Bahnhof, `out body geom`, damit die Wege ihre Knotennummern tragen):
@@ -33,6 +39,15 @@ from collections import defaultdict
 
 import os
 HBF, EVA, NAME = sys.argv[1:4]
+# --gleis 1=r4462518,r4462516 U-Nord=w251869205
+VON_HAND = {}
+for i, a in enumerate(sys.argv):
+    if a == '--gleis':
+        for spec in sys.argv[i + 1:]:
+            if spec.startswith('--') or '=' not in spec:
+                break
+            g, ids = spec.split('=', 1)
+            VON_HAND[g] = [(x[0], int(x[1:])) for x in ids.split(',') if x]
 _root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'api', 'data')
 PLAT = os.path.join(_root, 'platforms', f'{EVA}.json')
 OUT = os.path.join(_root, 'walks', f'{EVA}.json')
@@ -44,7 +59,9 @@ if os.path.exists(OUT) and '--neu' not in sys.argv:
     if any(e.get('reviewed') for e in alt.get('edges', [])):
         sys.exit(f'{OUT} ist schon abgenommen. Mit --neu trotzdem neu rechnen (alles wieder ungeprüft).')
 d = json.load(open(HBF))
-st = json.load(open(PLAT))
+st = json.load(open(PLAT)) if os.path.exists(PLAT) else {'trackPoints': {}}
+if not os.path.exists(PLAT) and not VON_HAND:
+    sys.exit(f'{PLAT} fehlt (bin/build_platforms.php) - oder die Gleise mit --gleis zuordnen.')
 
 def lv_list(t):
     v = t.get('level')
@@ -179,9 +196,24 @@ for r in d['elements']:
             knoten.extend(weg_nach_id[m['ref']]['nodes'])
     if knoten:
         plat_ways.append({'id': r['id'], 'tags': r['tags'], 'nodes': knoten})
+# VON HAND: genau die genannten Bahnsteige, mit den genannten Gleisen.
+if VON_HAND:
+    rel_nach_id = {r['id']: r for r in d['elements'] if r['type'] == 'relation'}
+    plat_ways = []
+    for g, refs in VON_HAND.items():
+        for typ, oid in refs:
+            if typ == 'w':
+                w = weg_nach_id[oid]
+                plat_ways.append({'id': oid, 'tags': {**w.get('tags', {}), '_gleis': g}, 'nodes': w['nodes']})
+            else:
+                r = rel_nach_id[oid]
+                kn = [n for m in r.get('members', []) if m['type'] == 'way' and m['ref'] in weg_nach_id
+                      for n in weg_nach_id[m['ref']]['nodes']]
+                plat_ways.append({'id': oid, 'tags': {**r.get('tags', {}), '_gleis': g}, 'nodes': kn})
+    gesehen = {}
 for w in plat_ways:
     t = w['tags']
-    trs = tracks_of(t)
+    trs = [t['_gleis']] if '_gleis' in t else tracks_of(t)
     lv = (lv_list(t) or [0.0])[0]
     anschluss = [n for n in w["nodes"] if key(n, lv) in adj_nodes.get(str(n), set())]
     for tr in trs:
@@ -189,8 +221,19 @@ for w in plat_ways:
         if not p:
             p = (sum(pos[n][0] for n in w['nodes']) / len(w['nodes']), sum(pos[n][1] for n in w['nodes']) / len(w['nodes']))
         tid = f'G{tr}'
-        pos[tid] = tuple(p)
-        tracks[tr] = key(tid, lv)
+        if VON_HAND and tr in tracks:
+            # Zweiter Bahnsteig desselben Gleises: derselbe Gleisknoten.
+            # Liegt er auf einer anderen Ebene, bekommt er dort einen
+            # eigenen Knoten - über die Ebenen hinweg steigt niemand aus.
+            if key(tid, lv) != tracks[tr]:
+                pos[tid + 'b'] = tuple(p)
+                for n in set(anschluss):
+                    edges.append((key(tid + 'b', lv), key(n, lv), 'board', [], f'platform:{w["id"]}'))
+                gesehen.setdefault(tr, []).append(key(tid + 'b', lv))
+                continue
+        else:
+            pos[tid] = tuple(p)
+            tracks[tr] = key(tid, lv)
         # EINSTIEG, nicht Weg: wo man am Bahnsteig steht, hängt am Wagen.
         # Der Weg beginnt am Anschluss - in der Kopfhalle am Bahnsteigkopf.
         for n in set(anschluss):
