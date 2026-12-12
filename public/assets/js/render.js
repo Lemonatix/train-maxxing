@@ -2309,7 +2309,6 @@ function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = nu
     line.append(el('span', 'xfer__level', ' Dazu ein Ebenenwechsel.'));
   }
   out.push(line);
-  if (schritte) out.push(schritte);
 
   // EINE KARTE, keine Skizze.
   //
@@ -2320,6 +2319,8 @@ function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = nu
   // und ein Umschalter für die Ebene.
   const mapEl = el('div', 'map xfer__map');
   out.push(mapEl);
+  // Der Weg in Schritten unter der Karte: erst das Bild, dann zum Nachlesen.
+  if (schritte) out.push(schritte);
 
   // Erst anhängen, dann bauen: die Karte misst ihren Kasten aus, und der ist
   // außerhalb des Dokuments null Pixel groß.
