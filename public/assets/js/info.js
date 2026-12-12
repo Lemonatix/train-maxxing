@@ -25,6 +25,7 @@ const ABSCHNITTE = [
     'Die Umsteigezeit minus den Weg ist der Puffer. Den Weg von Gleis zu Gleis kennt das Wegenetz des Bahnhofs (DELFI) für rund 3000 Bahnhöfe, nach deinem Gehtempo; sonst zählen pauschal zwei Minuten. Mit Tageswerten zählt, an wie vielen der letzten Tage der ankommende Zug weniger als diesen Puffer zu spät war.',
     'Ohne Tageswerte: Verspätungen fallen grob exponentiell ab – aus der Pünktlichkeitsquote folgt, wie oft der Puffer nicht reicht.',
     'An deutschen Bahnhöfen zählt die Ankunftsverspätung des Zuges an genau diesem Bahnhof an den letzten 14 Tagen (DB-Archiv) – ein Zug kann unterwegs aufholen. Sonst die Verspätung an seinem Ziel. Eine Schätzung, keine Vorhersage.',
+    '„Klappt zu X %“ an der Verbindung fasst alles zusammen: die Chance, dass jeder Anschluss hält und kein Zug ausfällt (Ausfälle laut Archiv der letzten Tage). Umstiege auf Busse und Bahnen im Takt zählen nicht – dort wartet man nur kurz. Gestrichelt heißt geschätzt: zu einem Zubringer gibt es noch keine Statistik. Ob man pünktlich ankommt, steht daneben als eigene Zahl.',
   ]],
   ['echtzeit', 'Echtzeit und Verspätung', [
     'In Deutschland erzeugt die DB die Echtzeit, in Österreich die ÖBB, in der Schweiz die SBB. Widersprechen sich die Quellen, gelten außerhalb von Österreich und der Schweiz die Zeiten der DB.',
