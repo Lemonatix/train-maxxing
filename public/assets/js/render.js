@@ -376,8 +376,13 @@ export function platformLabel(className, nr) {
 }
 
 function platformPill(leg, ort) {
-  const pill = platformLabel('leg__platform', platformText(leg, ort.platform, ort));
-  if (ort.platformSource === 'archiv') {
+  // Gleiswechsel laut Echtzeit: das neue Gleis, hervorgehoben, das alte im Tooltip.
+  const neu = ort.platformReal && String(ort.platformReal) !== String(ort.platform || '') ? ort.platformReal : null;
+  const pill = platformLabel('leg__platform', platformText(leg, neu || ort.platform, ort));
+  if (neu) {
+    pill.classList.add('is-changed');
+    pill.title = ort.platform ? `Gleiswechsel: jetzt Gleis ${neu} statt ${ort.platform}` : `Gleis ${neu} laut Echtzeit`;
+  } else if (ort.platformSource === 'archiv') {
     pill.classList.add('is-planned');
     pill.title = 'Gleis laut Fahrplan der letzten Tage - die Auskunft nennt gerade keines. Vor Ort prüfen.';
   } else if (ort.platformSource === 'delfi') {
@@ -1745,8 +1750,9 @@ function renderTransferPlan(journey, leg, actions) {
   // Das Gleis einer U-Bahn ist kein DB-Gleis: "1" hieße am Hbf das
   // oberirdische Gleis 1. Den Bahnsteig sucht der Server über Linie und
   // Richtung (StationWalks::trackFor).
-  const from = ubahn(prev) ? '' : prev.to?.platform || '';
-  const to = ubahn(leg) ? '' : leg.from?.platform || '';
+  // Bei einem Gleiswechsel zählt das neue Gleis.
+  const from = ubahn(prev) ? '' : prev.to?.platformReal || prev.to?.platform || '';
+  const to = ubahn(leg) ? '' : leg.from?.platformReal || leg.from?.platform || '';
   const punkt = (s) => (s && s.lat != null && s.lon != null ? `${Number(s.lat).toFixed(5)},${Number(s.lon).toFixed(5)}` : '');
   const linie = (l) => String(l.line || l.name || '').replace(/\s+/g, '').toUpperCase();
   const extra = {};
@@ -1759,6 +1765,15 @@ function renderTransferPlan(journey, leg, actions) {
     const st = leg.stops || [];
     extra.toLine = linie(leg);
     extra.toToward = punkt(st.length >= 2 ? st[1] : leg.to);
+  }
+  // Woher der ankommende Zug kommt und wohin der abfahrende fährt - daraus
+  // rechnet der Server, ob der Weg vorne oder hinten im Zug anfängt.
+  {
+    const st = prev.stops || [];
+    const vor = st.length >= 2 ? st[st.length - 2] : prev.from;
+    const nach = (leg.stops || []).length >= 2 ? leg.stops[1] : leg.to;
+    if (punkt(vor)) extra.fromPrev = punkt(vor);
+    if (punkt(nach)) extra.toNext = punkt(nach);
   }
   // Das Wegenetz hängt an der DB-Nummer des Bahnhofs. Die U-Bahn-Haltestelle
   // hat eine andere (624637 in München) - dann gilt die des Zuges davor.
@@ -1808,8 +1823,11 @@ function renderTransferPlan(journey, leg, actions) {
         const nochmal = !!res?.error;
         if (!nochmal || versuch === VERSUCHE) {
           geladen = !nochmal;
-          body.replaceChildren();
-          body.append(...transferPlanBody(res, from, to, leg.from?.name));
+          const zeichnen = (ohne) => {
+            res._ohneTreppen = ohne;
+            body.replaceChildren(...transferPlanBody(res, from, to, leg.from?.name, zeichnen));
+          };
+          zeichnen(Boolean(res?._ohneTreppen));
           return;
         }
 
@@ -2112,7 +2130,44 @@ export function walkMinutes(walk, pace = walkPace) {
   return Math.max(1, Math.ceil(((walk.meters || 0) / t.mps + wechsel) / 60));
 }
 
-function transferPlanBody(res, fromTrack, toTrack, stationName) {
+/**
+ * DER WEG IN WORTEN, wie bei der SBB über der Karte: kurze Schritte statt
+ * eines Satzes. "Aussteigen eher vorne → am Bahnsteig zur Treppe → Treppe
+ * runter → 85 m durch die Unterführung → Treppe hoch zu Gleis 10".
+ *
+ * @param {{steps?: object[]}} walk  StationWalks::route()
+ * @param {?{from?: string, to?: string}} teile  vorne/mitte/hinten
+ */
+function walkSteps(walk, teile, fromTrack, toTrack) {
+  const ol = el('ol', 'xfer__steps');
+  const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug' };
+  const ebene = (lv) => (lv < 0 ? 'durch die Unterführung' : lv > 0 ? 'über die Passage' : 'auf Gleisebene');
+  const TEIL = { vorne: 'im vorderen Zugteil', mitte: 'in der Zugmitte', hinten: 'im hinteren Zugteil' };
+  const zeilen = [];
+  if (teile?.from && TEIL[teile.from]) zeilen.push(`Aussteigen am besten ${TEIL[teile.from]} – dort ist der Abgang`);
+  const st = walk.steps || [];
+  st.forEach((x, i) => {
+    if (x.kind === 'walk') {
+      // Das erste und letzte Stück liegt am Bahnsteig; wie lang es ist,
+      // hängt am Wagen - darum ohne Meter.
+      if (i === 0 || i === st.length - 1) return;
+      if (x.m >= 10) zeilen.push(`ca. ${x.m} m ${ebene(x.level)}`);
+      return;
+    }
+    const wohin = x.to > x.from ? 'hoch' : 'runter';
+    const letzter = !st.slice(i + 1).some((y) => y.kind !== 'walk');
+    zeilen.push(`${NAMEN[x.kind] || 'Treppe'} ${wohin}${letzter && toTrack ? ` zu Gleis ${toTrack}` : ''}`);
+  });
+  if (teile?.to && TEIL[teile.to]) zeilen.push(`Der Aufgang liegt ${TEIL[teile.to]} des Anschlusszugs`);
+  const wrap = el('div', 'xfer__route');
+  for (const z of zeilen) ol.append(el('li', null, z));
+  if (zeilen.length) wrap.append(ol);
+  return wrap;
+}
+
+function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = null) {
+  // "Ohne Treppen" gewählt: derselbe Plan mit dem Weg über die Aufzüge.
+  if (res?._ohneTreppen && res.walkStepFree) res = { ...res, walk: res.walkStepFree, trainParts: res.trainPartsStepFree };
   const platforms = res?.platforms || [];
   // Der Server nimmt Sektoren weg ("7AB" -> "7"), wo es das Gleis nur ohne
   // gibt - sonst fände sich hier kein Bahnsteig und nichts würde markiert.
@@ -2183,11 +2238,26 @@ function transferPlanBody(res, fromTrack, toTrack, stationName) {
   // abgenommenem Wegenetz (StationWalks.php). Sonst bleibt es bei der Lage
   // der beiden Bahnsteige, siehe oben.
   const walk = res?.walk;
+  let schritte = null;
   if (walk && !res?.samePlatform) {
     const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug' };
     const wechsel = (walk.changes || []).map((c) => `${NAMEN[c.kind] || 'Treppe'} ${c.to > c.from ? 'hoch' : 'runter'}`);
-    line.textContent = `Etwa ${walk.meters} m zu Fuß, gut ${walkMinutes(walk)} min bei ${WALK_PACES[walkPace].label} ab dem Bahnsteigzugang`
-      + (wechsel.length ? ` · ${wechsel.join(', ')}` : '') + ' — der Weg ist eingezeichnet.';
+    line.textContent = `Etwa ${walk.meters} m zu Fuß, gut ${walkMinutes(walk)} min bei ${WALK_PACES[walkPace].label}`
+      + (wechsel.length ? ` · ${wechsel.join(', ')}` : '');
+    schritte = walkSteps(walk, res.trainParts, fromTrack, toTrack);
+    // OHNE TREPPEN umschalten - wie bei der SBB als Variante, nicht als
+    // eigene Suche. Nur, wenn es den Weg über Aufzüge auch gibt.
+    if (res.walkStepFree && neuZeichnen) {
+      const btn = el('button', 'xfer__stepfree' + (res._ohneTreppen ? ' is-active' : ''),
+        res._ohneTreppen ? '♿ Ohne Treppen · zurück zum kürzesten Weg' : `♿ Ohne Treppen: ${res.walkStepFree.meters} m über Aufzüge`);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(Boolean(res._ohneTreppen)));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        neuZeichnen(!res._ohneTreppen);
+      });
+      schritte.append(btn);
+    }
     if (!walk.reviewed) {
       line.append(el('span', 'xfer__level', ' Prüfmodus: dieser Weg ist noch nicht abgenommen.'));
     } else if (walk.trial) {
@@ -2214,6 +2284,7 @@ function transferPlanBody(res, fromTrack, toTrack, stationName) {
     line.append(el('span', 'xfer__level', ' Dazu ein Ebenenwechsel.'));
   }
   out.push(line);
+  if (schritte) out.push(schritte);
 
   // EINE KARTE, keine Skizze.
   //
@@ -2284,18 +2355,27 @@ function transferPlanBody(res, fromTrack, toTrack, stationName) {
       item('is-escalator', '➔', 'Rolltreppe, Pfeil = Fahrtrichtung'),
       item('is-elevator', '⇅', 'Aufzug'),
       ...(res?.facilitySource === 'db' ? [item('is-broken', '✕', 'außer Betrieb (DB)')] : []),
-      el('span', 'xfer__legend-note', 'Die Zahl daneben: die Ebene, zu der es führt.'),
     );
     out.push(leg);
   }
 
-  out.push(el('p', 'xfer__source',
-    (res?.connectors || []).length > 0
-      ? 'Bahnhofsplan aus OpenStreetMap: Bahnsteige, Treppen, Rolltreppen und Aufzüge. '
-        + (res?.facilitySource === 'db' ? 'Ob Aufzüge und Rolltreppen gehen, meldet die DB (FaSta). ' : '')
-        + 'Ein berechneter Laufweg ist es nicht — die Gänge dazwischen sind in OSM zu lückenhaft.'
-      : 'Bahnhofsplan aus OpenStreetMap. Gezeigt ist die Lage der Bahnsteige, nicht '
-        + 'der Weg dorthin — den findet man im Bahnhof besser als jede Karte.'));
+  // Woher der Plan kommt, zugeklappt unter "ⓘ Infos" - vorher ein Absatz
+  // unter jeder Karte.
+  const info = el('details', 'xfer__info');
+  const kopf = el('summary', null, 'ⓘ Infos');
+  kopf.addEventListener('click', (e) => e.stopPropagation());
+  const zeilen = [];
+  if ((res?.connectors || []).length > 0) zeilen.push('Die Zahl neben Treppe, Rolltreppe und Aufzug: die Ebene, zu der sie führt.');
+  if (res?.walk?.points?.length >= 2) {
+    zeilen.push('Der gelbe Weg kommt aus einem von Hand gezeichneten und geprüften Wegenetz des Bahnhofs (auf Basis von OpenStreetMap). '
+      + 'Das blasse Stück am Bahnsteig hängt davon ab, wo dein Wagen hält. Treppen und Rolltreppen verlaufen farblich zur anderen Ebene.');
+  }
+  zeilen.push((res?.connectors || []).length > 0
+    ? 'Bahnhofsplan aus OpenStreetMap: Bahnsteige, Treppen, Rolltreppen und Aufzüge. '
+      + (res?.facilitySource === 'db' ? 'Ob Aufzüge und Rolltreppen gehen, meldet die DB (FaSta).' : '')
+    : 'Bahnhofsplan aus OpenStreetMap. Gezeigt ist die Lage der Bahnsteige, nicht der Weg dorthin.');
+  info.append(kopf, ...zeilen.map((t) => el('p', 'xfer__source', t)));
+  out.push(info);
   return out;
 }
 
@@ -3150,7 +3230,7 @@ function renderLegs(journey, entry, state, actions) {
     const line1 = el('div', 'leg__line');
     appendLegTime(line1, leg.departure, leg.departureReal, journey.departure);
     line1.append(el('span', 'leg__station', leg.from?.name || '?'));
-    if (leg.from?.platform) line1.append(platformPill(leg, leg.from));
+    if (leg.from?.platform || leg.from?.platformReal) line1.append(platformPill(leg, leg.from));
     row.append(line1);
     row.append(...zugang(leg, 'from'));
 
@@ -3234,7 +3314,7 @@ function renderLegs(journey, entry, state, actions) {
     // Flucht mit dem Gleis am Einstieg.
     const seite = exitSideBadge(leg.to);
     if (seite) line2.append(seite);
-    if (leg.to?.platform) line2.append(platformPill(leg, leg.to));
+    if (leg.to?.platform || leg.to?.platformReal) line2.append(platformPill(leg, leg.to));
     row.append(line2);
     row.append(...zugang(leg, 'to'));
 
