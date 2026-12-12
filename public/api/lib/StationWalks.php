@@ -72,7 +72,7 @@ final class StationWalks
      * @param bool $review auch Wege mit nicht abgenommenen Abschnitten
      * @return ?array{points: array, meters: int, minutes: int, changes: array, reviewed: bool}
      */
-    public function route(string $from, string $to, bool $review = false): ?array
+    public function route(string $from, string $to, bool $review = false, bool $stepFree = false): ?array
     {
         $tracks = $this->data['tracks'] ?? [];
         $a = $tracks[$from] ?? null;
@@ -86,6 +86,10 @@ final class StationWalks
         $nachbarn = [];
         foreach ($this->data['edges'] as $i => $e) {
             if (!$review && empty($e['reviewed'])) {
+                continue;
+            }
+            // OHNE TREPPEN: nur Aufzüge (und ebene Wege) wechseln die Ebene.
+            if ($stepFree && in_array($e['kind'] ?? 'walk', ['steps', 'escalator'], true)) {
                 continue;
             }
             $s = $this->seconds($e);
@@ -131,6 +135,9 @@ final class StationWalks
         $punkte = [];
         $meter = 0.0;
         $wechsel = [];
+        // DIE SCHRITTE in Worten: gehen (Meter, Ebene) und Ebenenwechsel,
+        // in Reihenfolge - für "Treppe runter → 60 m Unterführung → ...".
+        $schritte = [];
         $alleGeprueft = true;
         $probe = false;
         foreach ($kette as [$u, $i, $rueck]) {
@@ -160,9 +167,19 @@ final class StationWalks
                 $punkte[] = [(float) $p[0], (float) $p[1], $von[2]];
             }
             $punkte[] = [(float) $nach[0], (float) $nach[1], $nach[2]];
-            $meter += $this->length($e);
+            $laenge = $this->length($e);
+            $meter += $laenge;
             if (($e['kind'] ?? 'walk') !== 'walk' && $von[2] !== $nach[2]) {
                 $wechsel[] = ['kind' => $e['kind'], 'from' => $von[2], 'to' => $nach[2]];
+                $schritte[] = ['kind' => $e['kind'], 'from' => $von[2], 'to' => $nach[2]];
+            } else {
+                // Gehen auf einer Ebene: an den vorigen Gehschritt anhängen.
+                $letzter = count($schritte) - 1;
+                if ($letzter >= 0 && $schritte[$letzter]['kind'] === 'walk') {
+                    $schritte[$letzter]['m'] += $laenge;
+                } else {
+                    $schritte[] = ['kind' => 'walk', 'level' => $nach[2], 'm' => $laenge];
+                }
             }
         }
         // Nur Einstiegskanten: dieselbe Bahnsteigkante, kein Weg.
@@ -170,7 +187,18 @@ final class StationWalks
             return null;
         }
         return [
+            // Der Knick am Bahnsteig: vom Gleispunkt erst entlang des
+            // Bahnsteigs bis auf Höhe des Wegs, dann hinüber - wie bei der
+            // SBB. Vorher ging eine schräge Gerade quer über den Bahnsteig,
+            // in Mannheim (Gleis 2/3 an einer Insel) sah das aus wie ein
+            // Haken zu Gleis 3.
+            'elbows'   => [
+                'from' => $this->elbow($a, $punkte[0]),
+                'to'   => $this->elbow($b, $punkte[count($punkte) - 1]),
+            ],
             'points'   => self::smooth($punkte),
+            'steps'    => array_map(static fn($x) => isset($x['m']) ? ['m' => (int) round($x['m'] / 5) * 5] + $x : $x, $schritte),
+            'stepFree' => $stepFree,
             'meters'   => (int) round($meter / 10) * 10,
             'minutes'  => max(1, (int) ceil($dist[$b] / 60)),
             'changes'  => $wechsel,
@@ -313,6 +341,115 @@ final class StationWalks
     public function raw(): array
     {
         return $this->data;
+    }
+
+    /**
+     * Der Punkt auf der Bahnsteigachse durch den Gleispunkt, auf Höhe von
+     * $ziel - oder null, wenn der Knick nichts bringt. Die Achse ergibt sich
+     * aus den Einstiegspunkten des Gleises: die zwei, die am weitesten
+     * auseinanderliegen, spannen den Bahnsteig auf.
+     *
+     * @param array{0:float,1:float,2:mixed} $ziel
+     * @return ?array{0:float,1:float,2:mixed}
+     */
+    private function elbow(string $gleis, array $ziel): ?array
+    {
+        $g = $this->data['nodes'][$gleis] ?? null;
+        if ($g === null) {
+            return null;
+        }
+        $nah = [];
+        foreach ($this->data['edges'] as $e) {
+            if (($e['kind'] ?? '') === 'board' && ($e['a'] === $gleis || $e['b'] === $gleis)) {
+                $nah[] = $this->data['nodes'][$e['a'] === $gleis ? $e['b'] : $e['a']];
+            }
+        }
+        if (count($nah) < 2) {
+            return null;
+        }
+        $kx = cos(deg2rad((float) $g[0]));
+        $xy = static fn($p): array => [((float) $p[1] - (float) $g[1]) * 111320 * $kx, ((float) $p[0] - (float) $g[0]) * 111320];
+        $best = 0.0;
+        $achse = null;
+        foreach ($nah as $i => $p) {
+            foreach (array_slice($nah, $i + 1) as $q) {
+                [$px, $py] = $xy($p);
+                [$qx, $qy] = $xy($q);
+                $d = hypot($qx - $px, $qy - $py);
+                if ($d > $best) {
+                    $best = $d;
+                    $achse = [($qx - $px) / $d, ($qy - $py) / $d];
+                }
+            }
+        }
+        if ($achse === null || $best < 20) {
+            return null;
+        }
+        [$sx, $sy] = $xy($ziel);
+        $t = $sx * $achse[0] + $sy * $achse[1];
+        [$ex, $ey] = [$t * $achse[0], $t * $achse[1]];
+        // Unter drei Metern lohnt kein Knick.
+        if (hypot($ex, $ey) < 3 || hypot($sx - $ex, $sy - $ey) < 3) {
+            return null;
+        }
+        return [(float) $g[0] + $ey / 111320, (float) $g[1] + $ex / (111320 * $kx), $ziel[2]];
+    }
+
+    /**
+     * Wo im Zug liegt der Weg? "vorne", "mitte" oder "hinten" - gemessen
+     * entlang des Bahnsteigs, bezogen auf die Fahrtrichtung. $richtung ist
+     * ein Punkt in Fahrtrichtung (beim Ankommen: der Halt davor, dann mit
+     * $herkunft = true, denn der Zug fährt von dort weg).
+     *
+     * @param array{0:float,1:float} $punkt  wo der Weg den Bahnsteig verlässt
+     * @param array{0:float,1:float} $richtung
+     */
+    public function trainPart(string $track, array $punkt, array $richtung, bool $herkunft): ?string
+    {
+        $gleis = $this->data['tracks'][$track] ?? null;
+        $g = $gleis === null ? null : ($this->data['nodes'][$gleis] ?? null);
+        if ($g === null) {
+            return null;
+        }
+        $nah = [];
+        foreach ($this->data['edges'] as $e) {
+            if (($e['kind'] ?? '') === 'board' && ($e['a'] === $gleis || $e['b'] === $gleis)) {
+                $nah[] = $this->data['nodes'][$e['a'] === $gleis ? $e['b'] : $e['a']];
+            }
+        }
+        if (count($nah) < 2) {
+            return null;
+        }
+        $kx = cos(deg2rad((float) $g[0]));
+        $xy = static fn($p): array => [((float) $p[1] - (float) $g[1]) * 111320 * $kx, ((float) $p[0] - (float) $g[0]) * 111320];
+        // Achse: die zwei Einstiegspunkte, die am weitesten auseinanderliegen.
+        $best = 0.0;
+        $u = null;
+        foreach ($nah as $i => $p) {
+            foreach (array_slice($nah, $i + 1) as $q) {
+                [$px, $py] = $xy($p);
+                [$qx, $qy] = $xy($q);
+                $d = hypot($qx - $px, $qy - $py);
+                if ($d > $best) {
+                    $best = $d;
+                    $u = [($qx - $px) / $d, ($qy - $py) / $d];
+                }
+            }
+        }
+        if ($u === null || $best < 60) {
+            return null; // kurzer Bahnsteig: vorne/hinten sagt nichts
+        }
+        $t = static fn(array $p) => $p[0] * $u[0] + $p[1] * $u[1];
+        $ts = array_map(static fn($p) => $t($xy($p)), $nah);
+        [$lo, $hi] = [min($ts), max($ts)];
+        $r = ($t($xy($punkt)) - $lo) / max(1.0, $hi - $lo);
+        // Fahrtrichtung entlang der Achse.
+        $fahrt = $t($xy($richtung)) * ($herkunft ? -1 : 1);
+        if (abs($fahrt) < 1) {
+            return null;
+        }
+        $vorn = $fahrt > 0 ? $r : 1 - $r;
+        return $vorn >= 0.62 ? 'vorne' : ($vorn <= 0.38 ? 'hinten' : 'mitte');
     }
 
     private function point(string $id): array
