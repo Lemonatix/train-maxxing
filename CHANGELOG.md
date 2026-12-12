@@ -3,6 +3,9 @@
 ## 1.7 (in Arbeit)
 
 ### Neu
+- **Neues Symbol:** eine Zugfront, die auf einem Gleis aus dem Bild
+  herausfährt, mit Lichtkegeln der Scheinwerfer und Fahrtlinien - in der App,
+  im Browser-Tab, auf dem Home-Bildschirm und in Benachrichtigungen.
 
 - **Einstellungen** hinter dem Zahnrad oben: Normal/Nerd, der Abgleich
   per Code (vorher unten im Reisen-Tab) mit der Liste der Geräte, die ihn
