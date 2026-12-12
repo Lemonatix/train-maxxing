@@ -1284,11 +1284,14 @@ Ziel steht in `index.html` und zeigt standardmäßig auf `/`:
 Liegt das Tool in einem Unterordner einer größeren Seite, trag dort die
 gewünschte Adresse ein.
 
-**Symbol:** train-maxxing hat ein eigenes Symbol — eine Zugfront auf Schienen
-im Farbverlauf der Oberfläche —, dasselbe in Browser-Tab, auf dem
-Home-Bildschirm, in Benachrichtigungen und in der Android-App. Die Vorlagen sind
-zwei SVGs in `app/resources/` (Motiv und Hintergrund, getrennt für Androids
-adaptive Symbole); `app/scripts/make-icons.sh` erzeugt daraus alles, für die
+**Symbol:** train-maxxing hat ein eigenes Symbol — eine Zugfront, die auf
+einem Gleis aus dem Bild herausfährt, die Scheinwerfer werfen Licht darauf,
+links und rechts Fahrtlinien, alles im Farbverlauf der Oberfläche —, dasselbe in
+Browser-Tab, auf dem Home-Bildschirm, in Benachrichtigungen und in der
+Android-App. Die Vorlagen sind SVGs in `app/resources/` (Motiv und Hintergrund
+getrennt für Androids adaptive Symbole, dort auf 72 % verkleinert, damit der
+Launcher nichts abschneidet; `icon-web.svg` mit dem Motiv in voller Größe für
+die Website). `app/scripts/make-icons.sh` erzeugt daraus alles, für die
 Website nach `public/assets/icons/`:
 
 | Datei | wofür |
