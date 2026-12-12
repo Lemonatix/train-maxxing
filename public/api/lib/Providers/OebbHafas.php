@@ -885,6 +885,8 @@ final class OebbHafas
                 'cancelled'     => (bool) ($st['dCncl'] ?? $st['aCncl'] ?? false),
             ];
         }
+        $stops = self::dropStuckPrognosis($stops);
+        $hasRealtime = $hasRealtime && array_filter($stops, static fn($s) => $s['delay'] !== null) !== [];
 
         // Meldungen (Bauarbeiten, Störungen) sind für die Anzeige nützlich —
         // aber nur, wenn sie das auch wirklich sind.
@@ -1191,6 +1193,58 @@ final class OebbHafas
         $liste = $genau;
         usort($liste, static fn (array $a, array $b) => strcmp((string) $a['departure'], (string) $b['departure']));
         return $liste;
+    }
+
+    /**
+     * HÄNGENGEBLIEBENE PROGNOSE verwerfen.
+     *
+     * Fehlt HAFAS die Abfahrtsmeldung eines Zuges, schiebt es die Prognose
+     * immer weiter auf "jetzt": RJX 366 stand am 12.12. in Buchs SG mit
+     * Abfahrt 14:57 (+261) - genau die Uhrzeit der Abfrage -, Sargans
+     * dahinter ohne Echtzeit. Der Zug war längst in Sargans; auf der Karte
+     * stand er in Buchs, und die Verfolgung ab Sargans passte nicht.
+     *
+     * Erkennen lässt es sich so: Der Zug kam pünktlich an, soll aber
+     * mindestens 30 min länger stehen als geplant, die geplante Abfahrt ist
+     * vorbei, und KEIN späterer Halt hat Echtzeit. (Ein echter langer Halt
+     * würde an die nächsten Halte weitergereicht.) Die Prognose liegt dabei
+     * mal auf der Abfragezeit, mal eine halbe Stunde darüber - darauf ist
+     * kein Verlass. Dann zählt die Abfahrt dort als ohne Echtzeit, die
+     * Ankunft bleibt.
+     *
+     * @param array<int,array> $stops
+     * @return array<int,array>
+     */
+    public static function dropStuckPrognosis(array $stops, ?int $now = null): array
+    {
+        $now ??= time();
+        foreach ($stops as $i => $st) {
+            $ab = $st['departureReal'] ?? null;
+            $plan = $st['departure'] ?? null;
+            if ($ab === null || $plan === null) {
+                continue;
+            }
+            $d = (int) round((strtotime((string) $ab) - strtotime((string) $plan)) / 60);
+            $an = isset($st['arrival'], $st['arrivalReal'])
+                ? (int) round((strtotime((string) $st['arrivalReal']) - strtotime((string) $st['arrival'])) / 60)
+                : null;
+            // Pünktlich angekommen, aber 30 min länger stehen als geplant -
+            // und die Abfahrt laut Plan ist schon vorbei.
+            if ($an === null || $d - $an < 30 || strtotime((string) $plan) > $now - 15 * 60) {
+                continue;
+            }
+            $spaeter = array_slice($stops, $i + 1, null, true);
+            // Ein wirklich verspäteter Zug, der gerade abfährt, reicht seine
+            // Verspätung an die nächsten Halte weiter - der bleibt.
+            $weiter = array_filter($spaeter, static fn($s) => ($s['delay'] ?? null) !== null);
+            if ($weiter !== []) {
+                continue;
+            }
+            $stops[$i]['departureReal'] = null;
+            $stops[$i]['delay'] = $an;
+            break;
+        }
+        return $stops;
     }
 
     /**
