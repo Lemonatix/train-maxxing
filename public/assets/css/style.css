@@ -5900,3 +5900,7 @@ details.is-closing > summary::before {
 .trips__next-route { font-size: 1.05rem; font-weight: 600; }
 .trips__next-info { margin: 0.2rem 0 0.6rem; font-size: 0.85rem; color: var(--text-dim); }
 .trips__next-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+/* "Klappt zu 92 %": antippbar, darunter die Einzelteile. */
+.badge--reliab { font: inherit; cursor: pointer; }
+.reliab__detail { margin: 0.25rem 0 0.4rem; font-size: 0.78rem; color: var(--text-dim); }
