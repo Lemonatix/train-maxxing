@@ -33,7 +33,11 @@ Preise, das neue Symbol – kommt mit dem Update.
   Graz, Duisburg und weitere) und wo er die Laufachse überschießt. In
   Stuttgart geht es über den Querbahnsteig statt direkt an den Prellböcken
   entlang. In Salzburg führt der Weg von den Bahnsteigen zur Lokalbahn
-  direkt durch die Unterführung statt 44 m außen herum (in Erprobung). Treppen und Rolltreppen bekommen
+  direkt durch die Unterführung statt 44 m außen herum (in Erprobung).
+  Stimmt die Gleisrichtung in den Kartendaten nicht, lief die „Mitte“ auf
+  langen Bahnsteigen schräg hinüber auf den Nachbarbahnsteig (Karlsruhe
+  8 → 2 über Bahnsteig 3/4, ähnlich in München, Essen und Mainz); dann geht
+  der Weg jetzt direkt über den eigenen Bahnsteig. Treppen und Rolltreppen bekommen
   einen Farbverlauf zur anderen Ebene.
 - **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
   ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
