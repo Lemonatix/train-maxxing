@@ -25,7 +25,10 @@ Preise, das neue Symbol – kommt mit dem Update.
 - **Ohne Treppen:** wo der kürzeste Weg Treppen hat, zeigt ein Knopf den Weg
   über die Aufzüge – mit eigener Karte und eigenen Schritten.
 - **Der Weg läuft erst über die Mitte des Bahnsteigs** und dann hinüber,
-  statt quer über das Nachbargleis oder auf dem Gleis (Mannheim 2 → 4). Treppen und Rolltreppen bekommen
+  statt quer über das Nachbargleis oder auf dem Gleis (Mannheim 2 → 4). Die
+  Mitte richtet sich nach dem Gleis und dem Gleis gegenüber; in Stuttgart
+  (8 → 4) lag sie vorher jenseits von Gleis 4. Liegt auf ihr eine Treppe,
+  geht der Weg daneben vorbei. Treppen und Rolltreppen bekommen
   einen Farbverlauf zur anderen Ebene.
 - **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
   ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
@@ -102,6 +105,10 @@ Preise, das neue Symbol – kommt mit dem Update.
   und danach keine Echtzeit mehr: Solche Prognosen werden jetzt verworfen,
   Karte und Verfolgung rechnen dort nach Fahrplan.
 - **„Vergangen“ klappt nicht mehr zu,** wenn man darin eine alte Reise löscht.
+- **„Wichtig für deine Reisen“ nennt auch die späteren Züge:** Bisher
+  wurden sie erst drei Stunden vor der Abfahrt nachgeladen; bei einer Reise
+  am Abend stand nur, was den ersten Zug betraf. Jetzt alle Züge der
+  Reisen, die in den nächsten zwölf Stunden abfahren.
 - **Balken bei „7 Tage“:** Wo die Suche keine Wochenwerte mitbrachte, stand
   im Reiter „Pünktlichkeit“ bei 7 Tagen nur ein Satz, bei 30 Tagen aber das
   Diagramm. Jetzt gibt es für beide die Balken.
