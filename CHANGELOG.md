@@ -32,7 +32,8 @@ Preise, das neue Symbol – kommt mit dem Update.
   des Wegs – vor Rolltreppen (Mannheim), hinter Treppen (Köln, Aschaffenburg,
   Graz, Duisburg und weitere) und wo er die Laufachse überschießt. In
   Stuttgart geht es über den Querbahnsteig statt direkt an den Prellböcken
-  entlang. Treppen und Rolltreppen bekommen
+  entlang. In Salzburg führt der Weg von den Bahnsteigen zur Lokalbahn
+  direkt durch die Unterführung statt 44 m außen herum (in Erprobung). Treppen und Rolltreppen bekommen
   einen Farbverlauf zur anderen Ebene.
 - **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
   ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
