@@ -11,6 +11,9 @@
 #
 # Das Archiv wird alle sechs Stunden ergänzt; um 07:30 UTC ist der Vortag
 # samt erstem Lauf des neuen Tages da.
+#
+# Dazu die Schweiz: ch/<Tag>.json und ch/stops/<Tag>/ aus den Ist-Daten von
+# opentransportdata.swiss (bin/ch_daily_delays.py), eine CSV je Betriebstag.
 name: DB-Verspätungen
 
 on:
@@ -67,6 +70,24 @@ jobs:
                || { [ "$i" -le 8 ] && python3 code/bin/db_daily_delays.py --stale "$tag" daten; }; then
               python3 code/bin/db_daily_delays.py "$tag" daten || echo "$tag: noch nicht im Archiv"
             fi
+          done
+          # Die Schweiz: Ist-Daten sind am Folgetag fertig und ändern sich
+          # nicht mehr - fehlende Tage reichen.
+          for i in $(seq 1 35); do
+            tag=$(date -u -d "-$i day" +%F)
+            if [ ! -f "daten/ch/$tag.json" ] || [ ! -d "daten/ch/stops/$tag" ]; then
+              python3 code/bin/ch_daily_delays.py "$tag" daten || echo "$tag: keine Schweizer Ist-Daten"
+            fi
+          done
+          grenze=$(date -u -d '-40 day' +%F)
+          for f in daten/ch/20*.json; do
+            [ -e "$f" ] || continue
+            if [ "$(basename "$f" .json)" \< "$grenze" ]; then rm -f "$f"; fi
+          done
+          grenze=$(date -u -d '-21 day' +%F)
+          for d in daten/ch/stops/20*; do
+            [ -e "$d" ] || continue
+            if [ "$(basename "$d")" \< "$grenze" ]; then rm -rf "$d"; fi
           done
           # Älter als 40 Tage braucht das Diagramm nicht. Nach dem Namen,
           # nicht nach dem Dateidatum - nach dem Klonen sind alle frisch.
