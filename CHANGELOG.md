@@ -28,7 +28,9 @@ Preise, das neue Symbol – kommt mit dem Update.
   statt quer über das Nachbargleis oder auf dem Gleis (Mannheim 2 → 4). Die
   Mitte richtet sich nach dem Gleis und dem Gleis gegenüber; in Stuttgart
   (8 → 4) lag sie vorher jenseits von Gleis 4. Liegt auf ihr eine Treppe,
-  geht der Weg daneben vorbei. Treppen und Rolltreppen bekommen
+  geht der Weg daneben vorbei. Keine Zacken mehr vor Rolltreppen (Mannheim),
+  und in Stuttgart geht es über den Querbahnsteig statt direkt an den
+  Prellböcken entlang. Treppen und Rolltreppen bekommen
   einen Farbverlauf zur anderen Ebene.
 - **Gleiswechsel in der Verbindung:** Steht in „Wichtig für deine Reisen“
   ein anderes Gleis, zeigt es jetzt auch die Karte der Reise (gelb), ebenso
