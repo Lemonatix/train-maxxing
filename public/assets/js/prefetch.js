@@ -137,6 +137,61 @@ export function missChance(journey, leg) {
 }
 
 /**
+ * WIE SICHER KLAPPT DIE REISE? Eine Zahl je Verbindung: die
+ * Wahrscheinlichkeit, dass jeder Anschluss hält und kein Zug ausfällt.
+ *
+ *   - Je Umstieg 1 - missChance(). Ohne Statistik des Zubringers eine
+ *     vorsichtige Näherung (25 % unpünktlich) - dann gilt die Zahl als
+ *     geschätzt. Umstiege auf Taktverkehr (`isTakt`) zählen nicht: ein
+ *     verpasster Bus kostet Minuten, nicht die Reise.
+ *   - Je Zug der Anteil ausgefallener Tage im Archiv (`x`), ab 7 Tagen.
+ *     Tage, an denen er laut Fahrplan nicht fuhr (`nf`), zählen nicht.
+ *
+ * Ankunftspünktlichkeit steckt NICHT drin - die steht daneben als eigene
+ * Zahl. Hier geht es nur darum, ob man ankommt wie geplant.
+ *
+ * @param {object} journey
+ * @param {(leg: object) => boolean} [isTakt]
+ * @returns {?{p: number, estimate: boolean, parts: Array<{kind: 'transfer'|'cancel', label: string, p: number, estimate?: boolean}>}}
+ *          null, wenn es nichts zu rechnen gibt (direkt, ohne Ausfalldaten)
+ */
+export function reliabilityOf(journey, isTakt = () => false) {
+  const legs = journey?.legs || [];
+  const parts = [];
+  for (const leg of legs) {
+    if (leg.mode !== 'train') continue;
+    if (leg.cancelled) {
+      parts.push({ kind: 'cancel', label: `${String(leg.category || '').trim()} ${String(leg.trainNumber || '').trim()} fällt aus`.trim(), p: 0 });
+      continue;
+    }
+    // Ausfälle laut Archiv
+    const h = journey?.history?.[`${String(leg.category || '').trim()} ${String(leg.trainNumber || '').trim()}`];
+    const tage = (Array.isArray(h?.days) ? h.days : []).filter((d) => d && !d.nf && (typeof d.v === 'number' || d.x));
+    if (tage.length >= 7) {
+      const aus = tage.filter((d) => d.x).length;
+      if (aus > 0) {
+        parts.push({ kind: 'cancel', label: `${String(leg.category || '').trim()} ${String(leg.trainNumber || '').trim()} fiel an ${aus} von ${tage.length} Tagen aus`,
+          p: 1 - aus / (tage.length + 1) });
+      }
+    }
+    // Anschluss
+    if (typeof leg.transferMin !== 'number' || isTakt(leg)) continue;
+    const ort = leg.from?.name || 'Umstieg';
+    const m = missChance(journey, leg);
+    if (m) {
+      parts.push({ kind: 'transfer', label: `Umstieg ${ort}`, p: 1 - m.chance });
+    } else {
+      const gap = typeof leg.transferMinLive === 'number' ? leg.transferMinLive : leg.transferMin;
+      const puffer = Math.max(0.5, gap - transferWalkMin(leg));
+      parts.push({ kind: 'transfer', label: `Umstieg ${ort}`, p: gap < 0 ? 0 : 1 - Math.pow(0.25, puffer / 6), estimate: true });
+    }
+  }
+  if (!parts.length) return null;
+  const p = parts.reduce((acc, x) => acc * x.p, 1);
+  return { p, estimate: parts.some((x) => x.estimate), parts };
+}
+
+/**
  * Die offenen Nachladungen für die sichtbaren Treffer.
  *
  * Ein Abschnitt gilt als erledigt, sobald einer seiner Zustandsmerker
