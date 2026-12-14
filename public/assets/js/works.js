@@ -126,14 +126,25 @@ export function initWorks(mount) {
     refresh();
   };
 
+  // Beobachtet wird eine leere Marke VOR dem Kasten, nicht der Kasten
+  // selbst: der ist bis zur ersten Antwort versteckt (hidden), und ein
+  // verstecktes Element kommt nie ins Bild - die Abfrage wartete so immer
+  // auf den Zeitgeber, und der Kasten erschien erst, wenn man längst
+  // gesucht hatte.
+  const marke = document.createElement('div');
+  marke.className = 'works__marke';
+  marke.setAttribute('aria-hidden', 'true');
+  mount.before(marke);
   const beobachter = 'IntersectionObserver' in window
     ? new IntersectionObserver((sichtbare) => {
         if (sichtbare.some((e) => e.isIntersecting)) starten();
       }, { rootMargin: '400px' })
     : null;
-  beobachter?.observe(mount);
+  beobachter?.observe(marke);
 
-  const später = setTimeout(starten, 6000);
+  // Spätestens nach drei Sekunden - dann sind Katalog und eine Suche aus
+  // der Adresse schon unterwegs.
+  const später = setTimeout(starten, 3000);
 
   const timer = setInterval(() => { if (gestartet) refresh(); }, REFRESH_MS);
 
@@ -142,6 +153,7 @@ export function initWorks(mount) {
     beobachter?.disconnect();
     clearTimeout(später);
     clearInterval(timer);
+    marke.remove();
     mount.hidden = true;
   };
 }
