@@ -1393,6 +1393,26 @@ $stops = (new DbDelayArchive($stopHttp, $stopCache, ['base' => 'https://x/']))
 pruefe('Verspätung am Umstiegsbahnhof: Wert, pünktlich, fehlender Tag',
     $stops, ['ICE 618' => ['8000013' => [['d' => '2026-11-20', 'v' => 0], ['d' => '2026-11-21', 'v' => 9]]]]);
 pruefe('Halte-Fächer aus dem richtigen Ordner', $stopHttp->gefragt[0] ?? '', 'https://x/stops/2026-11-19/10.json');
+// Österreich: at/<Tag>.json, Schlüssel nur die Nummer - aber nicht für
+// einen Zug, den DB oder Schweiz kennen.
+$atHttp = new class extends Http {
+    public function getJson(string $url, array $headers = []): array
+    {
+        $tage = [
+            'https://x/2026-11-21.json'    => ['RB 5823' => [4]],
+            'https://x/at/2026-11-20.json' => ['5823' => [7], '3829' => [2]],
+            'https://x/at/2026-11-21.json' => ['5823' => [1], '3829' => ['x']],
+        ];
+        $j = $tage[$url] ?? null;
+        return ['ok' => $j !== null, 'status' => $j ? 200 : 404, 'body' => '', 'error' => null, 'json' => $j === null ? null : ['trains' => $j]];
+    }
+};
+$atArchiv = new DbDelayArchive($atHttp, new Cache(sys_get_temp_dir() . '/tm-test-at-' . getmypid()), ['base' => 'https://x/']);
+pruefe('Archiv Österreich: ÖBB-Zug über die Nummer, DB-Zug gleicher Nummer ohne ÖBB-Werte',
+    [$atArchiv->daysWithCancellations('REX', '3829', 3, '2026-11-22'), $atArchiv->daysWithCancellations('RB', '5823', 3, '2026-11-22')],
+    [[['d' => '2026-11-20', 'v' => 2, 'src' => 'at'], ['d' => '2026-11-21', 'x' => 1, 'src' => 'at']],
+     [['d' => '2026-11-21', 'v' => 4, 'src' => 'db']]]);
+
 $gleisHttp = new class extends Http {
     public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
     {
