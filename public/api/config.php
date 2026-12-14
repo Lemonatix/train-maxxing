@@ -113,6 +113,18 @@ $config = [
             'user_agent' => 'train-maxxing (+https://github.com/)',
         ],
 
+        // --- Deutschland (gtfs.de, GTFS-RT): offen, kein Key. ---
+        // Verspätungen von S-Bahn und Regionalzügen für die Live-Karte, wo
+        // HAFAS nur den Fahrplan kennt. Lizenz CC BY-SA 4.0 (gtfs.de / DELFI).
+        // Der Fahrplan dazu (rund 10 MB) wird einmal am Tag im Push-Tick
+        // geholt (Cron); ohne Cron bleibt es beim Fahrplan. Der Stream
+        // (rund 9 MB) höchstens alle zwei Minuten, nur bei Bedarf. Siehe
+        // GermanyGtfsRt.php.
+        'gtfsde' => [
+            'enabled'    => true,
+            'user_agent' => 'train-maxxing (+https://github.com/)',
+        ],
+
         // --- Niederlande (NS API Portal): Schlüssel nötig, keine Preise. ---
         //
         // Ist-Zeiten, Gleise und Ausfälle der NS, dazu die GPS-Position
