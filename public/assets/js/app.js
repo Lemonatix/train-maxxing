@@ -262,7 +262,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   live = new LiveTracker($('#live-panel'), map);
   // Der Knopf auf der Karte muss mitbekommen, ob gerade verfolgt wird.
-  live.onChange = () => draw();
+  // Auch die Reisen: "Wichtig für deine Reisen" zeigt die verfolgte Fahrt.
+  live.onChange = () => {
+    draw();
+    if (currentTab === 'trips') tripsView?.render();
+  };
   // Klasse, Abos und Verkehrsmittel gelten auch für Ersatzverbindungen.
   live.context = () => ({
     travelClass: state.travelClass,
@@ -273,6 +277,9 @@ document.addEventListener('DOMContentLoaded', () => {
     saveTracked(journey);
     // Ist die verfolgte Fahrt gemerkt, gilt ihre erwartete Ankunft auch dort.
     if (journey?.arrivalReal) trips.noteArrival(tripKey(journey), journey.arrivalReal);
+    // Und die übrigen Live-Zeiten und Gleise, damit die gemerkte Reise
+    // dasselbe sagt wie das Live-Fenster.
+    trips.noteLive(tripKey(journey), journey);
   };
   live.onShowMap = () => showLiveMap();
   // Ab dem Start der Verfolgung (und nach jedem Umstieg) steht das Fenster
@@ -458,6 +465,7 @@ function setupTabs() {
       tripsView ??= initTrips(views.trips, {
         track: (journey) => live.start(journey),
         isTracking: (journey) => live.isTracking(journey),
+        liveJourney: () => (live.journey ? { journey: live.journey, runs: live.legs.map((e) => e.data) } : null),
         search: searchTrip,
         searchCommute,
         state,
