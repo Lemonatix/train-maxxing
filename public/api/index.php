@@ -151,6 +151,7 @@ require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/GtfsRt.php';
 require __DIR__ . '/lib/Providers/SwissGtfsRt.php';
+require __DIR__ . '/lib/Providers/GermanyGtfsRt.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
 require __DIR__ . '/lib/Providers/GreatBritainDarwin.php';
 require __DIR__ . '/lib/Providers/NetherlandsNs.php';
@@ -4119,7 +4120,25 @@ function handlePushTick(Http $http, array $config, Cache $cache): void
         time(),
         max(60, (int) ($config['push']['interval'] ?? 60))
     );
-    ok(['tick' => $stat, 'fleet' => learnFleetTick($http, $config, $cache), 'delays' => delayWatchTick($http, $config)]);
+    ok(['tick' => $stat, 'fleet' => learnFleetTick($http, $config, $cache), 'delays' => delayWatchTick($http, $config),
+        'gtfsde' => gtfsDeTick($http, $config, $cache)]);
+}
+
+/**
+ * Nebenbei im Push-Tick: einmal am Tag den Fahrplan von gtfs.de holen, der
+ * die deutsche Echtzeit den Zügen der Live-Karte zuordnet (GermanyGtfsRt).
+ */
+function gtfsDeTick(Http $http, array $config, Cache $cache): ?array
+{
+    if (($config['providers']['gtfsde']['enabled'] ?? true) === false) {
+        return null;
+    }
+    try {
+        return (new GermanyGtfsRt(new Http(60), $config['providers']['gtfsde'] ?? [], $cache, (string) $config['cache_dir']))
+            ->refreshIfStale(time());
+    } catch (Throwable $e) {
+        return ['gtfsde' => 'Fehler: ' . $e->getMessage()];
+    }
 }
 
 /**
