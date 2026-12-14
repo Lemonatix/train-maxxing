@@ -5,12 +5,14 @@
  *   - Ansicht: Normal oder Nerd (die Knöpfe standen vorher groß im Kopf).
  *   - Geräte: Abgleich per Code und welche Geräte ihn gerade nutzen.
  *   - Mitteilungen: wie lange vorher an Abfahrt und Aussteigen erinnert wird.
+ *   - Währung: in welcher Währung Preise stehen (EUR, CHF, GBP).
  *
  * Abos, Klasse und Gehtempo bleiben bewusst im Suchformular - die ändert man
  * pro Suche.
  */
 import { createSyncPanel } from './syncView.js';
 import { sync } from './sync.js';
+import { CURRENCIES, displayCurrency, setDisplayCurrency } from './scoring.js';
 
 const LEAD_KEY = 'train-maxxing:notifyLead';
 /** Wie in PushWatch.php (LEAD_START, LEAD_ALIGHT für Fernverkehr). */
@@ -131,7 +133,28 @@ function build() {
   const modes = document.querySelector('.page-head .modes');
   if (modes) ansicht.append(modes);
   ansicht.append(el('p', 'settings__hint', 'Nerd zeigt zusätzlich Fahrzeug, Strecke, Komfort und woher die Zahlen kommen.'));
+  // WÄHRUNG: alle Preise in einer Währung, umgerechnet mit dem EZB-Kurs.
+  // Ändern zeichnet die Trefferliste neu (app.js hört auf das Ereignis).
+  const wahl = el('label', 'settings__field');
+  wahl.append(el('span', null, 'Preise anzeigen in'));
+  const sel = el('select');
+  const NAMEN = { EUR: 'Euro (€)', CHF: 'Franken (CHF)', GBP: 'Pfund (£)' };
+  for (const c of CURRENCIES) {
+    const o = el('option', null, NAMEN[c] || c);
+    o.value = c;
+    if (c === displayCurrency()) o.selected = true;
+    sel.append(o);
+  }
+  sel.addEventListener('change', () => {
+    setDisplayCurrency(sel.value);
+    document.dispatchEvent(new CustomEvent('train-maxxing:currency'));
+  });
+  wahl.append(sel);
   body.append(ansicht);
+  const preise = section('Preise');
+  preise.append(wahl);
+  preise.append(el('p', 'settings__hint', 'Preise in anderer Währung werden mit dem EZB-Referenzkurs umgerechnet und mit ≈ markiert; der Originalpreis steht im Tooltip.'));
+  body.append(preise);
 
   // GERÄTE: der Abgleich, vorher unten im Reisen-Tab.
   const geraete = section('Geräte');
