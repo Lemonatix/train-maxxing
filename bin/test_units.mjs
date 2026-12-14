@@ -1413,5 +1413,35 @@ console.log('\nLive — Ankunftszeile bei geplatztem Anschluss');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nGleiswechsel am Ausstieg, Live-Zeiten in der Verbindung');
+{
+  const iso = (min) => new Date(Date.now() + min * 60000).toISOString();
+  const leg = {
+    mode: 'train', category: 'RJ', trainNumber: '1297',
+    from: { id: '8100002', name: 'Linz Hbf', platform: '2' },
+    to: { id: '8100003', name: 'Salzburg Hbf', platform: '7' },
+    departure: iso(10), arrival: iso(80),
+    stops: [{ id: '8100002', name: 'Linz Hbf', departure: iso(10) }, { id: '8100003', name: 'Salzburg Hbf', arrival: iso(80) }],
+  };
+  const data = {
+    stops: [
+      { id: '8100002', name: 'Linz Hbf', departure: iso(10), departureReal: iso(14), platform: '2 A-C' },
+      { id: '8100003', name: 'Salzburg Hbf', arrival: iso(80), arrivalReal: iso(84), platform: '5' },
+    ],
+  };
+  pruefe('Sektoren sind kein Gleiswechsel', LiveTracker.samePlatform('2', '2 A-C'), true);
+  pruefe('2 und 12 sind verschieden', LiveTracker.samePlatform('2', '12'), false);
+  pruefe('Ankunftsgleis gewechselt',
+    LiveTracker.platformChanges({ leg, data }).map((g) => [g.where, g.planned, g.now]), [['an', '7', '5']]);
+  const journey = { legs: [leg], departure: leg.departure, arrival: leg.arrival };
+  const t = Object.assign(Object.create(LiveTracker.prototype), { journey, legs: [{ leg, data }] });
+  pruefe('Live in die Verbindung: geändert', t.applyLiveToJourney(), true);
+  pruefe('Live in die Verbindung: Zeiten, Gleis, Halte',
+    [journey.departureReal === data.stops[0].departureReal, journey.arrivalReal === data.stops[1].arrivalReal,
+      leg.to.platformReal, leg.stops[1].arrivalReal === data.stops[1].arrivalReal], [true, true, '5', true]);
+  pruefe('zweites Mal: nichts mehr zu ändern', t.applyLiveToJourney(), false);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
