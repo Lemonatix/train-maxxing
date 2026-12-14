@@ -182,6 +182,9 @@ final class OebbHafas
             if (!self::longEnough($start, $end)) {
                 continue;
             }
+            if (self::trainSpecific($head, Text::plain((string) ($m['text'] ?? '')))) {
+                continue;
+            }
 
             $out[] = [
                 'id'    => (string) ($m['hid'] ?? ($head . $land)),
@@ -206,6 +209,20 @@ final class OebbHafas
         }
 
         return ['ok' => true, 'error' => null, 'data' => self::mergeDuplicates($out)];
+    }
+
+    /**
+     * Eine Meldung zu EINEM Zug, keine Baustelle: "Dieser Zug wird zwischen
+     * Nürnberg Hbf und Linz Hbf umgeleitet." Von und Nach sind dann Start und
+     * Ziel des Zuges - auf der Karte stand eine Baustelle von Nürnberg bis
+     * Wien. Ebenso Folgen von Bauarbeiten der DB ("DB-Bauarbeiten - ..."):
+     * die Baustelle selbst liegt in Deutschland und kommt von strecken.info.
+     */
+    public static function trainSpecific(string $head, string $text): bool
+    {
+        return (bool) preg_match('/^\s*(Dieser|Diese) Zug/iu', $text)
+            || (bool) preg_match('/^\s*DB-Bauarbeiten\b/u', $head)
+            || str_contains($text, 'Bauarbeiten der Deutschen Bahn');
     }
 
     /**
