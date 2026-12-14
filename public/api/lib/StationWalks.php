@@ -94,6 +94,61 @@ final class StationWalks
      * @param bool $review auch Wege mit nicht abgenommenen Abschnitten
      * @return ?array{points: array, meters: int, minutes: int, changes: array, reviewed: bool}
      */
+    /**
+     * Der Grundriss der Ebenen, über die ein Weg führt: alle Fußwege des
+     * Wegenetzes auf diesen Ebenen, rund um den Weg. Der Plan zeigt sonst
+     * nur die Gleise und den Weg selbst - wechselt man in Zürich von Gleis
+     * 33 (Ebene −4) auf die Ebene E, sah man von der Ebene nichts. Jetzt
+     * liegt ihr Wegenetz hell darunter.
+     *
+     * @param list<array{0:float,1:float,2:float|int}> $punkte Punkte des Weges [lat, lon, Ebene]
+     * @return array<string, list<list<array{0:float,1:float}>>> Ebene => Linienzüge
+     */
+    public function levelPlan(array $punkte, float $rand = 0.0012): array
+    {
+        if ($punkte === []) {
+            return [];
+        }
+        $ebenen = [];
+        $lat = [];
+        $lon = [];
+        foreach ($punkte as $p) {
+            $ebenen[(string) (int) round((float) ($p[2] ?? 0))] = true;
+            $lat[] = (float) $p[0];
+            $lon[] = (float) $p[1];
+        }
+        // Auch die Ebenen dazwischen: mit ▲ ▼ kommt man an ihnen vorbei.
+        $stufen = array_map('intval', array_keys($ebenen));
+        for ($lv = min($stufen); $lv <= max($stufen); $lv++) {
+            $ebenen[(string) $lv] = true;
+        }
+        [$s, $n, $w, $o] = [min($lat) - $rand, max($lat) + $rand, min($lon) - $rand * 1.5, max($lon) + $rand * 1.5];
+        $drin = static fn(array $q): bool => $q[0] >= $s && $q[0] <= $n && $q[1] >= $w && $q[1] <= $o;
+        $knoten = $this->data['nodes'] ?? [];
+        $out = [];
+        foreach ($this->data['edges'] ?? [] as $e) {
+            if (($e['kind'] ?? 'walk') !== 'walk') {
+                continue;
+            }
+            $a = $knoten[$e['a']] ?? null;
+            $b = $knoten[$e['b']] ?? null;
+            if ($a === null || $b === null || (int) round($a[2]) !== (int) round($b[2])) {
+                continue;
+            }
+            $lv = (string) (int) round($a[2]);
+            if (!isset($ebenen[$lv]) || (!$drin($a) && !$drin($b))) {
+                continue;
+            }
+            $zug = [[round($a[0], 5), round($a[1], 5)]];
+            foreach ($e['via'] ?? [] as $v) {
+                $zug[] = [round((float) $v[0], 5), round((float) $v[1], 5)];
+            }
+            $zug[] = [round($b[0], 5), round($b[1], 5)];
+            $out[$lv][] = $zug;
+        }
+        return $out;
+    }
+
     public function route(string $from, string $to, bool $review = false, bool $stepFree = false): ?array
     {
         $tracks = $this->data['tracks'] ?? [];
