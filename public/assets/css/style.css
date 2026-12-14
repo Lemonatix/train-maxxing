@@ -5915,3 +5915,28 @@ details.is-closing > summary::before {
 /* Andere Ebene als die Straße: Kacheln fast weg, Grundriss deutlich. */
 .map.is-other-floor .map__tiles { opacity: 0.18; transition: opacity 0.2s; }
 .map.is-other-floor .map__level-plan { stroke: var(--text-dim); opacity: 0.9; }
+
+/* GLEISWECHSEL in der Live-Verfolgung (live.js renderPlatformChanges):
+   oben als Kasten, im Verlauf das neue Gleis bernsteinfarben, das alte
+   durchgestrichen dahinter. Vorher änderte sich nur die Zahl. */
+.live__platforms {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  background: var(--amber-soft);
+  font-size: 0.85rem;
+}
+.live__platform-change { margin: 0; }
+.live__platform-change + .live__platform-change { margin-top: 0.3rem; }
+.live__platform-change strong { color: var(--amber); }
+.live__platform-change s { color: var(--text-muted); }
+.live__stop-platform.is-changed {
+  color: var(--amber);
+  font-weight: 600;
+}
+.live__stop-platform-old {
+  margin-left: 0.3em;
+  color: var(--text-muted);
+  font-weight: 400;
+}
