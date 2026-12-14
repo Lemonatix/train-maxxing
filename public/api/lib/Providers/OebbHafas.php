@@ -710,7 +710,9 @@ final class OebbHafas
      */
     public function liveTrains(float $south, float $west, float $north, float $east, int $max = 40, int $productMask = 0, ?int $at = null): array
     {
-        $jetzt = (new DateTimeImmutable('@' . ($at ?? time())))->setTimezone(new DateTimeZone(date_default_timezone_get()));
+        // Ortszeit der ÖBB, nicht die des PHP-Servers: stand der auf UTC,
+        // fragte die Karte eine Stunde zu früh.
+        $jetzt = (new DateTimeImmutable('@' . ($at ?? time())))->setTimezone(new DateTimeZone('Europe/Vienna'));
         $req = [
             'maxJny'       => $max,
             'onlyRT'       => false,
