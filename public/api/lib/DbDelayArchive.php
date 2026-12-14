@@ -17,6 +17,11 @@
  * Ist-Daten von opentransportdata.swiss (bin/ch_daily_delays.py). Kennen
  * beide Quellen einen Zug, gewinnt am Ziel die DB (sie misst bis zum echten
  * Ziel), an Schweizer Halten die Schweiz. Einträge tragen src 'db' oder 'ch'.
+ *
+ * ÖSTERREICH: at/<Tag>.json aus den Zuglaufdaten der ÖBB-Infrastruktur
+ * (bin/at_daily_delays.py), Schlüssel nur die Nummer - die ÖBB nennen keine
+ * Gattung. Darum nur, wenn weder DB noch Schweiz den Zug kennen (src 'at').
+ * Etwa zwei Wochen hinter heute: die letzten Tage fehlen.
  */
 final class DbDelayArchive
 {
@@ -70,18 +75,35 @@ final class DbDelayArchive
         // Je Quelle (DB, Schweiz) getrennt: Fehlt an einem Tag die Schweizer
         // Datei, ist der DB-Teil trotzdem vollständig - und umgekehrt.
         $fehlt = [];
-        $groesse = ['db' => [], 'ch' => []];
+        $groesse = ['db' => [], 'ch' => [], 'at' => []];
         $gesehen = [];
+        $alle = [];
         for ($i = $n - 1; $i >= 0; $i--) {
             $tag = date('Y-m-d', strtotime("$heute -$i days"));
-            $teile = $this->dayParts($tag);
+            $alle[$tag] = $this->dayParts($tag);
+        }
+        // Österreich kennt nur Nummern: Kennen DB oder Schweiz den Zug an
+        // irgendeinem Tag, ist er nicht der österreichische mit derselben
+        // Nummer (RB 5823 der DB gegen REX 5823 der ÖBB).
+        $nurNummer = true;
+        foreach ($alle as $teile) {
+            if (self::lookup($teile['db'], $category, $number) !== null || self::lookup($teile['ch'], $category, $number) !== null) {
+                $nurNummer = false;
+                break;
+            }
+        }
+        foreach ($alle as $tag => $teile) {
+            if (!$nurNummer) {
+                $teile['at'] = [];
+            }
             $wert = null;
             $quelle = null;
             foreach ($teile as $q => $zuege) {
                 if ($zuege !== []) {
                     $groesse[$q][$tag] = count($zuege);
                 }
-                if ($wert === null && ($w = self::lookup($zuege, $category, $number)) !== null) {
+                $w = $q === 'at' ? ($zuege[$number] ?? null) : self::lookup($zuege, $category, $number);
+                if ($wert === null && $w !== null) {
                     [$wert, $quelle] = [$w, $q];
                 }
             }
@@ -324,7 +346,7 @@ final class DbDelayArchive
     private function day(string $tag): array
     {
         $teile = $this->dayParts($tag);
-        return $teile['db'] + $teile['ch'];
+        return $teile['db'] + $teile['ch'];  // Österreich nur mit Gattung (siehe daysWithCancellations)
     }
 
     /**
@@ -332,11 +354,14 @@ final class DbDelayArchive
      * von opentransportdata.swiss, bin/ch_daily_delays.py). Getrennt, weil
      * die Frage "war der Tag vollständig?" je Quelle beantwortet werden muss.
      *
-     * @return array{db:array,ch:array}
+     * Dazu 'at' (at/<Tag>.json, ÖBB-Infrastruktur), nach den anderen -
+     * nur die Nummer als Schlüssel.
+     *
+     * @return array{db:array,ch:array,at:array}
      */
     private function dayParts(string $tag): array
     {
-        return ['db' => $this->dayFile('', $tag), 'ch' => $this->dayFile('ch/', $tag)];
+        return ['db' => $this->dayFile('', $tag), 'ch' => $this->dayFile('ch/', $tag), 'at' => $this->dayFile('at/', $tag)];
     }
 
     private function dayFile(string $ordner, string $tag): array
