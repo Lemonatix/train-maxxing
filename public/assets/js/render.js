@@ -980,41 +980,28 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
  * sich für die meisten Verbindungen nie an.
  */
 /**
- * WETTERSYMBOLE ALS STRICHZEICHNUNG statt Emoji. Der Mond (🌙) kam auf
- * manchen Geräten als weißes Kästchen an - Emojis hängen an den Schriften
- * des Geräts. So sehen sie überall gleich aus, im Stil der übrigen Icons
- * (24er-Raster, currentColor). Feste Zeichenketten, nie Fremddaten.
+ * Das Wetter als Emoji, wie früher - farbig, Regen und Nacht auf einen
+ * Blick. Bright Sky meldet bei 72 % Regen oft nur "bewölkt": ab 50 %
+ * Regenwahrscheinlichkeit zeigt das Symbol darum Regen, bei Frost Schnee.
+ * (Von Dezember 2026 bis 1.8 waren es Strichzeichnungen, weil der Mond auf
+ * einem Gerät als Kästchen ankam - Emojis hängen an den Schriften des Geräts.)
  */
-const WX_CLOUD = '<path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5a3.5 3.5 0 0 1 .5 8.5z"/>';
-const WX_CLOUD_LOW = '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 6.5a3.5 3.5 0 0 1 .5 8.5z"/>';
-const WX_SVG = {
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
-  sunCloud: '<path d="M8 2.5v1.5M2.5 8H4M4.1 4.1l1 1M11.9 4.1l-1 1"/><path d="M5.2 10.3A3.2 3.2 0 1 1 10.6 6"/>'
-    + '<path d="M9 20a3.5 3.5 0 0 1-.5-6.96A4.8 4.8 0 0 1 17.6 12a3 3 0 0 1 .4 8z"/>',
-  // Der Mond links oben mit Abstand zur Wolke, wie die Sonne daneben -
-  // vorher lief seine Spitze in die Wolke hinein.
-  moonCloud: '<path d="M10.06 7.07A3.6 3.6 0 1 1 5.93 2.94A3 3 0 0 0 10.06 7.07z"/>'
-    + '<path d="M9 20a3.5 3.5 0 0 1-.5-6.96A4.8 4.8 0 0 1 17.6 12a3 3 0 0 1 .4 8z"/>',
-  cloud: WX_CLOUD,
-  fog: '<path d="M4 9h16M3 13h18M5 17h14M8 21h8"/>',
-  wind: '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
-  rain: WX_CLOUD_LOW + '<path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
-  sleet: WX_CLOUD_LOW + '<path d="M8 18l-1 3M15 18l-1 3"/><path d="M11.5 19.5h.01"/>',
-  snow: WX_CLOUD_LOW + '<path d="M8 19h.01M12 18h.01M16 19h.01M10 21.5h.01M14 21.5h.01"/>',
-  thunder: WX_CLOUD_LOW + '<path d="M13 15l-3 4h4l-3 4"/>',
-  temp: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
+const WX_EMOJI = {
+  'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️',
+  cloudy: '☁️', fog: '🌫️', wind: '💨', rain: '🌧️', sleet: '🌨️', snow: '❄️', hail: '🌨️', thunderstorm: '⛈️',
 };
-const WX_ICON = {
-  'clear-day': 'sun', 'clear-night': 'moon', 'partly-cloudy-day': 'sunCloud', 'partly-cloudy-night': 'moonCloud',
-  cloudy: 'cloud', fog: 'fog', wind: 'wind', rain: 'rain', sleet: 'sleet', snow: 'snow', hail: 'sleet', thunderstorm: 'thunder',
-};
-/** Das Wettersymbol als Span mit SVG - "temp" (Thermometer), wenn unbekannt. */
-function wxIcon(name) {
-  const i = el('span', 'wx__icon');
+/** Das Symbol zu einem Vorhersagewert: icon von Bright Sky, korrigiert über die Regenwahrscheinlichkeit. */
+export function wxSymbol(w) {
+  const name = w?.icon;
+  const nass = ['clear-day', 'clear-night', 'partly-cloudy-day', 'partly-cloudy-night', 'cloudy', 'wind'].includes(name)
+    && (w?.precipitationProbability ?? 0) >= 50;
+  if (nass) return (w?.temperature ?? 5) <= 0 ? '🌨️' : '🌧️';
+  return WX_EMOJI[name] || '🌡️';
+}
+/** Das Wettersymbol als Span. */
+function wxIcon(w) {
+  const i = el('span', 'wx__icon', wxSymbol(w));
   i.setAttribute('aria-hidden', 'true');
-  i.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
-    + `stroke-linecap="round" stroke-linejoin="round">${WX_SVG[WX_ICON[name]] || WX_SVG.temp}</svg>`;
   return i;
 }
 const WX_TEXT = {
@@ -1091,12 +1078,12 @@ function weatherInto(body, leg, actions) {
       const w = werte[i];
       if (!w || typeof w.temperature !== 'number') return;
       const zeile = el('div', 'wx__row');
-      const regen = (w.precipitationProbability ?? 0) >= 30 ? `Regen ${w.precipitationProbability} %` : null;
-      const boeen = (w.gust ?? 0) >= 50 ? `Böen ${Math.round(w.gust)} km/h` : null;
+      const regen = (w.precipitationProbability ?? 0) >= 30 ? `Regen\u00a0${w.precipitationProbability}\u00a0%` : null;
+      const boeen = (w.gust ?? 0) >= 50 ? `Böen\u00a0${Math.round(w.gust)}\u00a0km/h` : null;
       zeile.append(
         el('span', 'wx__time', formatTime(p.iso)),
-        wxIcon(w.icon),
-        el('span', 'wx__temp', `${Math.round(w.temperature)} °C`),
+        wxIcon(w),
+        el('span', 'wx__temp', `${Math.round(w.temperature)}\u00a0°C`),
         el('span', 'wx__place', p.name),
         el('span', 'wx__what', [WX_TEXT[w.icon], regen, boeen].filter(Boolean).join(' · ')),
       );
@@ -1140,11 +1127,11 @@ function renderWeather(journey, actions) {
       if (!w) return;
       if (p.ziel && typeof w.temperature === 'number') {
         const zeile = el('p', 'wx__line');
-        const regen = (w.precipitationProbability ?? 0) >= 30 ? ` · Regen ${w.precipitationProbability} %` : '';
-        const boeen = (w.gust ?? 0) >= 60 ? ` · Böen ${Math.round(w.gust)} km/h` : '';
+        const regen = (w.precipitationProbability ?? 0) >= 30 ? ` · Regen\u00a0${w.precipitationProbability}\u00a0%` : '';
+        const boeen = (w.gust ?? 0) >= 60 ? ` · Böen\u00a0${Math.round(w.gust)}\u00a0km/h` : '';
         zeile.append(
-          wxIcon(w.icon),
-          el('span', null, `${p.name} bei Ankunft: ${Math.round(w.temperature)} °C, ${WX_TEXT[w.icon] || '–'}${regen}${boeen}`),
+          wxIcon(w),
+          el('span', null, `${p.name} bei Ankunft: ${Math.round(w.temperature)}\u00a0°C, ${WX_TEXT[w.icon] || '–'}${regen}${boeen}`),
         );
         zeile.title = `Vorhersage des DWD${w.station ? ` (Station ${w.station})` : ''}, über Bright Sky.`;
         teile.push(zeile);
@@ -1468,30 +1455,6 @@ function faresBody(res, state, journey) {
     + 'kontingentiert und können beim Buchen schon weg sein.'
     + (fremd ? ' Halbtax, GA, Vorteilscard und KlimaTicket sind hier nicht eingerechnet.' : '')));
   return out;
-}
-
-/**
- * Eine Hinweiszeile, die auf zwei Zeilen gekürzt ist und sich per Tipp
- * ganz öffnet - für lange Fremdtexte wie Aufzugsmeldungen.
- */
-function expandableNote(cls, label, text) {
-  const n = el('div', cls);
-  if (label) n.append(el('span', `${cls.split(' ')[0]}-label`, label));
-  n.append(el('span', `${cls.split(' ')[0]}-text`, text));
-  n.title = text;
-  n.tabIndex = 0;
-  n.setAttribute('role', 'button');
-  n.setAttribute('aria-expanded', 'false');
-  const umschalten = (e) => {
-    e.stopPropagation(); // nicht zugleich die Verbindung auswählen
-    const offen = n.classList.toggle('is-open');
-    n.setAttribute('aria-expanded', String(offen));
-  };
-  n.addEventListener('click', umschalten);
-  n.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); umschalten(e); }
-  });
-  return n;
 }
 
 /**
@@ -2697,6 +2660,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   if (canSequence(leg, actions)) reiter.push(['reihung', 'Wagenreihung']);
   if (actions?.loadRun && actions.canRun?.(leg)) reiter.push(['lauf', 'Zuglauf']);
   reiter.push(['zug', 'Zug']);
+  if (accessNotes(leg).length) reiter.push(['zugang', 'Zugang']);
   if (historyOf(journey, leg)) reiter.push(['puenktlich', 'Pünktlichkeit']);
   if (actions?.loadWeather && legWeatherPoints(leg).length) reiter.push(['wetter', 'Wetter']);
 
@@ -2737,6 +2701,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
     else if (aktiv === 'lauf') runInto(body, leg, state, actions);
     else if (aktiv === 'puenktlich') punctualityInto(body, journey, leg, actions);
     else if (aktiv === 'wetter') weatherInto(body, leg, actions);
+    else if (aktiv === 'zugang') body.append(...accessInto(leg));
     else body.append(...trainFacts(journey, leg, comfortEntry, state));
   };
 
@@ -3078,9 +3043,33 @@ function trainFacts(journey, leg, comfortEntry, state) {
   return out;
 }
 
+/**
+ * Meldungen zum Zugang am Ein- und Ausstieg (Aufzug, Rolltreppe außer
+ * Betrieb). Standen früher als eigene Zeile im Abschnitt - jetzt im Reiter
+ * "Zugang" der Infos, damit der Verlauf ruhig bleibt.
+ */
+function accessNotes(leg) {
+  return (leg.stationNotes || []).filter((n) => n.text && (n.at === 'from' || n.at === 'to'));
+}
+
+/** Reiter "Zugang": je Halt die Meldungen. */
+function accessInto(leg) {
+  const out = [];
+  for (const at of ['from', 'to']) {
+    const texte = [...new Set(accessNotes(leg).filter((n) => n.at === at).map((n) => n.text))];
+    if (!texte.length) continue;
+    const halt = (at === 'from' ? leg.from : leg.to)?.name || '';
+    out.push(el('p', 'fahrt__label fahrt__label--block', `${at === 'from' ? 'Einstieg' : 'Ausstieg'}${halt ? ` ${halt}` : ''}`));
+    for (const t of texte) out.push(el('p', 'fahrt__access', t));
+  }
+  return out;
+}
+
 /** Die Pünktlichkeitsstatistik eines Abschnitts, falls es eine gibt. */
 function historyOf(journey, leg) {
-  return journey.history?.[`${String(leg.category || '').trim()} ${String(leg.trainNumber || '').trim()}`] || null;
+  // Ohne Nummer (MVG) gilt die Linie - wie auf dem Server (Punctuality::forJourney).
+  const nummer = String(leg.trainNumber || '').trim() || String(leg.line || leg.name || '').trim();
+  return journey.history?.[`${String(leg.category || '').trim()} ${nummer}`] || null;
 }
 
 /** Welcher Zeitraum im Reiter "Pünktlichkeit" offen ist - gilt für alle Züge. */
@@ -3205,17 +3194,6 @@ function sameStopText(journey, walk) {
 function renderLegs(journey, entry, state, actions) {
   const wrap = el('div', 'legs');
 
-  // Aufzugs- und Barrierefreiheitsmeldungen am Ein- und Ausstieg. Ein
-  // Umsteigebahnhof ist Ausstieg des einen und Einstieg des nächsten Zuges -
-  // die Meldung soll trotzdem nur einmal dastehen.
-  const gezeigt = new Set();
-  const zugang = (leg, at) => (leg.stationNotes || [])
-    .filter((n) => n.at === at && n.text && !gezeigt.has(n.text))
-    .map((n) => {
-      gezeigt.add(n.text);
-      return expandableNote('leg__access', 'Zugang', n.text);
-    });
-
   for (const leg of journey.legs) {
     // Für den Vergleich "wie viel später komme ich an" in renderFallback.
     leg.journeyArrival = journey.arrival;
@@ -3295,7 +3273,6 @@ function renderLegs(journey, entry, state, actions) {
     line1.append(el('span', 'leg__station', leg.from?.name || '?'));
     if (leg.from?.platform || leg.from?.platformReal) line1.append(platformPill(leg, leg.from));
     row.append(line1);
-    row.append(...zugang(leg, 'from'));
 
     // Farbe des Verkehrsmittels: am Liniensymbol und an der Linie links.
     row.dataset.mode = modeOf(leg);
@@ -3379,7 +3356,6 @@ function renderLegs(journey, entry, state, actions) {
     if (seite) line2.append(seite);
     if (leg.to?.platform || leg.to?.platformReal) line2.append(platformPill(leg, leg.to));
     row.append(line2);
-    row.append(...zugang(leg, 'to'));
 
     wrap.append(row);
   }
