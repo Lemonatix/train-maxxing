@@ -47,6 +47,7 @@ require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
 require $lib . '/GtfsRt.php';
 require $lib . '/Providers/SwissGtfsRt.php';
+require $lib . '/Providers/GermanyGtfsRt.php';
 require $lib . '/Providers/FranceSncf.php';
 require $lib . '/Providers/NetherlandsNs.php';
 require $lib . '/Providers/GreatBritainDarwin.php';
@@ -1801,6 +1802,32 @@ pruefe('GTFS-RT Schweiz: S 11 auf der Karte ohne Zugnummer, über Ziel und Start
      SwissGtfsRt::liveDelay($chIx, str_replace('#1T#1516#', '#1T#1517#', $jidS11), time()),
      SwissGtfsRt::uic('ch:1:sloid:7000:4:8'), SwissGtfsRt::uic('8503000:0:7'), SwissGtfsRt::uic('de:08111:6115')],
     [-1, null, '8507000', '8503000', null]);
+
+// Deutschland: Fahrplan von gtfs.de als ZIP -> Verzeichnis.
+$zipDatei = sys_get_temp_dir() . '/tm-gtfsde-' . getmypid() . '.zip';
+$zipA = new ZipArchive();
+$zipA->open($zipDatei, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+$zipA->addFromString('routes.txt', "\xEF\xBB\xBFroute_long_name,route_short_name,agency_id,route_type,route_id\n,S7,1,2,r1\n\"Ring, Berlin\",S41,1,2,r2\n,RE 9,1,2,r3\n");
+$zipA->addFromString('trips.txt', "route_id,service_id,trip_id\nr1,a,vo93\nr1,b,vo94\nr2,a,ring1\nr2,a,ring2\nr3,a,re9\n");
+$zipA->addFromString('stop_times.txt', "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\n"
+    . "vo93,15:31:00,15:31:00,x,0,,\nvo93,16:10:00,16:11:00,y,14,,\nvo93,16:42:00,16:42:00,z,28,,\n"
+    . "vo94,15:31:00,15:31:00,x,0,,\nvo94,16:42:00,16:42:00,z,28,,\n"
+    . "ring1,14:43:00,14:43:00,x,0,,\nring1,15:42:00,15:42:00,x,30,,\nring2,14:43:00,14:43:00,x,0,,\nring2,15:40:00,15:40:00,x,30,,\n"
+    . "re9,16:05:00,16:05:00,x,1,,\nre9,17:39:00,17:39:00,z,20,,\n");
+$zipA->setCompressionName('stop_times.txt', ZipArchive::CM_DEFLATE);
+$zipA->close();
+$deK = GermanyGtfsRt::buildFromZip((string) file_get_contents($zipDatei));
+@unlink($zipDatei);
+pruefe('GTFS-RT Deutschland: Fahrplan aus dem ZIP, Linie + Start + Ziel, Halt-Nummern',
+    [$deK['S7|1531|1642'] ?? null, isset($deK['RE9|1605|1739']), count($deK['S41|1443|1542'] ?? []) + count($deK['S41|1443|1540'] ?? [])],
+    [[['vo93', 0, 28], ['vo94', 0, 28]], true, 2]);
+$deF = ['k' => $deK, 's' => []];
+foreach (array_keys($deK) as $key) { $deF['s'][substr($key, 0, (int) strrpos($key, '|'))][] = $key; }
+pruefe('GTFS-RT Deutschland: Zug der Karte -> Fahrten (genau, nur Start, nichts)',
+    [GermanyGtfsRt::candidates($deF, '2|#1S#8089188#1T#1531#LS#8089184#LT#1642#ZB#S S7    #FR#8089188#FT#1531#TO#8089184#TT#1642#', 'S7')[1],
+     array_column(GermanyGtfsRt::candidates($deF, '2|#ZB#RE 9#FT#1605#TO#8010255#TT#1725#', 'RE9')[0], 0),
+     GermanyGtfsRt::candidates($deF, '2|#ZB#S 7#FT#1532#TO#8089184#TT#1642#', 'S7')[0], GermanyGtfsRt::norm('RE 1')],
+    [true, ['re9'], [], 'RE1']);
 
 // ---------------------------------------------------------------------
 echo "\nGeteilte DB-Verbindung (vbid)\n";
