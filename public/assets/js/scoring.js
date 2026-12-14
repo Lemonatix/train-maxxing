@@ -509,46 +509,111 @@ export function fxInfo() {
 }
 
 /**
- * Gegenwert in der jeweils anderen Währung.
+ * ANZEIGEWÄHRUNG: in den Einstellungen gewählt (EUR, CHF oder GBP).
  *
- * Nur EUR und CHF, und nur als Näherung: der EZB-Referenzkurs ist kein
- * Bankkurs, beim Kartenzahlen kommen Aufschläge dazu. Deshalb gibt die
- * Anzeige ihn auch mit "≈" und nicht als zweiten Preis aus.
+ * Preise kommen in der Währung des Anbieters (DB in Euro, SBB in Franken,
+ * National Rail in Pfund). Angezeigt wird jeder Preis in der gewählten
+ * Währung - umgerechnet mit dem EZB-Referenzkurs und dann mit "≈" davor,
+ * weil das kein Bankkurs ist. Den Originalpreis nennt priceTitle() als
+ * Tooltip. Fehlt der Kurs, bleibt der Preis in seiner Währung stehen.
  *
- * @returns {?string} z.B. "≈ 49,05 CHF"
+ * Vorher stand neben Euro-Preisen eine zweite Zeile "≈ … CHF" - die ist
+ * mit der Einstellung weggefallen.
  */
-export function counterValue(price) {
-  const chf = fx.rates?.CHF;
-  if (!chf || !price || typeof price.amount !== 'number' || price.covered) return null;
+export const CURRENCIES = ['EUR', 'CHF', 'GBP'];
+const CUR_KEY = 'train-maxxing:currency';
+const SIGN = { EUR: '€', CHF: 'CHF', GBP: '£' };
 
-  const cur = price.currency === 'CHF' ? 'CHF' : 'EUR';
-  const target = cur === 'EUR' ? 'CHF' : '€';
-  const conv = (v) => (cur === 'EUR' ? v * chf : v / chf).toFixed(2).replace('.', ',');
+function readCurrency() {
+  try {
+    const v = globalThis.localStorage?.getItem(CUR_KEY);
+    if (CURRENCIES.includes(v)) return v;
+  } catch { /* privat */ }
+  return 'EUR';
+}
 
-  // Schätzungen haben eine Spanne. Nur die Untergrenze umzurechnen sähe
-  // neben "ca. 57,75–105,00 €" aus wie ein fester Preis.
-  if (typeof price.amountMax === 'number' && price.amountMax > price.amount) {
-    return `≈ ${conv(price.amount)}–${conv(price.amountMax)} ${target}`;
-  }
-  return `≈ ${conv(price.amount)} ${target}`;
+let wanted = readCurrency();
+
+export function displayCurrency() {
+  return wanted;
+}
+
+export function setDisplayCurrency(cur) {
+  if (!CURRENCIES.includes(cur)) return;
+  wanted = cur;
+  try { globalThis.localStorage?.setItem(CUR_KEY, cur); } catch { /* privat */ }
+}
+
+/** Kurs zu EUR: 1 für Euro, sonst aus der EZB-Liste (null, wenn unbekannt). */
+function perEuro(cur) {
+  if (cur === 'EUR') return 1;
+  const r = fx.rates?.[cur];
+  return typeof r === 'number' && r > 0 ? r : null;
+}
+
+/**
+ * Betrag von einer Währung in eine andere, oder null ohne Kurs.
+ * Gleiche Währung geht immer, auch ohne Kursliste.
+ */
+export function convertAmount(v, from, to = wanted) {
+  const a = from || 'EUR';
+  if (a === to) return v;
+  const ra = perEuro(a);
+  const rb = perEuro(to);
+  if (!ra || !rb) return null;
+  return (v / ra) * rb;
+}
+
+const zahl = (v) => v.toFixed(2).replace('.', ',');
+
+/**
+ * Ein einzelner Betrag in der Anzeigewährung, z.B. "49,00 €" oder
+ * "≈ 52,30 CHF" (umgerechnet).
+ */
+export function money(v, cur) {
+  const from = cur || 'EUR';
+  const conv = convertAmount(Number(v), from);
+  if (conv == null) return `${zahl(Number(v))} ${SIGN[from] || from}`;
+  return `${from === wanted ? '' : '≈ '}${zahl(conv)} ${SIGN[wanted]}`;
+}
+
+/** Originalbetrag als Tooltip, wenn umgerechnet wurde - sonst null. */
+export function priceTitle(price) {
+  if (!price || typeof price.amount !== 'number' || price.covered) return null;
+  const from = price.currency || 'EUR';
+  if (from === wanted || convertAmount(1, from) == null) return null;
+  const s = SIGN[from] || from;
+  const orig = typeof price.amountMax === 'number' && price.amountMax > price.amount
+    ? `${zahl(price.amount)}–${zahl(price.amountMax)} ${s}` : `${zahl(price.amount)} ${s}`;
+  return `Original: ${orig}. Umgerechnet mit dem EZB-Referenzkurs vom ${fx.date || 'aktuellen Tag'} `
+    + '- kein Bankkurs, beim Bezahlen können Aufschläge dazukommen.';
 }
 
 export function formatPrice(price) {
   if (!price || typeof price.amount !== 'number') return null;
-  const cur = price.currency === 'CHF' ? 'CHF' : '€';
-  const fmt = (v) => v.toFixed(2).replace('.', ',');
-
   if (price.covered) return 'im Abo';
 
+  const from = price.currency || 'EUR';
+  let lo = convertAmount(price.amount, from);
+  let hi = typeof price.amountMax === 'number' ? convertAmount(price.amountMax, from) : null;
+  let cur = wanted;
+  const umgerechnet = lo != null && from !== wanted;
+  if (lo == null) {
+    lo = price.amount;
+    hi = typeof price.amountMax === 'number' ? price.amountMax : null;
+    cur = from;
+  }
+  const sign = SIGN[cur] || cur;
+
   // Reine Schätzung: Spanne von Spar- bis Flexpreis.
-  if (typeof price.amountMax === 'number' && price.amountMax > price.amount) {
-    return `ca. ${fmt(price.amount)}–${fmt(price.amountMax)} ${cur}`;
+  if (hi != null && price.amountMax > price.amount) {
+    return `ca. ${zahl(lo)}–${zahl(hi)} ${sign}`;
   }
   // Echtpreis, auf den wir ein Abo hochgerechnet haben.
   if (price.estimated && price.basedOnReal) {
-    return `ca. ${fmt(price.amount)} ${cur}`;
+    return `ca. ${zahl(lo)} ${sign}`;
   }
-  return `${fmt(price.amount)} ${cur}`;
+  return `${umgerechnet ? '≈ ' : ''}${zahl(lo)} ${sign}`;
 }
 
 /** Kurzes Label für die Herkunft eines Preises. */
