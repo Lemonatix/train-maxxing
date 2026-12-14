@@ -3322,6 +3322,11 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
             ($_GET['review'] ?? '') === '1', $gleich),
         // OHNE TREPPEN: nur, wenn der kürzeste Weg Treppen oder Rolltreppen
         // hat und es über Aufzüge auch geht.
+        // Der Grundriss der Ebenen, über die der Weg führt - hell unter dem
+        // Weg, je nach gezeigter Ebene (StationWalks::levelPlan).
+        'levelPlan' => $weg !== null
+            ? (StationWalks::load(__DIR__ . '/data/walks', trim((string) ($_GET['eva'] ?? '')))?->levelPlan($weg['points'] ?? []) ?: null)
+            : null,
         'walkStepFree' => $ohne = ($weg !== null && array_filter($weg['changes'] ?? [], static fn($c) => $c['kind'] !== 'elevator') !== []
             ? stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to, ($_GET['review'] ?? '') === '1', $gleich, true)
             : null),
