@@ -23,6 +23,17 @@ Website aktualisiert ist. Das Öffnen von DB-Links kommt mit dem Update.
   österreichische Züge, aus den Zuglaufdaten der ÖBB-Infrastruktur
   (wöchentlich, etwa zwei Wochen alt; die jüngsten Tage fehlen deshalb).
 
+### Verbessert
+
+- **Wetter wieder als Emoji**, auch nachts mit Mond. Meldet die Vorhersage
+  „bewölkt“, aber ab 50 % Regen, zeigt das Symbol Regen (bei Frost Schnee).
+  „Regen 72 %“ bricht auf dem Handy nicht mehr auseinander.
+- **Zugangs-Meldungen** (Rolltreppe oder Aufzug außer Betrieb) stehen jetzt
+  im Reiter „Zugang“ unter „Infos“ statt als eigene Zeile im Verlauf.
+- **Pünktlichkeit einheitlich:** U-Bahn, S-Bahn und Tram von der MVG
+  bekommen dieselbe Schätzung je Linie wie dieselbe Linie von der DB - vorher
+  stand sie bei der einen Verbindung und bei der anderen nicht.
+
 ## 1.7 (Dezember 2026)
 
 Die Umstiegswege an den neuen Bahnhöfen, die Schweizer Pünktlichkeitsdaten,
