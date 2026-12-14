@@ -264,6 +264,45 @@ export const trips = {
     write(list);
   },
 
+  /**
+   * Live-Zeiten und -Gleise der verfolgten Fahrt in die gemerkte Reise
+   * übernehmen. Sonst stand dieselbe Fahrt im Live-Fenster mit +12 und in
+   * der gemerkten Reise mit dem Stand vom Merken.
+   *
+   * Abschnitt für Abschnitt nach Position - die verfolgte Verbindung ist
+   * dieselbe, die gemerkt wurde. Nur Ist-Felder, nie die Planzeiten.
+   */
+  noteLive(key, journey) {
+    if (!key || !journey?.legs) return;
+    const list = read();
+    const t = list.find((x) => x.key === key);
+    if (!t || (t.journey.legs || []).length !== journey.legs.length) return;
+    let changed = false;
+    const copy = (ziel, quelle, k) => {
+      if (!ziel || !quelle || quelle[k] == null || ziel[k] === quelle[k]) return;
+      ziel[k] = quelle[k];
+      changed = true;
+    };
+    t.journey.legs.forEach((leg, i) => {
+      const neu = journey.legs[i];
+      if (!neu || neu.mode !== leg.mode) return;
+      copy(leg, neu, 'departureReal');
+      copy(leg, neu, 'arrivalReal');
+      copy(leg, neu, 'cancelled');
+      copy(leg.from, neu.from, 'platformReal');
+      copy(leg.to, neu.to, 'platformReal');
+      (leg.stops || []).forEach((halt, k) => {
+        const n = neu.stops?.[k];
+        if (!n || n.name !== halt.name) return;
+        copy(halt, n, 'arrivalReal');
+        copy(halt, n, 'departureReal');
+      });
+    });
+    copy(t.journey, journey, 'departureReal');
+    copy(t.journey, journey, 'arrivalReal');
+    if (changed) write(list);
+  },
+
   remove(key) {
     forget(key);
     write(read().filter((t) => t.key !== key));
