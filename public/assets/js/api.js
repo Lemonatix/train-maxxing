@@ -197,6 +197,12 @@ export const api = {
     }, opts),
 
   /**
+   * Ein geteilter DB-Link ("Verbindung teilen", ...?vbid=...): Start, Ziel,
+   * Datum und Uhrzeit der Verbindung.
+   */
+  dbLink: (vbid, opts) => call('dblink', { vbid }, opts),
+
+  /**
    * Alle DB-Tarife einer Verbindung (Super Sparpreis bis Flexpreis, beide
    * Klassen, mit Bedingungen). `ctx` ist der ctxRecon, den die Suche an der
    * Verbindung als `dbRecon` mitliefert.
