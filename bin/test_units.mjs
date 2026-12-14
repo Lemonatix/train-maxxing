@@ -1052,6 +1052,17 @@ console.log('\nWetter je Zug: Ein-, Ausstieg und Halte');
   pruefe('in elf Tagen: keine Vorhersage', legWeatherPoints(leg, jetzt - 11 * 86400_000).length, 0);
 }
 
+console.log('\nWettersymbol');
+{
+  const { wxSymbol } = await import('../public/assets/js/render.js');
+  pruefe('bewölkt mit 72 % Regen zeigt Regen, bei Frost Schnee, nachts Mond',
+    [wxSymbol({ icon: 'cloudy', precipitationProbability: 72, temperature: 6 }),
+      wxSymbol({ icon: 'cloudy', precipitationProbability: 72, temperature: -1 }),
+      wxSymbol({ icon: 'cloudy', precipitationProbability: 20 }),
+      wxSymbol({ icon: 'clear-night' }), wxSymbol({ icon: 'unbekannt' })],
+    ['🌧️', '🌨️', '☁️', '🌙', '🌡️']);
+}
+
 // ---------------------------------------------------------------------
 console.log('\nGleis von U-Bahn und S-Bahn');
 {
