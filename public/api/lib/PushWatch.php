@@ -269,6 +269,9 @@ final class PushWatch
                 'platPlanned' => self::platform($leg['from']['platform'] ?? null),
                 'plat'        => null,
                 'arrPlat'     => self::platform($leg['to']['platform'] ?? null),
+                // Plangleis am Ausstieg: arrPlat wird mit dem Ist-Gleis aus
+                // dem Zuglauf überschrieben, der Vergleich braucht beide.
+                'arrPlatPlanned' => self::platform($leg['to']['platform'] ?? null),
                 // Ausstieg links/rechts, siehe withExitSides() in index.php.
                 'exitSide'    => in_array($leg['to']['exitSide'] ?? null, ['links', 'rechts', 'beidseitig'], true)
                     ? $leg['to']['exitSide'] : null,
@@ -370,9 +373,16 @@ final class PushWatch
                     $l['label'] . ($verspaetung > 0 ? ': +' . $verspaetung . ' Min' : ': wieder pünktlich'),
                     'Ankunft ' . $l['toName'] . ' jetzt ' . $uhr($an) . '.', false, true);
             }
-            if ($now < $ab && $l['plat'] !== null && $l['platPlanned'] !== null && $l['plat'] !== $l['platPlanned']) {
+            if ($now < $ab && $l['plat'] !== null && $l['platPlanned'] !== null && !self::samePlatform($l['plat'], $l['platPlanned'])) {
                 $add('gleis|' . $i . '|' . $l['plat'], 1, 'Gleiswechsel: ' . $l['label'],
                     'In ' . $l['fromName'] . ' jetzt Gleis ' . $l['plat'] . ' statt ' . $l['platPlanned'] . '.', false);
+            }
+            // Auch am Ausstieg: das neue Ankunftsgleis entscheidet über den
+            // Weg zum Anschluss. Vorher meldete nur die Abfahrt.
+            $arrPlan = $l['arrPlatPlanned'] ?? null;
+            if ($now < $an && $l['arrPlat'] !== null && $arrPlan !== null && !self::samePlatform($l['arrPlat'], $arrPlan)) {
+                $add('gleisan|' . $i . '|' . $l['arrPlat'], 1, 'Gleiswechsel: ' . $l['label'],
+                    'Ankunft in ' . $l['toName'] . ' jetzt auf Gleis ' . $l['arrPlat'] . ' statt ' . $arrPlan . '.', false);
             }
             if ($i < $n - 1) {
                 $weiter = $legs[$i + 1];
@@ -426,6 +436,21 @@ final class PushWatch
     {
         $p = trim((string) $p);
         return $p === '' ? null : $p;
+    }
+
+    /**
+     * Dasselbe Gleis? "7" und "7 A-C" (mit Sektoren) ja, "7" und "17" nicht -
+     * wie LiveTracker.samePlatform. Sonst meldete der Server einen
+     * Gleiswechsel, wo nur eine Quelle die Sektoren mitschreibt.
+     */
+    public static function samePlatform(?string $a, ?string $b): bool
+    {
+        $norm = static function (?string $x): string {
+            $x = strtolower((string) preg_replace('/\s+/', '', (string) $x));
+            $x = (string) preg_replace('/^gleis/', '', $x);
+            return (string) preg_replace('/^(\d+)(?:[a-h]-[a-h]|[a-h]{2,})$/', '$1', $x);
+        };
+        return $norm($a) === $norm($b);
     }
 
     /**
