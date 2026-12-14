@@ -1162,6 +1162,12 @@ ${url.href}`);
       : null;
 
     this.risk = this.assessRisk();
+    // Live-Zeiten und Gleise auch in die Verbindung selbst - damit Liste,
+    // gemerkte Reise und Live-Fenster dasselbe sagen.
+    if (this.applyLiveToJourney()) {
+      this.onJourneyChange?.(this.journey);
+      this.onChange?.();
+    }
     // Die erwartete Ankunft am Ziel an der Verbindung festhalten: daran
     // hängen isOver(), das Wiederherstellen nach einem Neuladen und ob eine
     // gemerkte Reise schon unter "Vergangen" steht.
@@ -1365,13 +1371,14 @@ ${url.href}`);
         });
       }
 
-      const gleis = LiveTracker.platformChange(entry);
-      if (gleis) {
+      for (const g of LiveTracker.platformChanges(entry)) {
         out.push({
-          key: `gleis|${i}|${entry.leg.from?.id}|${gleis.now}`,
+          key: `gleis|${i}|${g.where}|${g.name}|${g.now}`,
           level: 1,
           title: `Gleiswechsel: ${label}`,
-          body: `In ${entry.leg.from?.name} jetzt Gleis ${gleis.now} statt ${gleis.planned}.`,
+          body: g.where === 'ab'
+            ? `In ${g.name} jetzt Gleis ${g.now} statt ${g.planned}.`
+            : `Ankunft in ${g.name} jetzt auf Gleis ${g.now} statt ${g.planned}.`,
         });
       }
     });
@@ -1456,21 +1463,106 @@ ${url.href}`);
   }
 
   /**
-   * Fährt der Zug an einem anderen Gleis ab als bei der Suche angegeben?
+   * Sind zwei Gleisangaben dasselbe Gleis? "7" und "7 A-C" (mit Sektoren)
+   * ja, "7" und "17" nicht. Sonst meldete die Verfolgung einen Gleiswechsel,
+   * wo nur eine Quelle die Sektoren mitschreibt.
+   */
+  static samePlatform(a, b) {
+    const norm = (x) => String(x ?? '').trim().toLowerCase()
+      .replace(/^gleis\s*/, '').replace(/\s+/g, '')
+      .replace(/^(\d+)(?:[a-h]-[a-h]|[a-h]{2,})$/, '$1');
+    return norm(a) === norm(b);
+  }
+
+  /**
+   * Gleiswechsel eines Abschnitts an Ein- UND Ausstieg.
    *
    * Die Suche nennt das Plangleis, der Zuglauf das aktuelle - HAFAS setzt
-   * dort das Ist-Gleis vor das Plangleis.
+   * dort das Ist-Gleis vor das Plangleis. Vorher zählte nur der Einstieg:
+   * ein neues Ankunftsgleis (wichtig für den Umstieg) stand nirgends.
+   *
+   * @returns {{where:'ab'|'an', name:string, planned:string, now:string}[]}
+   */
+  static platformChanges(entry) {
+    if (!entry?.data) return [];
+    const stops = entry.data.stops || [];
+    const out = [];
+    for (const [where, ort] of [['ab', entry.leg.from], ['an', entry.leg.to]]) {
+      const planned = String(ort?.platform || '').trim();
+      if (!planned) continue;
+      const hit = stops.find((s) => String(s.id || '') === String(ort?.id || ' '))
+        || stops.find((s) => s.name === ort?.name);
+      const now = String(hit?.platform || '').trim();
+      if (now && !LiveTracker.samePlatform(now, planned)) {
+        out.push({ where, name: ort?.name || '', planned, now });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Fährt der Zug an einem anderen Gleis ab als bei der Suche angegeben?
    *
    * @returns {?{planned:string, now:string}}
    */
   static platformChange(entry) {
-    const planned = String(entry.leg.from?.platform || '').trim();
-    if (!planned || !entry.data) return null;
-    const stops = entry.data.stops || [];
-    const ein = stops.find((s) => String(s.id || '') === String(entry.leg.from?.id || ' '))
-      || stops.find((s) => s.name === entry.leg.from?.name);
-    const now = String(ein?.platform || '').trim();
-    return now && now !== planned ? { planned, now } : null;
+    const g = LiveTracker.platformChanges(entry).find((x) => x.where === 'ab');
+    return g ? { planned: g.planned, now: g.now } : null;
+  }
+
+  /**
+   * Die Live-Zeiten und -Gleise in die verfolgte Verbindung schreiben.
+   *
+   * Vorher stand im Live-Fenster der frische Stand aus dem Zuglauf, in der
+   * Trefferliste und bei der gemerkten Reise aber weiter der Stand der
+   * Suche - dieselbe Fahrt mit zwei verschiedenen Zeiten. Jetzt zieht die
+   * Verbindung nach; app.js speichert sie (auch in der gemerkten Reise) und
+   * zeichnet die Liste neu.
+   *
+   * @returns {boolean} hat sich etwas geändert?
+   */
+  applyLiveToJourney() {
+    if (!this.journey) return false;
+    let changed = false;
+    const setTime = (obj, k, v) => {
+      if (!obj || !v || !Number.isFinite(Date.parse(v))) return;
+      if (Date.parse(obj[k] || '') === Date.parse(v)) return;
+      obj[k] = v;
+      changed = true;
+    };
+    for (const entry of this.legs) {
+      const stops = entry.data?.stops || [];
+      if (!stops.length) continue;
+      const leg = entry.leg;
+      const find = (ort) => stops.find((x) => String(x.id || '') === String(ort?.id || ' '))
+        || stops.find((x) => x.name === ort?.name);
+      const ein = find(leg.from);
+      const aus = find(leg.to);
+      setTime(leg, 'departureReal', ein?.departureReal);
+      setTime(leg, 'arrivalReal', aus?.arrivalReal);
+      for (const halt of leg.stops || []) {
+        const r = find(halt);
+        if (!r) continue;
+        setTime(halt, 'arrivalReal', r.arrivalReal);
+        setTime(halt, 'departureReal', r.departureReal);
+      }
+      for (const g of LiveTracker.platformChanges(entry)) {
+        const ort = g.where === 'ab' ? leg.from : leg.to;
+        if (ort && ort.platformReal !== g.now) {
+          ort.platformReal = g.now;
+          changed = true;
+        }
+      }
+      // Ausgefallen laut Zuglauf: auch die Verbindung soll es wissen.
+      if (LiveTracker.isCancelled(entry) && !leg.cancelled) {
+        leg.cancelled = true;
+        changed = true;
+      }
+    }
+    const zuege = LiveTracker.trackableLegs(this.journey);
+    setTime(this.journey, 'departureReal', zuege[0]?.departureReal);
+    setTime(this.journey, 'arrivalReal', zuege[zuege.length - 1]?.arrivalReal);
+    return changed;
   }
 
   /**
@@ -2421,6 +2513,11 @@ ${url.href}`);
     // Information, wegen der man überhaupt hinschaut.
     if (this.risk) p.append(this.renderRisk());
 
+    // GLEISWECHSEL gut sichtbar oben, nicht nur als Zahl im Streckenverlauf:
+    // vorher änderte sich dort die Nummer ohne jede Markierung.
+    const gleise = this.renderPlatformChanges();
+    if (gleise) p.append(gleise);
+
     // Direkt darunter, was einem deswegen zusteht.
     const rechte = this.renderRights();
     if (rechte) p.append(rechte);
@@ -2438,6 +2535,36 @@ ${url.href}`);
       mehr.append(...mvg.slice(2));
       p.append(mehr);
     }
+  }
+
+  /** Kasten mit allen Gleiswechseln, die noch vor einem liegen. */
+  renderPlatformChanges() {
+    const jetzt = Date.now();
+    const zeilen = [];
+    for (const entry of this.legs) {
+      const an = Date.parse(entry.leg.arrivalReal || entry.leg.arrival || '');
+      if (Number.isFinite(an) && an < jetzt) continue;
+      if (LiveTracker.isCancelled(entry)) continue;
+      const label = trainLabel(entry.leg);
+      for (const g of LiveTracker.platformChanges(entry)) {
+        if (g.where === 'ab') {
+          const ab = Date.parse(entry.leg.departureReal || entry.leg.departure || '');
+          if (Number.isFinite(ab) && ab < jetzt - 60_000) continue; // schon eingestiegen
+        }
+        zeilen.push({ label, ...g });
+      }
+    }
+    if (!zeilen.length) return null;
+    const box = el('div', 'live__platforms');
+    box.setAttribute('role', 'status');
+    for (const z of zeilen) {
+      const p = el('p', 'live__platform-change');
+      p.append(el('strong', null, 'Gleiswechsel'), ` ${z.label} – ${z.where === 'ab' ? 'Abfahrt' : 'Ankunft'} ${z.name}: `);
+      const neu = platformLabel('leg__platform is-changed', z.now);
+      p.append(neu, ` statt `, el('s', null, `Gl. ${z.planned}`));
+      box.append(p);
+    }
+    return box;
   }
 
   /**
@@ -2989,7 +3116,20 @@ ${url.href}`);
         const b = exitSideBadge(leg.to);
         if (b) li.append(b);
       }
-      if (gleis) li.append(platformLabel('live__stop-platform', gleis));
+      if (gleis) {
+        // Gleiswechsel kenntlich machen: gegen das Plangleis der Verbindung
+        // am Ein- und Ausstieg, unterwegs gegen das Plangleis des Zuglaufs.
+        const plan = i === 0 && slice.length > 1 ? leg.from?.platform
+          : ende ? leg.to?.platform
+          : s.platformPlanned;
+        const pill = platformLabel('live__stop-platform', gleis);
+        if (plan && !LiveTracker.samePlatform(plan, gleis)) {
+          pill.classList.add('is-changed');
+          pill.title = `Gleiswechsel: jetzt Gleis ${gleis} statt ${plan}`;
+          pill.append(el('s', 'live__stop-platform-old', String(plan)));
+        }
+        li.append(pill);
+      }
       list.append(li);
     });
     return list;
