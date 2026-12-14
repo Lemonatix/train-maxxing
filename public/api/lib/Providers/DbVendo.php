@@ -321,6 +321,75 @@ final class DbVendo
     }
 
     /**
+     * Eine in der DB-App oder auf bahn.de geteilte Verbindung
+     * ("Verbindung teilen": https://www.bahn.de/buchung/start?vbid=...).
+     * bahn.de hält dazu Start, Ziel und den ctxRecon der Verbindung bereit
+     * (`/web/api/angebote/verbindung/<vbid>`) - dieselbe Idee wie in
+     * BetterBahn. Aus dem ctxRecon kommen die Bahnhofsnummern (@L=) und die
+     * Abfahrt des ersten Zuges, damit die Suche genau dort beginnt.
+     *
+     * @return array{ok:bool,error:?string,data:array}
+     */
+    public function sharedConnection(string $vbid): array
+    {
+        $base = preg_replace('#/fahrplan$#', '/verbindung/', $this->cfg['bahnde']['journeys'])
+            ?? $this->cfg['bahnde']['journeys'];
+        $res = $this->http->getJson($base . rawurlencode($vbid), $this->browserHeaders());
+        $blocked = $this->detectBlock($res);
+        if ($blocked !== null) {
+            return ['ok' => false, 'error' => $blocked, 'data' => []];
+        }
+        // Unbekannte vbid: die DB antwortet mit 500 statt 404.
+        if (in_array($res['status'], [400, 404, 500], true)) {
+            return ['ok' => false, 'error' => 'Die DB kennt diesen Link nicht (mehr).', 'data' => []];
+        }
+        if (!$res['ok'] || !is_array($res['json'])) {
+            return ['ok' => false, 'error' => 'DB: HTTP ' . $res['status'], 'data' => []];
+        }
+        $data = self::parseShared($res['json']);
+        return $data === null
+            ? ['ok' => false, 'error' => 'Die geteilte Verbindung ließ sich nicht lesen.', 'data' => []]
+            : ['ok' => true, 'error' => null, 'data' => $data];
+    }
+
+    /**
+     * Antwort von `/angebote/verbindung/<vbid>` -> Start, Ziel, Abfahrt.
+     * Im ctxRecon stehen die Abschnitte vor "¶KC¶": je Abschnitt Start und
+     * Ziel als "@O=Name@...@L=8000105@" und dahinter "$202612200857$"
+     * (Abfahrt, Ortszeit). Erster Halt = Start, letzter = Ziel.
+     */
+    public static function parseShared(array $j): ?array
+    {
+        $recon = (string) ($j['hinfahrtRecon'] ?? '');
+        $teil = explode('¶KC¶', $recon)[0];
+        preg_match_all('/@O=([^@]*)@[^$¶]*?@L=(\d{6,9})@/u', $teil, $orte, PREG_SET_ORDER);
+        if (count($orte) < 2) {
+            return null;
+        }
+        $von = $orte[0];
+        $nach = $orte[count($orte) - 1];
+        $datum = null;
+        $zeit = null;
+        if (preg_match('/\$(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\$/', $teil, $m)) {
+            $datum = "$m[1]-$m[2]-$m[3]";
+            $zeit = "$m[4]:$m[5]";
+        } elseif (is_string($j['hinfahrtDatum'] ?? null) && ($t = strtotime($j['hinfahrtDatum'])) !== false) {
+            $lokal = (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone('Europe/Berlin'));
+            $datum = $lokal->format('Y-m-d');
+            $zeit = $lokal->format('H:i');
+        }
+        if ($datum === null) {
+            return null;
+        }
+        return [
+            'from' => ['id' => $von[2], 'name' => (string) ($j['startOrt'] ?? $von[1]) ?: $von[1]],
+            'to'   => ['id' => $nach[2], 'name' => (string) ($j['zielOrt'] ?? $nach[1]) ?: $nach[1]],
+            'date' => $datum,
+            'time' => $zeit,
+        ];
+    }
+
+    /**
      * Abfahrtstafel von bahn.de (`/web/api/reiseloesung/abfahrten`).
      *
      * WOZU: Die DB kennt jede Haltestelle, über die sie routet - auch die
