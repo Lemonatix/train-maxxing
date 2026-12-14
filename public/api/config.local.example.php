@@ -26,6 +26,9 @@ return [
             // "SIRI-SX Planned" - eigener Token: geplante Bauarbeiten und
             // Unterbrüche in der Schweiz für die Baustellen-Karte. Er muss
             // den Datensatz la/siri-sx öffnen (SwissSiriSx.php).
+            // "GTFS-RT" (Trip Updates der ganzen Schweiz, SwissGtfsRt.php): eigener
+            // Token. Färbt S-Bahnen und Regionalzüge auf der Live-Karte.
+            'gtfsrt_token' => '',
             'sirisx_planned_token' => '',
             // "SIRI-SX Unplanned" - eigener Token: kurzfristige Störungen
             // (noch nicht genutzt).
