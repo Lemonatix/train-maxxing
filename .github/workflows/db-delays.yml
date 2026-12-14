@@ -14,6 +14,8 @@
 #
 # Dazu die Schweiz: ch/<Tag>.json und ch/stops/<Tag>/ aus den Ist-Daten von
 # opentransportdata.swiss (bin/ch_daily_delays.py), eine CSV je Betriebstag.
+# Und Österreich: at/<Tag>.json aus den Zuglaufdaten der ÖBB-Infrastruktur
+# (bin/at_daily_delays.py), ein ZIP mit einer CSV je Woche.
 name: DB-Verspätungen
 
 on:
@@ -78,6 +80,15 @@ jobs:
             if [ ! -f "daten/ch/$tag.json" ] || [ ! -d "daten/ch/stops/$tag" ]; then
               python3 code/bin/ch_daily_delays.py "$tag" daten || echo "$tag: keine Schweizer Ist-Daten"
             fi
+          done
+          # Österreich: die ÖBB legen ihre Zuglaufdaten wöchentlich als ein
+          # ZIP ab (etwa zwei Wochen hinter heute). Geholt wird es nur, wenn
+          # es sich geändert hat (at/.stand).
+          python3 code/bin/at_daily_delays.py daten || echo "keine ÖBB-Zuglaufdaten"
+          grenze=$(date -u -d '-40 day' +%F)
+          for f in daten/at/20*.json; do
+            [ -e "$f" ] || continue
+            if [ "$(basename "$f" .json)" \< "$grenze" ]; then rm -f "$f"; fi
           done
           grenze=$(date -u -d '-40 day' +%F)
           for f in daten/ch/20*.json; do
