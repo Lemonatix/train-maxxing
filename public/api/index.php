@@ -233,6 +233,7 @@ const RATE_COST = [
     'platforms'      => 4,
     'nextconnection' => 4,
     'offers'         => 4,
+    'dblink'         => 2,
     'departures'     => 2,
     // Zwei Tafeln (Ab- und Ankunft), aber kurz gecacht und je Bahnhof und
     // Viertelstunde geteilt - die Live-Verfolgung fragt jede Minute.
@@ -343,6 +344,9 @@ try {
             break;
         case 'localroute':
             handleLocalRoute($http, $config, $cache);
+            break;
+        case 'dblink':
+            handleDbLink($http, $config, $cache);
             break;
         case 'offers':
             handleOffers($http, $config, $cache);
@@ -2152,6 +2156,32 @@ function handleLocalRoute(Http $http, array $config, Cache $cache): void
  * über deren ctxRecon (siehe DbVendo::offers()). Das Frontend fragt beim
  * Aufklappen.
  */
+/**
+ * Ein geteilter DB-Link ("Verbindung teilen" in der DB-App, ?vbid=...)
+ * -> Start, Ziel, Datum und Uhrzeit für die Suche hier.
+ */
+function handleDbLink(Http $http, array $config, Cache $cache): void
+{
+    $vbid = strtolower(trim((string) ($_GET['vbid'] ?? '')));
+    if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $vbid)) {
+        fail('Parameter "vbid" fehlt oder ist ungültig.', 400);
+    }
+    if (($config['providers']['db']['enabled'] ?? false) !== true) {
+        fail('Die DB-Anbindung ist abgeschaltet.', 400);
+    }
+    $key = 'dblink:' . $vbid;
+    $cached = $cache->get($key, 86400);
+    if ($cached !== null) {
+        ok($cached + ['cached' => true]);
+    }
+    $res = (new DbVendo($http, $config['providers']['db']))->sharedConnection($vbid);
+    if (!$res['ok']) {
+        fail((string) $res['error'], 502);
+    }
+    $cache->set($key, $res['data']);
+    ok($res['data']);
+}
+
 function handleOffers(Http $http, array $config, Cache $cache): void
 {
     if (($config['providers']['db']['enabled'] ?? false) !== true) {
