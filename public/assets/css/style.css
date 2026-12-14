@@ -4166,7 +4166,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .wx { margin-top: 0.6rem; display: grid; gap: 0.25rem; }
 .wx__line { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-dim); font-size: 0.86rem; }
 .wx__icon { display: inline-flex; align-self: center; color: var(--text-dim); }
-.wx__icon svg { width: 1.15rem; height: 1.15rem; }
+.wx__icon { font-size: 1.05rem; line-height: 1; }
 .wx__alert { margin: 0; font-size: 0.84rem; color: var(--amber); }
 .wx__alert.is-severe { color: var(--rose); font-weight: 600; }
 /* Reiter "Wetter": Zeit, Symbol, Temperatur, Ort, Beschreibung je Zeile. */
@@ -4204,35 +4204,19 @@ dialog.info[open] { display: flex; flex-direction: column; }
    gelten nicht, Ersatzverkehr. */
 .leg__amenity--warn { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); }
 
-/* Aufzug gesperrt, Bahnsteig nicht barrierefrei: zwei Zeilen, ein Tipp
-   öffnet den ganzen Text. */
-.leg__access {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+/* Reiter "Zugang": Aufzug gesperrt, Rolltreppe außer Betrieb - je Halt. */
+.fahrt__label--block { display: block; margin: 0.5rem 0 0.15rem; }
+.fahrt__label--block:first-child { margin-top: 0; }
+.fahrt__access {
+  margin: 0.2rem 0 0;
   padding: 0.25rem 0.5rem;
   border-left: 2px solid var(--purple);
   border-radius: var(--radius-xs);
   background: var(--purple-soft);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
   color: var(--text-dim);
-  cursor: pointer;
-}
-
-.leg__access.is-open { display: block; -webkit-line-clamp: unset; line-clamp: none; }
-.leg__access:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-.leg__access-label {
-  margin-right: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  color: var(--purple);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
 }
 
 /* --- Tarife der DB ---------------------------------------------------- */
