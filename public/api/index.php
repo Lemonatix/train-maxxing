@@ -1573,6 +1573,26 @@ function withTransferStopDays(Http $http, Cache $cache, array $config, array $jo
 }
 
 /**
+ * Pünktlichkeit für Abschnitte, die erst nach Schritt 5 dazukommen: die
+ * MVG-Zubringer und Stadtfahrten in München. Ohne das trug dieselbe U6 von
+ * der DB eine Schätzung und von der MVG keine. Vorhandenes bleibt.
+ */
+function withLaterHistory(array $config, array $journeys): array
+{
+    $punct = new Punctuality((string) $config['cache_dir']);
+    if (!$punct->isAvailable()) {
+        return $journeys;
+    }
+    foreach ($journeys as $i => $j) {
+        $h = ($j['history'] ?? []) + $punct->forJourney($j);
+        if ($h !== []) {
+            $journeys[$i]['history'] = $h;
+        }
+    }
+    return $journeys;
+}
+
+/**
  * Zugbezogene Angaben zwischen Abschnitten desselben Zuges teilen.
  *
  * Ob das Deutschlandticket in einem IC gilt (IC 87 Stuttgart-Singen, IC 17
@@ -3805,7 +3825,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
         );
         if ($mitZubringer !== []) {
             // Der Umstieg zwischen U-Bahn und Fernzug zählt jetzt mit.
-            $journeys = array_map('annotateTransfers', $mitZubringer);
+            $journeys = withLaterHistory($config, array_map('annotateTransfers', $mitZubringer));
         } elseif ($journeys !== []) {
             $notices[] = 'Für das Stück in der Stadt hat die MVG gerade keine Verbindung geliefert - '
                 . 'gezeigt ist nur der Fernverkehr ab bzw. bis ' . CityTrips::HUB_NAME . '.';
@@ -3827,6 +3847,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     }
     if ($localJourneys !== []) {
         $journeys = CityTrips::merge($journeys, $localJourneys, 'trainLabels');
+        $journeys = withLaterHistory($config, $journeys);
         // Reine Stadtfahrt: kein Preis zu schätzen, die MVG nennt Tarifzonen.
         // Ohne das stünde oben "alle Preise sind Schätzungen".
         if ($mvgOnly && $priceSource === 'estimate') {
