@@ -148,6 +148,7 @@ require __DIR__ . '/lib/Providers/Overpass.php';
 require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
+require __DIR__ . '/lib/CoupledPlatforms.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/GtfsRt.php';
 require __DIR__ . '/lib/Providers/SwissGtfsRt.php';
@@ -1482,7 +1483,7 @@ function withSwissPlatforms(Http $http, array $config, Cache $cache, array $jour
                     || trim((string) ($l[$seite]['platform'] ?? '')) !== '') {
                     continue;
                 }
-                $key = 'chgl:' . $id . ':' . $kind . ':' . $t . ':' . ($l['trainNumber'] ?? '');
+                $key = 'chgl2:' . $id . ':' . $kind . ':' . $t . ':' . ($l['trainNumber'] ?? '');
                 $stellen[] = [$i, $k, $seite, $key];
                 $alt = $cache->get($key, 3600);
                 if (is_string($alt)) {
@@ -1520,6 +1521,77 @@ function withSwissPlatforms(Http $http, array $config, Cache $cache, array $jour
                     && trim((string) ($stop['platform'] ?? '')) === '') {
                     $journeys[$i]['legs'][$k]['stops'][$s]['platform'] = $gl;
                 }
+            }
+        }
+    }
+    return $journeys;
+}
+
+/**
+ * Gleise von Flügelzügen. Fahren zwei Züge gekuppelt (RJX 562 und RJX 162
+ * nach Salzburg, EN 40467 mit EC 463 nach Wien), nennt die ÖBB das Gleis
+ * oft nur bei EINEM Teil - beim anderen fehlte es am Ziel ganz. Dann hilft
+ * die Tafel des Bahnhofs: erst der eigene Zug dort, sonst das Gleis eines
+ * Fernzugs zur selben Minute, wenn es genau eines gibt.
+ *
+ * Nur für Abschnitte ohne Gleis, höchstens sechs Tafeln je Suche, eine
+ * Stunde gemerkt.
+ */
+function withCoupledPlatforms(Http $http, array $config, Cache $cache, array $journeys): array
+{
+    $stellen = [];
+    $tafeln = [];
+    foreach ($journeys as $i => $j) {
+        foreach ($j['legs'] ?? [] as $k => $l) {
+            if (($l['mode'] ?? '') !== 'train' || !CoupledPlatforms::longDistance((string) ($l['category'] ?? ''))) {
+                continue;
+            }
+            foreach (['from' => 'departure', 'to' => 'arrival'] as $seite => $kind) {
+                $id = ltrim((string) ($l[$seite]['id'] ?? ''), '0');
+                $iso = (string) ($l[$kind] ?? '');
+                if (!preg_match('/^\d{7}$/', $id) || $iso === '' || trim((string) ($l[$seite]['platform'] ?? '')) !== '') {
+                    continue;
+                }
+                try {
+                    $t = new DateTimeImmutable($iso);
+                } catch (Throwable) {
+                    continue;
+                }
+                $tafel = $id . '|' . $kind . '|' . $t->format('Y-m-d H:i');
+                $stellen[] = [$i, $k, $seite, $tafel, (string) ($l['name'] ?? ''), $t->getTimestamp()];
+                $tafeln[$tafel] = [$id, $kind, $t];
+            }
+        }
+    }
+    if ($stellen === []) {
+        return $journeys;
+    }
+    $oebb = new OebbHafas($http, $config['providers']['oebb']);
+    $daten = [];
+    foreach (array_slice($tafeln, 0, 6, true) as $tafel => [$id, $kind, $t]) {
+        $key = 'flgl:' . $tafel;
+        $hit = $cache->get($key, 3600);
+        if (is_array($hit)) {
+            $daten[$tafel] = $hit;
+            continue;
+        }
+        $res = $oebb->stationBoard($id, $t->format('Y-m-d'), $t->format('H:i'), $kind === 'arrival', 2, 30);
+        $daten[$tafel] = $res['ok'] ? array_map(static fn($e) => [
+            'name' => $e['name'], 'category' => $e['category'], 'planned' => $e['planned'], 'platform' => $e['platform'],
+        ], $res['data']) : [];
+        $cache->set($key, $daten[$tafel]);
+    }
+    foreach ($stellen as [$i, $k, $seite, $tafel, $name, $zeit]) {
+        $gl = CoupledPlatforms::pick($daten[$tafel] ?? [], $name, $zeit);
+        if ($gl === null) {
+            continue;
+        }
+        $journeys[$i]['legs'][$k][$seite]['platform'] = $gl;
+        $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'board';
+        foreach ($journeys[$i]['legs'][$k]['stops'] ?? [] as $s => $stop) {
+            if (($stop['id'] ?? null) === ($journeys[$i]['legs'][$k][$seite]['id'] ?? '')
+                && trim((string) ($stop['platform'] ?? '')) === '') {
+                $journeys[$i]['legs'][$k]['stops'][$s]['platform'] = $gl;
             }
         }
     }
@@ -3785,6 +3857,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     $journeys = withMvgPlatforms($http, $config, $cache, $journeys);
     $journeys = withArchivePlatforms($http, $config, $cache, $journeys);
     $journeys = withSwissPlatforms($http, $config, $cache, $journeys);
+    $journeys = withCoupledPlatforms($http, $config, $cache, $journeys);
     $journeys = withDelfi($journeys);
     $journeys = withExitSides($journeys);
 
