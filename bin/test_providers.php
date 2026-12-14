@@ -1393,6 +1393,12 @@ $stops = (new DbDelayArchive($stopHttp, $stopCache, ['base' => 'https://x/']))
 pruefe('Verspätung am Umstiegsbahnhof: Wert, pünktlich, fehlender Tag',
     $stops, ['ICE 618' => ['8000013' => [['d' => '2026-11-20', 'v' => 0], ['d' => '2026-11-21', 'v' => 9]]]]);
 pruefe('Halte-Fächer aus dem richtigen Ordner', $stopHttp->gefragt[0] ?? '', 'https://x/stops/2026-11-19/10.json');
+pruefe('Baustellen: Meldung zu einem Zug ist keine Baustelle',
+    [OebbHafas::trainSpecific('DB-Bauarbeiten - Umleitung', 'Dieser Zug wird zwischen Nürnberg Hbf und Linz Hbf umgeleitet.'),
+     OebbHafas::trainSpecific('Bauarbeiten - Zugausfall', 'Dieser Zug fällt zwischen Wien Hbf und Nürnberg Hbf aus.'),
+     OebbHafas::trainSpecific('Bauarbeiten - Schienenersatzverkehr', 'Wir haben für Sie einen Schienenersatzverkehr eingerichtet.')],
+    [true, true, false]);
+
 // Österreich: at/<Tag>.json, Schlüssel nur die Nummer - aber nicht für
 // einen Zug, den DB oder Schweiz kennen.
 $atHttp = new class extends Http {
