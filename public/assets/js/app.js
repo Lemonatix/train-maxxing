@@ -3341,7 +3341,10 @@ function renderTrainPanel(panel, head, t) {
     badge.textContent = 'pünktlich';
     badge.dataset.state = 'good';
   }
-  head.append(badge);
+  // Vor dem Schließen-Knopf: dahinter rutschte es auf dem Handy in eine
+  // eigene Zeile.
+  head.querySelector('.train-panel__delay')?.remove();
+  head.insertBefore(badge, head.querySelector('.train-panel__close'));
 
   // Diesen Zug verfolgen - den ganzen Lauf, vom ersten bis zum letzten Halt.
   const jid = state.trainJid;
