@@ -2901,18 +2901,21 @@ function statsLine(st) {
 function delaySource(days) {
   const db = (days || []).some((x) => x.src === 'db');
   const ch = (days || []).some((x) => x.src === 'ch');
-  const archiv = db || ch;
+  const at = (days || []).some((x) => x.src === 'at');
+  const archiv = db || ch || at;
   // opentransportdata.swiss verlangt die Nennung als Bezugsort.
   const herkunft = [
     db ? 'Deutsche Bahn (CC BY 4.0) über das Archiv piebro/deutsche-bahn-data' : null,
     ch ? 'Ist-Daten von opentransportdata.swiss' : null,
+    // Lizenz CC BY 3.0 AT verlangt genau diese Nennung.
+    at ? 'Datenquelle: ÖBB-Infrastruktur AG (Zuglaufdaten, etwa zwei Wochen alt)' : null,
   ].filter(Boolean).join(' und ');
   const box = el('details', 'delay-chart__src');
   const kopf = el('summary', null, 'ⓘ Quelle');
   kopf.addEventListener('click', (e) => e.stopPropagation());
   box.append(kopf, el('p', null, archiv
     ? `${herkunft}, ergänzt um eigene Messungen. `
-      + (ch ? 'Gemessen wird die Ankunft am Ziel des Zuges, bei Zielen im Ausland am letzten Halt mit Ist-Zeit. '
+      + (ch || at ? 'Gemessen wird die Ankunft am Ziel des Zuges, bei Zielen im Ausland am letzten Halt mit Ist-Zeit. '
         : 'Gemessen wird die Ankunft am Ziel des Zuges; späte Ankünfte sind die letzte Prognose davor. ')
       + 'Pünktlich heißt: weniger als 6 Minuten zu spät, wie bei der DB. '
       + '✕ = ausgefallen, – = fuhr laut Fahrplan nicht, ? = keine Daten (das Archiv hat an dem Tag Lücken).'
