@@ -1,5 +1,28 @@
 # Änderungen
 
+## Nächste Version
+
+Die Live-Verspätungen (Schweiz, Deutschland) und die österreichische
+Pünktlichkeit kommen vom Server und gelten auch für ältere Apps, sobald die
+Website aktualisiert ist. Das Öffnen von DB-Links kommt mit dem Update.
+
+### Neu
+
+- **DB-Verbindung öffnen:** einen geteilten Link aus dem DB Navigator oder
+  von bahn.de (mit `vbid=`) in „Von“ oder „Nach“ einfügen - die App sucht
+  dieselbe Verbindung (Start, Ziel, Tag und Uhrzeit). Auch als
+  `?vbid=…` an der Adresse.
+- **Live-Karte Schweiz:** Verspätungen aus dem GTFS-RT-Feed von
+  opentransportdata.swiss, auch für S-Bahnen und Regionalzüge, für die HAFAS
+  nur den Fahrplan kennt.
+- **Live-Karte Deutschland:** S-Bahnen und Regionalzüge zeigen ihre
+  Verspätung jetzt auch dort, wo HAFAS nur den Fahrplan hat (Berlin,
+  Stuttgart, Köln, Hamburg …) - aus der Echtzeit von gtfs.de (DELFI,
+  CC BY-SA 4.0). Der Fahrplan dazu wird einmal am Tag im Push-Cron geholt.
+- **Pünktlichkeit Österreich:** das Verspätungsdiagramm kennt jetzt auch
+  österreichische Züge, aus den Zuglaufdaten der ÖBB-Infrastruktur
+  (wöchentlich, etwa zwei Wochen alt; die jüngsten Tage fehlen deshalb).
+
 ## 1.7 (Dezember 2026)
 
 Die Umstiegswege an den neuen Bahnhöfen, die Schweizer Pünktlichkeitsdaten,
