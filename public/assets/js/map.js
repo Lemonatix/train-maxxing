@@ -119,10 +119,17 @@ function yToLat(y, z) {
 // ---------------------------------------------------------------------------
 
 /** Ebenenbezeichnung: 0 wird zu "E", der Rest bleibt die Zahl. */
-function levelName(lv) {
+export function levelName(lv) {
   if (lv == null) return '–';
   if (lv === 0) return 'E';
   return lv > 0 ? `+${lv}` : String(lv);
+}
+
+/** Ausgeschrieben: "−4" allein sagt wenig, "4. Untergeschoss" schon. */
+export function levelWords(lv) {
+  if (lv == null) return 'unbekannte Ebene';
+  if (lv === 0) return 'Ebene E (Straßenniveau)';
+  return lv < 0 ? `Ebene ${levelName(lv)} (${-lv}. Untergeschoss)` : `Ebene ${levelName(lv)} (${lv}. Obergeschoss)`;
 }
 
 /**
@@ -1458,7 +1465,7 @@ export class RouteMap {
 
     const i = ebenen.indexOf(this.level);
     this.levelOut.textContent = levelName(this.level);
-    this.levelOut.title = `Ebene ${this.levelOut.textContent} von ${ebenen.length}`;
+    this.levelOut.title = levelWords(this.level);
     this.levelUp.disabled = i <= 0;
     this.levelDown.disabled = i < 0 || i >= ebenen.length - 1;
   }
