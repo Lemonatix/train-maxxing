@@ -138,8 +138,19 @@ final class SwissOpenData
             return null;
         }
         foreach ($board as $e) {
+            if (ltrim((string) ($e['number'] ?? ''), '0') !== $num) {
+                continue;
+            }
             $t = strtotime((string) ($e['stop'][$kind] ?? ''));
-            if ($t !== false && abs($t - $plan) <= 60 && ltrim((string) ($e['number'] ?? ''), '0') === $num) {
+            if ($t !== false && abs($t - $plan) <= 60) {
+                return $e;
+            }
+            // Die Ankunftstafel nennt bei Zügen, die weiterfahren, keine
+            // Ankunft, nur die Abfahrt danach (ICE 279 in Basel SBB: an
+            // 13:47, Tafel "ab 13:58", Gleis 4). Gleiche Nummer und eine
+            // Abfahrt bis 40 Minuten nach der Ankunft: derselbe Zug.
+            $ab = strtotime((string) ($e['stop']['departure'] ?? ''));
+            if ($kind === 'arrival' && $t === false && $ab !== false && $ab >= $plan - 60 && $ab - $plan <= 2400) {
                 return $e;
             }
         }
