@@ -82,8 +82,12 @@ function tripAlerts(journey, runs) {
     const delay = run.hasRealtime ? LiveTracker.liveDelay(entry) : null;
     const grundGenannt = delay >= 5 && grund;
     if (delay >= 5) out.push({ level: 2, text: mitGrund(`${label}: +${delay} min`) });
-    const gleis = LiveTracker.platformChange(entry);
-    if (gleis) out.push({ level: 2, text: `${label} in ${leg.from?.name}: Gleis ${gleis.now} statt ${gleis.planned}` });
+    // Gleiswechsel an Ein- und Ausstieg - der am Ausstieg zählt für den Umstieg.
+    for (const g of LiveTracker.platformChanges(entry)) {
+      out.push({ level: 2, text: g.where === 'ab'
+        ? `${label} in ${g.name}: Gleis ${g.now} statt ${g.planned}`
+        : `${label} kommt in ${g.name} auf Gleis ${g.now} an statt ${g.planned}` });
+    }
 
     for (const text of meldungen) {
       if (grundGenannt && text === grund) continue;
@@ -212,6 +216,7 @@ function dayLabel(iso) {
  * @param {object} actions
  *   track(journey)    Live-Verfolgung starten
  *   isTracking(j)     läuft sie für diese Reise?
+ *   liveJourney()     die gerade verfolgte Fahrt samt Zugläufen ({journey, runs}) oder null
  *   search(trip)      dieselbe Strecke neu suchen (zur Abfahrtszeit)
  *   state             App-Zustand (Modus, Klasse) für den Streckenverlauf
  *   loadPlatforms, loadSequence  wie in der Trefferliste: Lageplan, Wagenreihung
@@ -354,6 +359,21 @@ export function initTrips(root, actions) {
       const s = live.get(t.key);
       for (const h of tripAlerts(t.journey, s?.runs)) zeilen.push({ ...h, t });
     }
+    // DIE VERFOLGTE FAHRT, auch wenn sie nicht gemerkt ist: ein Gleiswechsel
+    // oder Ausfall stand vorher nur hier, wenn die Reise einen Stern hatte.
+    // Ist sie gemerkt, steht sie oben schon - dann nicht doppelt.
+    const lauf = actions.liveJourney?.();
+    if (lauf?.journey && !kommend.some((t) => actions.isTracking?.(t.journey))) {
+      const legs = lauf.journey.legs || [];
+      const t = {
+        key: null,
+        live: true,
+        journey: lauf.journey,
+        from: legs[0]?.from,
+        to: legs[legs.length - 1]?.to,
+      };
+      for (const h of tripAlerts(lauf.journey, lauf.runs)) zeilen.push({ ...h, t });
+    }
     if (!zeilen.length) return null;
     zeilen.sort((a, b) => b.level - a.level);
 
@@ -366,10 +386,12 @@ export function initTrips(root, actions) {
       const nach = h.t.to?.name || j.legs[j.legs.length - 1]?.to?.name || '?';
       const ab = new Date(j.departure);
       const wann = `${dayLabel(j.departure)} ${ab.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
-      li.append(el('span', 'trips__alert-trip', `${wann} · ${von} → ${nach}`), el('span', 'trips__alert-text', h.text));
+      li.append(el('span', 'trips__alert-trip', `${h.t.live ? 'Live · ' : ''}${wann} · ${von} → ${nach}`), el('span', 'trips__alert-text', h.text));
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
-      const hin = () => root.querySelector(`[data-trip="${CSS.escape(h.t.key)}"]`)
+      // Die verfolgte, nicht gemerkte Fahrt steht im Live-Fenster darüber.
+      const hin = () => (h.t.live ? document.getElementById('live-panel')
+        : root.querySelector(`[data-trip="${CSS.escape(h.t.key)}"]`))
         ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       li.addEventListener('click', hin);
       li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hin(); } });
