@@ -33,6 +33,10 @@ Website aktualisiert ist. Das Öffnen von DB-Links kommt mit dem Update.
 - **Pünktlichkeit einheitlich:** U-Bahn, S-Bahn und Tram von der MVG
   bekommen dieselbe Schätzung je Linie wie dieselbe Linie von der DB - vorher
   stand sie bei der einen Verbindung und bei der anderen nicht.
+- **Baustellenkarte:** Meldungen zu einem einzelnen Zug („Dieser Zug wird
+  zwischen Nürnberg und Linz umgeleitet“) erscheinen nicht mehr als
+  Baustelle von Nürnberg bis Wien. Die Karte lädt jetzt auch ohne Suche
+  nach drei Sekunden oder beim Herunterscrollen.
 
 ## 1.7 (Dezember 2026)
 
