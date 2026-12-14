@@ -1486,7 +1486,9 @@ export class RouteMap {
     const zeigeEbene = this.level;
     const aufEbene = (lv) => zeigeEbene == null || lv == null || lv === zeigeEbene;
 
-    // Zuerst die Verbinder, damit die Gleispunkte obenauf liegen.
+    // Ganz unten der Grundriss der gezeigten Ebene, dann die Verbinder,
+    // damit die Gleispunkte obenauf liegen.
+    this.renderLevelPlan(g, toPx);
     this.renderConnectors(g, w, h, toPx);
     this.renderStationWalk(g, toPx, aufEbene);
 
@@ -1522,6 +1524,32 @@ export class RouteMap {
     }
 
     svg.append(g);
+  }
+
+  /**
+   * DER GRUNDRISS DER EBENE: alle Fußwege des Wegenetzes auf der gerade
+   * gezeigten Ebene, hell unter Weg und Gleisen (StationWalks::levelPlan).
+   * Die Kartenkacheln zeigen nur das Straßenniveau - in Zürich von Gleis 33
+   * (−4) auf Ebene E gewechselt, sah man von der Ebene −4 nichts als zwei
+   * Punkte. Ohne bekannte Ebene (null) kein Grundriss.
+   */
+  renderLevelPlan(g, toPx) {
+    const plan = this.station?.levelPlan;
+    // Unter oder über dem Straßenniveau zeigen die Kacheln die falsche
+    // Ebene - dann treten sie zurück, und der Grundriss trägt das Bild.
+    const woanders = !!plan && this.level != null && this.level !== 0 && (plan[String(this.level)] || []).length > 0;
+    this.el?.classList.toggle('is-other-floor', woanders);
+    if (!plan || this.level == null) return;
+    const zuege = plan[String(this.level)] || [];
+    if (!zuege.length) return;
+    const d = zuege.map((zug) => zug.map((p, i) => {
+      const [x, y] = toPx(p);
+      return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }).join('')).join('');
+    const pfad = document.createElementNS(NS, 'path');
+    pfad.setAttribute('d', d);
+    pfad.setAttribute('class', 'map__level-plan');
+    g.append(pfad);
   }
 
   /**
