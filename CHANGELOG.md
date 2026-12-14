@@ -22,9 +22,28 @@ Website aktualisiert ist. Das Öffnen von DB-Links kommt mit dem Update.
 - **Pünktlichkeit Österreich:** das Verspätungsdiagramm kennt jetzt auch
   österreichische Züge, aus den Zuglaufdaten der ÖBB-Infrastruktur
   (wöchentlich, etwa zwei Wochen alt; die jüngsten Tage fehlen deshalb).
+- **Währung wählbar:** in den Einstellungen unter „Preise“ Euro, Franken
+  oder Pfund. Alle Preise stehen dann in dieser Währung, umgerechnet mit dem
+  EZB-Referenzkurs und mit „≈“ markiert; der Originalpreis steht im Tooltip.
+  Die zusätzliche Zeile „≈ … CHF“ unter Euro-Preisen fällt weg.
 
 ### Verbessert
 
+- **Gleiswechsel in der Live-Verfolgung** gut sichtbar oben im Live-Fenster
+  und farbig im Verlauf, jetzt auch am Ausstieg. Sie stehen unter „Wichtig
+  für deine Reisen“ und kommen als Mitteilung, auch wenn die Fahrt nicht
+  gemerkt ist. „7“ und „7 A-C“ gelten nicht mehr als Wechsel.
+- **Gleiche Zeiten überall:** die Live-Zeiten und -Gleise der verfolgten
+  Fahrt gehen in die Verbindung und in die gemerkte Reise - vorher stand
+  dort weiter der Stand der Suche.
+- **Fehlende Gleise ergänzt:** Flügelzüge (RJ/RJX, EN), bei denen die ÖBB
+  das Gleis nur bei einem Zugteil nennen, und durchfahrende Züge an
+  Schweizer Bahnhöfen (z. B. ICE nach Basel SBB).
+- **Ebenen im Bahnhofsplan:** wechselt man mit ▲ ▼ die Ebene, zeigt der Plan
+  die Gänge dieser Ebene, die Straßenkarte tritt zurück. Der Umstieg nennt
+  die Ebenen ausgeschrieben („Ebene −4 (4. Untergeschoss)“).
+- **Zuglauf auf dem Handy:** „pünktlich“ rutscht im Kopf nicht mehr in eine
+  eigene Zeile.
 - **Wetter wieder als Emoji**, auch nachts mit Mond. Meldet die Vorhersage
   „bewölkt“, aber ab 50 % Regen, zeigt das Symbol Regen (bei Frost Schnee).
   „Regen 72 %“ bricht auf dem Handy nicht mehr auseinander.
