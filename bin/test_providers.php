@@ -45,6 +45,8 @@ require $lib . '/Cache.php';
 require $lib . '/Providers/CoachSequence.php';
 require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
+require $lib . '/GtfsRt.php';
+require $lib . '/Providers/SwissGtfsRt.php';
 require $lib . '/Providers/FranceSncf.php';
 require $lib . '/Providers/NetherlandsNs.php';
 require $lib . '/Providers/GreatBritainDarwin.php';
@@ -1764,6 +1766,41 @@ pruefe('DELFI: Gleis je Zug am nächsten Halt, führende Nullen egal',
     [$delfi->platform('09590', 48.1409, 11.5600), $delfi->platform('9590', 48.30, 11.30), $delfi->platform('ICE', 48.14, 11.56)], ['3', null, null]);
 array_map('unlink', glob("$delfiDir/*/*.json"));
 DelfiData::reset();
+
+// ---------------------------------------------------------------------
+echo "\nGTFS-RT (Schweiz, Deutschland)\n";
+
+// Ein kleiner Protobuf-Schreiber für den Test: Feld, Typ, Wert.
+// Negative Zahlen als 64-Bit-Zweierkomplement (zehn Bytes), wie in GTFS-RT.
+$pbV = static function (int $v): string { $o = ''; do { $b = $v & 0x7f; $v = ($v >> 7) & 0x01FFFFFFFFFFFFFF; $o .= chr($v ? $b | 0x80 : $b); } while ($v); return $o; };
+$pbI = static fn(int $f, int $v): string => $pbV($f << 3) . $pbV($v);
+$pbS = static fn(int $f, string $s): string => $pbV(($f << 3) | 2) . $pbV(strlen($s)) . $s;
+$halt = static fn(int $seq, ?int $arr, ?int $dep, string $id) => $pbS(2, $pbI(1, $seq)
+    . ($arr === null ? '' : $pbS(2, $pbI(1, $arr))) . ($dep === null ? '' : $pbS(3, $pbI(1, $dep))) . $pbS(4, $id));
+$fahrt = static fn(string $trip, string $start, string $extra, string $halte) =>
+    $pbS(2, $pbS(1, $trip) . $pbS(3, $pbS(1, $pbS(1, $trip) . $pbS(2, $start) . $pbS(3, '20261214') . $pbS(8, $extra)) . $halte));
+$feed = $pbS(1, $pbS(1, '2.0'))
+    // S 11 Aarau 15:16 -> Winterthur: unterwegs, Halt 1 fehlt schon
+    . $fahrt('.ojp-1', '15:16:00', 'ch:1:sjyid:100001:18165-001',
+        $halt(4, 120, 180, 'ch:1:sloid:3000:1:1') . $halt(6, -60, null, 'ch:1:sloid:3016:1:1') . $halt(9, 240, null, 'ch:1:sloid:3100:1:1'))
+    // IR noch nicht los: Halt 1 da
+    . $fahrt('.ojp-2', '16:02:00', 'ch:1:sjyid:100001:2076-001', $halt(1, null, 300, 'ch:1:sloid:207:2:3') . $halt(2, 300, 300, 'ch:1:sloid:3000:1:1'));
+$chIx = SwissGtfsRt::buildIndex($feed);
+pruefe('GTFS-RT Schweiz: Schlüssel über letzten Halt, ersten nur vor der Abfahrt',
+    array_keys($chIx), ['Z8503100|1516', 'S8500207|1602', 'Z8503000|1602']);
+pruefe('GTFS-RT: Verspätung gilt ab ihrem Halt weiter; vor der ersten Meldung zählt die erste',
+    [GtfsRt::delayAt($chIx['Z8503100|1516'][1], 2.0), GtfsRt::delayAt($chIx['Z8503100|1516'][1], 5.0),
+     GtfsRt::delayAt($chIx['Z8503100|1516'][1], 7.5), GtfsRt::delayAt([], 3.0)],
+    [3, 3, -1, null]);
+pruefe('GTFS-RT: Position aus Plan-Start und -Ziel, über Mitternacht',
+    [GtfsRt::position(900, 1000, 950, 1, 9), GtfsRt::position(1430, 20, 5, 1, 11), GtfsRt::position(900, 1000, 800, 1, 9)],
+    [5.0, 6.0, 1.0]);
+$jidS11 = '2|#VN#1#DA#141226#1S#8502113#1T#1516#LS#8503100#LT#1606#PU#81#ZB#S 11#FR#8502113#FT#1516#TO#8503100#TT#1606#';
+pruefe('GTFS-RT Schweiz: S 11 auf der Karte ohne Zugnummer, über Ziel und Startzeit',
+    [SwissGtfsRt::liveDelay($chIx, $jidS11, strtotime('2026-12-14T15:51:00+01:00')),
+     SwissGtfsRt::liveDelay($chIx, str_replace('#1T#1516#', '#1T#1517#', $jidS11), time()),
+     SwissGtfsRt::uic('ch:1:sloid:7000:4:8'), SwissGtfsRt::uic('8503000:0:7'), SwissGtfsRt::uic('de:08111:6115')],
+    [-1, null, '8507000', '8503000', null]);
 
 // ---------------------------------------------------------------------
 echo "\nGeteilte DB-Verbindung (vbid)\n";
