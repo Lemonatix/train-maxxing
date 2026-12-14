@@ -149,6 +149,8 @@ require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
+require __DIR__ . '/lib/GtfsRt.php';
+require __DIR__ . '/lib/Providers/SwissGtfsRt.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
 require __DIR__ . '/lib/Providers/GreatBritainDarwin.php';
 require __DIR__ . '/lib/Providers/NetherlandsNs.php';
@@ -574,7 +576,7 @@ function handleLiveTrains(Http $http, array $config, Cache $cache): void
         'error' => $fehler,
     ], static fn($v) => $v !== null);
 
-    $key = 'live4:' . implode(',', array_map(static fn($v) => round((float) $v, 2), $bbox))
+    $key = 'live5:' . implode(',', array_map(static fn($v) => round((float) $v, 2), $bbox))
          . ':' . implode('+', $products);
     $cached = $cache->get($key, 30);
     if ($cached !== null) {
