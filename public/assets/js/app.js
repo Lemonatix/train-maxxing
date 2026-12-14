@@ -288,6 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupNightValue();
   setupLiveToggle();
   setupStationInputs();
+  setupDbLinkPaste();
   setupForm();
   setupResize();
   setupShare();
@@ -312,7 +313,10 @@ document.addEventListener('DOMContentLoaded', () => {
   sync.start();
 
   // Geteilte Suche direkt ausführen, damit der Empfänger nichts tun muss.
-  if (shared) runSearch();
+  // Ein DB-Link (?vbid=…) wird erst aufgelöst - siehe openDbLink().
+  const vbid = dbLinkId(new URLSearchParams(location.search).get('vbid'));
+  if (vbid) openDbLink(vbid);
+  else if (shared) runSearch();
   else prefillLocation();
 
   // Ein mitgeteilter Zuglauf hängt nicht an der Trefferliste - er braucht
@@ -1223,6 +1227,60 @@ function setupStationInputs() {
     saveSettings();
     renderStars();
   });
+}
+
+// ======================================================================
+// Geteilte DB-Verbindung
+// ======================================================================
+
+/**
+ * Die vbid aus einem DB-Link oder dem Text, den die DB-App beim Teilen
+ * mitschickt ("… https://www.bahn.de/buchung/start?vbid=…"). null: keiner.
+ */
+function dbLinkId(text) {
+  const m = String(text || '').match(/(?:vbid=)?\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i);
+  return m && (/vbid=/i.test(text) || /^\s*[0-9a-f-]{36}\s*$/i.test(text)) ? m[1].toLowerCase() : null;
+}
+
+/**
+ * Eine in der DB-App geteilte Verbindung öffnen: Start, Ziel und Abfahrt
+ * übernehmen und suchen - die Verbindung steht dann oben, mit allen
+ * Preisen und der Pünktlichkeit hier. Wie in BetterBahn.
+ */
+async function openDbLink(vbid) {
+  const status = $('#status');
+  status.className = 'status status--busy';
+  status.textContent = 'Lese die geteilte DB-Verbindung …';
+  try {
+    const v = await api.dbLink(vbid);
+    state.from = { id: v.from.id, name: v.from.name };
+    state.to = { id: v.to.id, name: v.to.name };
+    state.via = null;
+    state.date = v.date;
+    if (v.time) state.time = v.time;
+    state.arrival = false;
+    applyStateToForm();
+    renderVia();
+    renderStars();
+    saveSettings();
+    showTab('search');
+    runSearch();
+  } catch (err) {
+    status.className = 'status status--error';
+    status.textContent = `DB-Link: ${err.message}`;
+  }
+}
+
+/** Einen DB-Link in "Von" oder "Nach" einfügen öffnet die Verbindung. */
+function setupDbLinkPaste() {
+  for (const sel of ['#from', '#to']) {
+    $(sel)?.addEventListener('paste', (e) => {
+      const vbid = dbLinkId(e.clipboardData?.getData('text'));
+      if (!vbid) return;
+      e.preventDefault();
+      openDbLink(vbid);
+    });
+  }
 }
 
 /** Der Stern neben "Von"/"Nach": nur da, wo ein Bahnhof gewählt ist. */
