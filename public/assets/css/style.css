@@ -5893,3 +5893,6 @@ details.is-closing > summary::before {
    "font: inherit" (das gab 16 px statt 0.74rem, die Pille war größer). */
 .badge--reliab { cursor: pointer; letter-spacing: inherit; }
 .reliab__detail { margin: 0.25rem 0 0.4rem; font-size: 0.78rem; color: var(--text-dim); }
+
+/* Marke für den Beobachter der Baustellen (works.js) - unsichtbar, aber im Fluss. */
+.works__marke { height: 1px; }
