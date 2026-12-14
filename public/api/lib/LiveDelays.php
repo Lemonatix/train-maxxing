@@ -1,7 +1,7 @@
 <?php
 /**
- * Pünktlichkeit für die Live-Karte in der Schweiz, Belgien, Frankreich und
- * den Niederlanden.
+ * Pünktlichkeit für die Live-Karte in Deutschland, der Schweiz, Belgien,
+ * Frankreich und den Niederlanden.
  *
  * WOZU: Die Positionen der Live-Karte kommen von HAFAS (ÖBB). Für Züge in
  * Belgien und Frankreich kennt HAFAS nur den Fahrplan - die Punkte standen
@@ -11,6 +11,8 @@
  *   Schweiz:    GTFS-RT von opentransportdata.swiss (SwissGtfsRt), eine
  *               Datei fürs ganze Land, eine Minute im Cache. Zugeordnet
  *               über ersten Halt und Abfahrt dort, auch für S-Bahnen.
+ *   Deutschland: GTFS-RT von gtfs.de (GermanyGtfsRt) für S-Bahn und
+ *               Regionalzüge, zugeordnet über Linie, Start- und Zielzeit.
  *   Frankreich: der GTFS-RT-Feed der SNCF (FranceSncf). Eine Datei für das
  *               ganze Land, ohnehin eine Minute im Cache - kostet je Zug
  *               nichts.
@@ -45,6 +47,7 @@ final class LiveDelays
         $be = [];
         $nl = [];
         $ch = [];
+        $de = [];
         foreach ($zuege as $i => $t) {
             if (($t['delay'] ?? null) !== null) {
                 continue;
@@ -52,6 +55,10 @@ final class LiveDelays
             // Schweiz: über Start und Abfahrt in der jid, auch ohne Zugnummer (S 11).
             if (preg_match('/#1S#85\d{5}#/', (string) ($t['jid'] ?? ''))) {
                 $ch[$i] = (string) $t['jid'];
+            }
+            // Deutschland: Start oder Ziel in Deutschland (EVA 80…).
+            if (preg_match('/#(1S|LS)#80\d{5}#/', (string) ($t['jid'] ?? ''))) {
+                $de[$i] = ['jid' => (string) $t['jid'], 'line' => (string) ($t['line'] ?? '')];
             }
             if (!preg_match('/^\d{1,6}$/', (string) ($t['trainNumber'] ?? ''))) {
                 continue;
@@ -79,6 +86,13 @@ final class LiveDelays
                     $zuege[$i]['delay'] = $d;
                     $zuege[$i]['delaySource'] = 'opentransportdata.swiss';
                 }
+            }
+        }
+        if ($de !== [] && ($p['gtfsde']['enabled'] ?? true) !== false) {
+            $rt = new GermanyGtfsRt(new Http(25), $p['gtfsde'] ?? [], $this->cache, (string) ($this->config['cache_dir'] ?? ''));
+            foreach ($rt->liveDelays($de, $now) as $i => $d) {
+                $zuege[$i]['delay'] = $d;
+                $zuege[$i]['delaySource'] = 'gtfs.de';
             }
         }
         if ($fr !== [] && ($p['france']['enabled'] ?? false) === true) {
