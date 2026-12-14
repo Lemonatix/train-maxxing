@@ -2316,6 +2316,7 @@ function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = nu
       trackPoints: res?.trackPoints || {},
       connectors: res?.connectors || [],
       walk: res?.walk || null,
+      levelPlan: res?.levelPlan || null,
       samePlatform: !!res?.samePlatform,
     });
   });
