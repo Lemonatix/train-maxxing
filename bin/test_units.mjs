@@ -1442,6 +1442,25 @@ console.log('\nGleiswechsel am Ausstieg, Live-Zeiten in der Verbindung');
   pruefe('zweites Mal: nichts mehr zu ändern', t.applyLiveToJourney(), false);
 }
 
+console.log('\nWährung');
+{
+  const sc = await import('../public/assets/js/scoring.js');
+  sc.setFxRates({ base: 'EUR', rates: { CHF: 0.95, GBP: 0.85 }, date: '2026-12-14' });
+  sc.setDisplayCurrency('EUR');
+  pruefe('Euro bleibt Euro', sc.formatPrice({ amount: 49, currency: 'EUR' }), '49,00 €');
+  pruefe('Franken in Euro: mit ≈', sc.formatPrice({ amount: 95, currency: 'CHF' }), '≈ 100,00 €');
+  sc.setDisplayCurrency('CHF');
+  pruefe('Euro in Franken', sc.formatPrice({ amount: 100, currency: 'EUR' }), '≈ 95,00 CHF');
+  pruefe('Spanne umgerechnet', sc.formatPrice({ amount: 20, amountMax: 40, currency: 'EUR' }), 'ca. 19,00–38,00 CHF');
+  sc.setDisplayCurrency('GBP');
+  pruefe('Franken in Pfund', sc.money(95, 'CHF'), '≈ 85,00 £');
+  pruefe('Original im Tooltip', /Original: 10,00 €/.test(sc.priceTitle({ amount: 10, currency: 'EUR' })), true);
+  sc.setFxRates({ base: 'EUR', rates: {}, date: null });
+  pruefe('ohne Kurs: Währung des Anbieters', sc.formatPrice({ amount: 12, currency: 'CHF' }), '12,00 CHF');
+  pruefe('im Abo bleibt im Abo', sc.formatPrice({ amount: 0, covered: true }), 'im Abo');
+  sc.setDisplayCurrency('EUR');
+}
+
 // ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
