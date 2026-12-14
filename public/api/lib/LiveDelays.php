@@ -1,12 +1,16 @@
 <?php
 /**
- * Pünktlichkeit für die Live-Karte in Belgien, Frankreich und den Niederlanden.
+ * Pünktlichkeit für die Live-Karte in der Schweiz, Belgien, Frankreich und
+ * den Niederlanden.
  *
  * WOZU: Die Positionen der Live-Karte kommen von HAFAS (ÖBB). Für Züge in
  * Belgien und Frankreich kennt HAFAS nur den Fahrplan - die Punkte standen
  * dort ohne Verspätung ("delay": null). Hier wird sie aus denselben
  * Quellen nachgetragen wie in der Live-Verfolgung:
  *
+ *   Schweiz:    GTFS-RT von opentransportdata.swiss (SwissGtfsRt), eine
+ *               Datei fürs ganze Land, eine Minute im Cache. Zugeordnet
+ *               über ersten Halt und Abfahrt dort, auch für S-Bahnen.
  *   Frankreich: der GTFS-RT-Feed der SNCF (FranceSncf). Eine Datei für das
  *               ganze Land, ohnehin eine Minute im Cache - kostet je Zug
  *               nichts.
@@ -40,8 +44,16 @@ final class LiveDelays
         $fr = [];
         $be = [];
         $nl = [];
+        $ch = [];
         foreach ($zuege as $i => $t) {
-            if (($t['delay'] ?? null) !== null || !preg_match('/^\d{1,6}$/', (string) ($t['trainNumber'] ?? ''))) {
+            if (($t['delay'] ?? null) !== null) {
+                continue;
+            }
+            // Schweiz: über Start und Abfahrt in der jid, auch ohne Zugnummer (S 11).
+            if (preg_match('/#1S#85\d{5}#/', (string) ($t['jid'] ?? ''))) {
+                $ch[$i] = (string) $t['jid'];
+            }
+            if (!preg_match('/^\d{1,6}$/', (string) ($t['trainNumber'] ?? ''))) {
                 continue;
             }
             $lat = (float) $t['lat'];
@@ -58,6 +70,17 @@ final class LiveDelays
         }
 
         $p = $this->config['providers'] ?? [];
+        if ($ch !== []) {
+            $rt = new SwissGtfsRt(new Http(8), $p['swiss'] ?? [], $this->cache);
+            $index = $rt->isConfigured() ? $rt->index() : null;
+            foreach ($index === null ? [] : $ch as $i => $jid) {
+                $d = SwissGtfsRt::liveDelay($index, $jid, $now);
+                if ($d !== null) {
+                    $zuege[$i]['delay'] = $d;
+                    $zuege[$i]['delaySource'] = 'opentransportdata.swiss';
+                }
+            }
+        }
         if ($fr !== [] && ($p['france']['enabled'] ?? false) === true) {
             $index = (new FranceSncf(new Http(6), $p['france'], $this->cache))->liveIndex();
             foreach ($fr as $i => $num) {
