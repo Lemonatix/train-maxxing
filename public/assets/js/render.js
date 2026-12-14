@@ -8,8 +8,8 @@
 
 import { typeOf } from './data/trains.js';
 import { openInfo } from './info.js';
-import { trainLabel, RouteMap, walkText, journeyKm } from './map.js';
-import { formatDuration, formatTime, formatPrice, priceOrigin, counterValue, fxInfo, comfortOf } from './scoring.js';
+import { trainLabel, RouteMap, walkText, journeyKm, levelName, levelWords } from './map.js';
+import { formatDuration, formatTime, formatPrice, priceOrigin, priceTitle, money, convertAmount, displayCurrency, comfortOf } from './scoring.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
 import { missChance, reliabilityOf, RISK_SHOW, RISK_HIGH, setTransferPace } from './prefetch.js';
 
@@ -161,11 +161,19 @@ function renderPairSummary(hin, zurueck, state) {
     // formatPrice() will das Preis-Objekt, nicht den blossen Betrag - und
     // kuemmert sich selbst um Waehrung und das "ca." bei Schaetzungen.
     // Ist auch nur eine Richtung geschaetzt, ist es die Summe ebenso.
+    // Verschiedene Waehrungen (Hin in Euro, Rueck in Franken) erst in die
+    // Anzeigewaehrung umrechnen; ohne Kurs bleibt es bei der alten Summe.
+    const ca = a.price?.currency || 'EUR';
+    const cb = b.price?.currency || 'EUR';
+    const va = convertAmount(pa, ca, displayCurrency());
+    const vb = convertAmount(pb, cb, displayCurrency());
+    const gleich = va != null && vb != null;
+    const umgerechnet = gleich && (ca !== displayCurrency() || cb !== displayCurrency());
     paar('Zusammen', formatPrice({
-      amount: pa + pb,
-      currency: a.price?.currency === 'CHF' && b.price?.currency === 'CHF' ? 'CHF' : 'EUR',
-      estimated: Boolean(a.price?.estimated || b.price?.estimated),
-      basedOnReal: Boolean(a.price?.estimated || b.price?.estimated),
+      amount: gleich ? va + vb : pa + pb,
+      currency: gleich ? displayCurrency() : (ca === cb ? ca : 'EUR'),
+      estimated: Boolean(a.price?.estimated || b.price?.estimated || umgerechnet),
+      basedOnReal: Boolean(a.price?.estimated || b.price?.estimated || umgerechnet),
     }) || '—');
   } else {
     paar('Zusammen', 'Preis nur für eine Richtung bekannt');
@@ -520,18 +528,10 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
     const p = el('div', 'journey__price', priceText);
     if (j.price.estimated) p.classList.add('journey__price--est');
     if (j.price.covered) p.classList.add('journey__price--covered');
+    // Umgerechnet (Anzeigewährung in den Einstellungen): Original als Tooltip.
+    const orig = priceTitle(j.price);
+    if (orig) p.title = orig;
     right.append(p);
-
-    // Gegenwert in der anderen Währung — bei einer Fahrt München–Zürich ist
-    // "wie viel ist das in Franken" die naheliegende Frage.
-    const other = counterValue(j.price);
-    if (other) {
-      const c = el('div', 'journey__price-alt', other);
-      const fx = fxInfo();
-      c.title = `EZB-Referenzkurs vom ${fx.date || 'aktuellen Tag'} — kein Bankkurs, `
-        + 'beim Bezahlen können Aufschläge dazukommen.';
-      right.append(c);
-    }
 
     right.append(el('div', 'journey__price-label', priceOrigin(j.price)));
 
@@ -1200,7 +1200,7 @@ function renderSwissFare(journey, state, actions) {
   const body = el('div', 'fares__body', 'Lade Schweizer Preis …');
   box.append(body);
 
-  const geld = (v, cur) => Number(v).toLocaleString('de-DE', { style: 'currency', currency: cur || 'CHF' });
+  const geld = (v, cur) => money(v, cur || 'CHF');
   let geladen = false;
   const laden = async () => {
     if (geladen) return;
@@ -1299,7 +1299,7 @@ function renderBritishFare(journey, state, actions) {
   const body = el('div', 'fares__body', 'Lade britische Preise …');
   box.append(body);
 
-  const geld = (v) => Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'GBP' });
+  const geld = (v) => money(v, 'GBP');
   let geladen = false;
   const laden = async () => {
     if (geladen) return;
@@ -1400,7 +1400,7 @@ function renderFares(journey, state, actions) {
 
 function faresBody(res, state, journey) {
   const out = [];
-  const geld = (v, cur) => Number(v).toLocaleString('de-DE', { style: 'currency', currency: cur || 'EUR' });
+  const geld = (v, cur) => money(v, cur || 'EUR');
   const fares = res?.fares || [];
 
   if (fares.length === 0) {
@@ -2141,12 +2141,13 @@ function walkSteps(walk, teile, fromTrack, toTrack) {
       // Das erste und letzte Stück liegt am Bahnsteig; wie lang es ist,
       // hängt am Wagen - darum ohne Meter.
       if (i === 0 || i === st.length - 1) return;
-      if (x.m >= 10) zeilen.push(`ca. ${x.m} m ${ebene(x.level)}`);
+      if (x.m >= 10) zeilen.push(`ca. ${x.m} m ${ebene(x.level)}${x.level != null && x.level !== 0 ? ` (Ebene ${levelName(Number(x.level))})` : ''}`);
       return;
     }
     const wohin = x.to > x.from ? 'hoch' : 'runter';
     const letzter = !st.slice(i + 1).some((y) => y.kind !== 'walk');
-    zeilen.push(`${NAMEN[x.kind] || 'Treppe'} ${wohin}${letzter && toTrack ? ` zu Gleis ${toTrack}` : ''}`);
+    const ziel = x.to != null && Number.isFinite(Number(x.to)) ? ` auf Ebene ${levelName(Number(x.to))}` : '';
+    zeilen.push(`${NAMEN[x.kind] || 'Treppe'} ${wohin}${ziel}${letzter && toTrack ? ` zu Gleis ${toTrack}` : ''}`);
   });
   if (teile?.to && TEIL[teile.to]) zeilen.push(`Der Aufgang liegt ${TEIL[teile.to]} des Anschlusszugs`);
   const wrap = el('div', 'xfer__route');
@@ -2281,8 +2282,12 @@ function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = nu
   }
 
   // Ein Ebenenwechsel kostet mehr Zeit, als die Entfernung vermuten lässt.
+  // Welche Ebenen - "−4 nach E" sagt allein wenig, also ausgeschrieben.
   if (a?.level != null && b?.level != null && a.level !== b.level) {
-    line.append(el('span', 'xfer__level', ' Dazu ein Ebenenwechsel.'));
+    const n = Math.abs(a.level - b.level);
+    line.append(el('span', 'xfer__level',
+      ` Gleis ${fromTrack} liegt auf ${levelWords(a.level)}, Gleis ${toTrack} auf ${levelWords(b.level)}`
+      + ` – ${n} Ebene${n === 1 ? '' : 'n'} ${b.level > a.level ? 'hoch' : 'runter'}.`));
   }
   out.push(line);
 
