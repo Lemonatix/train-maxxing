@@ -1765,5 +1765,17 @@ pruefe('DELFI: Gleis je Zug am nächsten Halt, führende Nullen egal',
 array_map('unlink', glob("$delfiDir/*/*.json"));
 DelfiData::reset();
 
+// ---------------------------------------------------------------------
+echo "\nGeteilte DB-Verbindung (vbid)\n";
+
+$geteilt = DbVendo::parseShared([
+    'startOrt' => 'Frankfurt(Main)Hbf', 'zielOrt' => 'München Hbf', 'hinfahrtDatum' => '2026-12-20T10:00:00+01:00',
+    'hinfahrtRecon' => '¶HKI¶T$A=1@O=Frankfurt(Main)Hbf@X=8662833@Y=50106682@L=8000105@a=128@$A=1@O=Würzburg Hbf@X=9935000@Y=49801000@L=8000260@a=128@$202612200857$202612201006$ICE 527$$1$$$$$$¶T$A=1@O=Würzburg Hbf@X=9935000@Y=49801000@L=8000260@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202612201020$202612201206$ICE 627$$1$$$$$$¶KC¶#VE#2#CF#100#',
+]);
+pruefe('DB-Link: Start, Ziel über zwei Abschnitte, Abfahrt des ersten Zuges',
+    [$geteilt['from']['id'] ?? null, $geteilt['to']['id'] ?? null, $geteilt['to']['name'] ?? null, $geteilt['date'] ?? null, $geteilt['time'] ?? null],
+    ['8000105', '8000261', 'München Hbf', '2026-12-20', '08:57']);
+pruefe('DB-Link: ohne Orte im ctxRecon nichts', DbVendo::parseShared(['hinfahrtRecon' => '¶HKI¶¶KC¶']), null);
+
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
