@@ -7,7 +7,7 @@
  */
 
 import { api } from './api.js';
-import { rank, highlights, setFxRates, spliceJourney, bridgeOption, mergeAlternatives } from './scoring.js';
+import { rank, highlights, setFxRates, spliceJourney, bridgeOption, mergeAlternatives, money, convertAmount, displayCurrency } from './scoring.js';
 import { renderResults, renderNotices, renderTripPair, kmLabel, setWalkPace, delayChart, punctualitySwitch } from './render.js';
 import { RouteMap, setMapTheme, trainLabel, lineKey, nextOnLine, geoErrorText, legGeometryFromRun, TRACKED_JID } from './map.js';
 import { TRAIN_MODELS } from './data/trains.js';
@@ -1558,7 +1558,7 @@ async function loadCatalogue() {
 /**
  * Wechselkurse einmal je Sitzung holen.
  *
- * Beiwerk: schlägt es fehl, fehlt nur der Gegenwert in Franken. Deshalb
+ * Beiwerk: schlägt es fehl, stehen Preise in der Währung des Anbieters. Deshalb
  * ohne Fehlermeldung und ohne die Suche aufzuhalten.
  */
 async function loadFxRates() {
@@ -1570,6 +1570,11 @@ async function loadFxRates() {
     // Kein Kurs, kein Gegenwert - sonst ändert sich nichts.
   }
 }
+
+// Anzeigewährung in den Einstellungen geändert: Preise neu zeichnen.
+document.addEventListener('train-maxxing:currency', () => {
+  if (state.ranked.length > 0) draw();
+});
 
 // ======================================================================
 // Verkehrsmittel
@@ -2837,8 +2842,8 @@ async function loadBestPrices() {
     const head = document.createElement('div');
     head.className = 'bp__head';
     head.textContent = min < max
-      ? `Günstigste Abfahrtszeit am ${state.date}: ab ${min.toFixed(2).replace('.', ',')} €`
-      : `Preis über den Tag konstant: ${min.toFixed(2).replace('.', ',')} €`;
+      ? `Günstigste Abfahrtszeit am ${state.date}: ab ${money(min, 'EUR')}`
+      : `Preis über den Tag konstant: ${money(min, 'EUR')}`;
     box.append(head);
 
     const bars = document.createElement('div');
@@ -2929,10 +2934,13 @@ function flexibleDays() {
       kopf.textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
       const preis = document.createElement('span');
       preis.className = 'bp__day-price';
-      preis.textContent = v == null ? '–' : `${v.toFixed(0)} €`;
+      // Kurz und gerundet, in der Anzeigewährung (DB-Preise sind Euro).
+      const kurz = v == null ? null : convertAmount(v, 'EUR');
+      preis.textContent = v == null ? '–' : kurz == null ? `${v.toFixed(0)} €`
+        : `${kurz.toFixed(0)} ${{ EUR: '€', CHF: 'CHF', GBP: '£' }[displayCurrency()]}`;
       b.append(kopf, preis);
       b.disabled = v == null;
-      b.title = v == null ? 'Kein Preis' : `ab ${v.toFixed(2).replace('.', ',')} € — antippen, um an diesem Tag zu suchen`;
+      b.title = v == null ? 'Kein Preis' : `ab ${money(v, 'EUR')} — antippen, um an diesem Tag zu suchen`;
       b.addEventListener('click', () => {
         state.date = tag;
         $('#date').value = tag;
