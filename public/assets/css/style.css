@@ -1884,10 +1884,22 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   color: var(--db-red);
 }
 
-.train-panel__dir { font-size: 0.86rem; color: var(--text-dim); }
+/* Das Ziel nimmt den Platz dazwischen und wird gekürzt - so bleiben
+   Verspätung und Schließen-Knopf in der ersten Zeile. */
+.train-panel__train { white-space: nowrap; }
+.train-panel__dir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
 
 .train-panel__delay {
   margin-left: auto;
+  flex: none;
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
@@ -1902,6 +1914,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .train-panel__delay[data-state="unknown"] { background: var(--surface-inset); color: var(--text-muted); }
 
 .train-panel__close {
+  flex: none;
   width: 30px;
   height: 30px;
   border: 1px solid var(--border);
@@ -5896,3 +5909,9 @@ details.is-closing > summary::before {
 
 /* Marke für den Beobachter der Baustellen (works.js) - unsichtbar, aber im Fluss. */
 .works__marke { height: 1px; }
+
+/* Grundriss der gezeigten Ebene im Lageplan (map.js renderLevelPlan). */
+.map__level-plan { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.35; pointer-events: none; }
+/* Andere Ebene als die Straße: Kacheln fast weg, Grundriss deutlich. */
+.map.is-other-floor .map__tiles { opacity: 0.18; transition: opacity 0.2s; }
+.map.is-other-floor .map__level-plan { stroke: var(--text-dim); opacity: 0.9; }
