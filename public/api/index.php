@@ -1069,10 +1069,10 @@ function handlePunctuality(Http $http, array $config, Cache $cache): void
 }
 
 /**
- * Die Tage für das Verspätungsdiagramm: das DB-Archiv und die Schweizer
- * Ist-Daten (jeder Zug, jeder Tag, siehe DbDelayArchive) plus die eigenen
- * Messungen. Nur für Züge mit Nummer - Österreich bleibt bei den eigenen
- * Messungen.
+ * Die Tage für das Verspätungsdiagramm: das DB-Archiv, die Schweizer
+ * Ist-Daten und die Zuglaufdaten der ÖBB-Infrastruktur (jeder Zug, jeder
+ * Tag, siehe DbDelayArchive) plus die eigenen Messungen. Nur für Züge mit
+ * Nummer.
  */
 function withArchiveDays(Http $http, Cache $cache, array $config, string $cat, string $num, array $eigene, int $n = 7): array
 {
