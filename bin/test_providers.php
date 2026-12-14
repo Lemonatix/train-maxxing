@@ -56,6 +56,7 @@ require $lib . '/Providers/SwissTransport.php';
 require $lib . '/Locations.php';
 require $lib . '/Punctuality.php';
 require $lib . '/DbDelayArchive.php';
+require $lib . '/CoupledPlatforms.php';
 require_once $lib . '/Fleet.php';
 require $lib . '/FleetLearner.php';
 require $lib . '/DelayWatch.php';
@@ -1398,6 +1399,26 @@ pruefe('Baustellen: Meldung zu einem Zug ist keine Baustelle',
      OebbHafas::trainSpecific('Bauarbeiten - Zugausfall', 'Dieser Zug fällt zwischen Wien Hbf und Nürnberg Hbf aus.'),
      OebbHafas::trainSpecific('Bauarbeiten - Schienenersatzverkehr', 'Wir haben für Sie einen Schienenersatzverkehr eingerichtet.')],
     [true, true, false]);
+
+// Flügelzüge: das Gleis des anderen Zugteils.
+$tafelSbg = [
+    ['name' => 'RJX 562', 'category' => 'RJX', 'planned' => '2026-12-15T11:53:00+01:00', 'platform' => null],
+    ['name' => 'ICE 118', 'category' => 'ICE', 'planned' => '2026-12-15T11:53:00+01:00', 'platform' => '2'],
+    ['name' => 'RJX 162', 'category' => 'RJX', 'planned' => '2026-12-15T11:53:00+01:00', 'platform' => '3'],
+];
+$tafelWien = [
+    ['name' => 'REX 3', 'category' => 'REX', 'planned' => '2026-12-16T06:32:00+01:00', 'platform' => '4A-B'],
+    ['name' => 'EN 40467', 'category' => 'EN', 'planned' => '2026-12-16T06:32:00+01:00', 'platform' => null],
+    ['name' => 'EC 463', 'category' => 'EC', 'planned' => '2026-12-16T06:32:00+01:00', 'platform' => '9'],
+];
+pruefe('Flügelzug: Gleis des Zugteils gleicher Gattung, sonst des Fernzugs, REX zählt nicht',
+    [CoupledPlatforms::pick($tafelSbg, 'RJX 562', strtotime('2026-12-15T11:53:00+01:00')),
+     CoupledPlatforms::pick($tafelWien, 'EN 40467', strtotime('2026-12-16T06:32:00+01:00')),
+     CoupledPlatforms::pick(array_slice($tafelSbg, 0, 2), 'RJX 562', strtotime('2026-12-15T11:53:00+01:00'))],
+    ['3', '9', '2']);
+pruefe('Schweizer Ankunftstafel: durchfahrender Zug über die Abfahrt danach',
+    SwissOpenData::findNumber([['number' => '000279', 'stop' => ['arrival' => null, 'departure' => '2026-12-15T13:58:00+0100', 'platform' => '4']]],
+        'arrival', strtotime('2026-12-15T13:47:00+01:00'), '279')['stop']['platform'] ?? null, '4');
 
 // Österreich: at/<Tag>.json, Schlüssel nur die Nummer - aber nicht für
 // einen Zug, den DB oder Schweiz kennen.
