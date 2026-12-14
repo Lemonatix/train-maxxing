@@ -244,6 +244,12 @@ final class Punctuality
             }
             $num = trim((string) ($leg['trainNumber'] ?? ''));
             $cat = trim((string) ($leg['category'] ?? ''));
+            // Die MVG liefert bei U-Bahn und Tram keine Nummer, die DB für
+            // dieselbe U6 die Linie ("U6"). Ohne Rückfall auf die Linie hatte
+            // die eine Verbindung eine Schätzung und die andere nicht.
+            if ($num === '') {
+                $num = trim((string) ($leg['line'] ?? $leg['name'] ?? ''));
+            }
             // Ohne Gattung greift auch die Baseline nicht - dann lieber
             // gar nichts anzeigen, statt einen willkürlichen Fallback.
             if ($num === '' || $cat === '') {
