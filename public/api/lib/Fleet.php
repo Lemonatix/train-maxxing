@@ -64,7 +64,7 @@ final class Fleet
      * @param string $series     "412"
      * @param string $seriesName "ICE 4 (BR412)"
      */
-    public function record(string $category, string $number, string $series, string $seriesName): void
+    public function record(string $category, string $number, string $series, string $seriesName, ?string $date = null): void
     {
         $cat = self::normCat($category);
         $num = trim($number);
@@ -73,7 +73,13 @@ final class Fleet
         }
 
         $daten = $this->load($cat);
-        $daten[$num] = ['s' => $series, 'n' => $seriesName, 't' => time()];
+        $neu = ['s' => $series, 'n' => $seriesName, 't' => time()];
+        // JE TAGESART dazu (Mo-Fr, Sa, So): ICE 594 fuhr am Sonntag als
+        // ICE 1, am Dienstag als ICE 4. Mit nur der jüngsten Beobachtung
+        // stand für jeden Tag das, was zuletzt irgendwann zu sehen war.
+        $tage = is_array($daten[$num]['d'] ?? null) ? $daten[$num]['d'] : [];
+        $tage[self::dayType($date)] = $neu;
+        $daten[$num] = $neu + ['d' => $tage];
         $this->geladen[$cat]   = $daten;
         $this->schmutzig[$cat] = true;
     }
@@ -81,9 +87,9 @@ final class Fleet
     /**
      * Was wir über diesen Zug wissen — oder null.
      *
-     * @return array{series:string,seriesName:string,age:int}|null
+     * @return array{series:string,seriesName:string,age:int,sameDay:bool}|null
      */
-    public function lookup(string $category, string $number): ?array
+    public function lookup(string $category, string $number, ?string $date = null): ?array
     {
         $cat = self::normCat($category);
         $num = trim($number);
@@ -92,6 +98,14 @@ final class Fleet
         }
 
         $eintrag = $this->load($cat)[$num] ?? null;
+        // Mit Datum zuerst, was an derselben Tagesart zu sehen war.
+        $tag = $date !== null ? ($eintrag['d'][self::dayType($date)] ?? null) : null;
+        $gleicherTag = false;
+        if (is_array($tag) && ($tag['s'] ?? '') !== ''
+            && time() - (int) ($tag['t'] ?? 0) <= self::MAX_AGE_DAYS * 86400) {
+            $eintrag = $tag;
+            $gleicherTag = true;
+        }
         if (!is_array($eintrag) || ($eintrag['s'] ?? '') === '') {
             return null;
         }
@@ -105,6 +119,8 @@ final class Fleet
             'series'     => (string) $eintrag['s'],
             'seriesName' => (string) ($eintrag['n'] ?? ('BR ' . $eintrag['s'])),
             'age'        => $alter,
+            // Gesehen an derselben Tagesart wie gefragt?
+            'sameDay'    => $gleicherTag,
         ];
     }
 
@@ -124,7 +140,8 @@ final class Fleet
             }
             $treffer = $this->lookup(
                 (string) ($leg['category'] ?? ''),
-                (string) ($leg['trainNumber'] ?? '')
+                (string) ($leg['trainNumber'] ?? ''),
+                self::dateOf($leg)
             );
             if ($treffer === null) {
                 continue;
@@ -133,6 +150,8 @@ final class Fleet
             $journey['legs'][$i]['seriesName']    = $treffer['seriesName'];
             // Woher es kommt, gehört dazugesagt: gelernt ist nicht gemessen.
             $journey['legs'][$i]['seriesLearned'] = $treffer['age'];
+            // Nur gelernt an derselben Tagesart erspart die Wagenreihung.
+            $journey['legs'][$i]['seriesLearnedDay'] = $treffer['sameDay'];
         }
 
         return $journey;
@@ -153,7 +172,8 @@ final class Fleet
                 (string) ($leg['category'] ?? ''),
                 (string) ($leg['trainNumber'] ?? ''),
                 (string) $leg['series'],
-                (string) ($leg['seriesName'] ?? '')
+                (string) ($leg['seriesName'] ?? ''),
+                self::dateOf($leg)
             );
         }
     }
@@ -203,6 +223,21 @@ final class Fleet
     private function pfad(string $cat): string
     {
         return $this->dir . '/fleet-' . $cat . '.json';
+    }
+
+    /** Tagesart eines Datums ("2026-12-22"): 'wk' Mo-Fr, 'sa', 'so'; ohne Datum heute. */
+    public static function dayType(?string $date): string
+    {
+        $t = $date !== null && $date !== '' ? strtotime(substr($date, 0, 10) . ' 12:00') : time();
+        $n = (int) date('N', $t === false ? time() : $t);
+        return $n === 7 ? 'so' : ($n === 6 ? 'sa' : 'wk');
+    }
+
+    /** Reisetag eines Abschnitts aus seiner Abfahrt, sonst null. */
+    private static function dateOf(array $leg): ?string
+    {
+        $ab = (string) ($leg['departure'] ?? '');
+        return preg_match('/^\d{4}-\d{2}-\d{2}/', $ab) ? substr($ab, 0, 10) : null;
     }
 
     /** Nur was als Dateiname taugt - die Gattung kommt aus fremden Daten. */
