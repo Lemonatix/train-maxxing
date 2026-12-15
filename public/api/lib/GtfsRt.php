@@ -17,6 +17,7 @@
  *   date     start_date "YYYYMMDD"
  *   route    route_id
  *   extra    Feld 8 des TripDescriptor (Schweiz: "ch:1:sjyid:100001:523-001")
+ *   rtid     OVapi-Erweiterung 1003, Feld 1 (Niederlande: "IFF:IC:3256")
  *   cancelled  ganze Fahrt fällt aus
  *   stops    [[seq, Verspätung Ankunft s|null, Abfahrt s|null, stop_id, entfällt], ...]
  */
@@ -96,7 +97,7 @@ final class GtfsRt
 
     private static function descriptor(string $b): array
     {
-        $d = ['trip' => '', 'start' => '', 'date' => '', 'route' => '', 'extra' => '', 'cancelled' => false];
+        $d = ['trip' => '', 'start' => '', 'date' => '', 'route' => '', 'extra' => '', 'rtid' => '', 'cancelled' => false];
         $i = 0;
         $n = strlen($b);
         while ($i < $n) {
@@ -121,10 +122,33 @@ final class GtfsRt
                 3 => $d['date'] = $s,
                 5 => $d['route'] = $s,
                 8 => $d['extra'] = $s,
+                // OVapi-Erweiterung (Niederlande): realtime_trip_id mit der
+                // Zugnummer, "IFF:IC:3256".
+                1003 => $d['rtid'] = self::firstString($s),
                 default => null,
             };
         }
         return $d;
+    }
+
+    /** Das erste Textfeld (Nummer 1) einer Untermeldung, sonst ''. */
+    private static function firstString(string $b): string
+    {
+        $i = 0;
+        $n = strlen($b);
+        while ($i < $n) {
+            [$feld, $typ] = self::key($b, $i);
+            if ($typ !== 2) {
+                self::skip($b, $i, $typ);
+                continue;
+            }
+            $len = self::varint($b, $i);
+            if ($feld === 1) {
+                return substr($b, $i, $len);
+            }
+            $i += $len;
+        }
+        return '';
     }
 
     /** @return array{0:int,1:?int,2:?int,3:string,4:bool} */
