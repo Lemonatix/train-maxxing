@@ -539,6 +539,17 @@ final class StationWalks
         // lag 17 m daneben, jenseits von Gleis 4. Bei Gleis 8 lagen die
         // Punkte zu dicht für eine Richtung - es gab gar keinen Knick.
         $seite = $this->seiten[$track] ?? null;
+        // Fehlt die Richtung, aber das Gleis gegenüber am selben Bahnsteig
+        // hat sie: dieselbe Richtung, die Bahnsteigseite gespiegelt. Sonst
+        // kam die Mitte aus den Einstiegspunkten und lag daneben - in
+        // Stuttgart (9 -> 2) lief der Weg über Gleis 2 hinaus und im Haken
+        // zurück.
+        if (!is_array($seite) && isset($this->partner[$track])) {
+            $gegen = $this->seiten[$this->partner[$track]] ?? null;
+            if (is_array($gegen) && is_numeric($gegen[0] ?? null)) {
+                $seite = [$gegen[0], match ($gegen[1] ?? '') { 'R' => 'L', 'L' => 'R', default => '' }];
+            }
+        }
         $achse = null;
         if (is_array($seite) && is_numeric($seite[0] ?? null)) {
             $w = deg2rad((float) $seite[0]);
