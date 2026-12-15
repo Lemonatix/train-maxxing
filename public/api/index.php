@@ -153,6 +153,7 @@ require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/GtfsRt.php';
 require __DIR__ . '/lib/Providers/SwissGtfsRt.php';
 require __DIR__ . '/lib/Providers/GermanyGtfsRt.php';
+require __DIR__ . '/lib/Providers/NetherlandsGtfsRt.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
 require __DIR__ . '/lib/Providers/GreatBritainDarwin.php';
 require __DIR__ . '/lib/Providers/NetherlandsNs.php';
