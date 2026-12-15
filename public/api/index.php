@@ -3325,7 +3325,8 @@ function handlePlatforms(Http $http, array $config, Cache $cache): void
         // Der Grundriss der Ebenen, über die der Weg führt - hell unter dem
         // Weg, je nach gezeigter Ebene (StationWalks::levelPlan).
         'levelPlan' => $weg !== null
-            ? (StationWalks::load(__DIR__ . '/data/walks', trim((string) ($_GET['eva'] ?? '')))?->levelPlan($weg['points'] ?? []) ?: null)
+            // Als Objekt: Ebenen 0 und 1 wurden sonst eine JSON-Liste.
+            ? ((object) (StationWalks::load(__DIR__ . '/data/walks', trim((string) ($_GET['eva'] ?? '')))?->levelPlan($weg['points'] ?? []) ?? []))
             : null,
         'walkStepFree' => $ohne = ($weg !== null && array_filter($weg['changes'] ?? [], static fn($c) => $c['kind'] !== 'elevator') !== []
             ? stationWalk(trim((string) ($_GET['eva'] ?? '')), $from, $to, ($_GET['review'] ?? '') === '1', $gleich, true)
