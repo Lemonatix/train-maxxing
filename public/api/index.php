@@ -303,6 +303,18 @@ if (!rateLimitOk($cache, $config)) {
 
 $action = (string) ($_GET['action'] ?? '');
 
+// Alter des Reisenden für die DB-Preise (Einstellungen). Ohne: erwachsen.
+$alterParam = trim((string) ($_GET['age'] ?? ''));
+if (preg_match('/^\d{1,3}$/', $alterParam) && (int) $alterParam <= 120) {
+    DbVendo::$age = (int) $alterParam;
+}
+
+/** Teil des Cache-Schlüssels für Preise je Alter; leer für erwachsen. */
+function ageKey(): string
+{
+    return DbVendo::$age === null ? '' : '|a' . DbVendo::$age;
+}
+
 try {
     switch ($action) {
         case 'health':
@@ -1821,7 +1833,7 @@ function handleBestPrices(Http $http, array $config, Cache $cache): void
         static fn($p) => $p !== '' && in_array($p, Products::allIds(), true)
     ));
 
-    $key = 'bp:' . implode('|', [$from, $to, $date, $travelClass, implode('+', $discounts), implode('+', $products)]);
+    $key = 'bp:' . implode('|', [$from, $to, $date, $travelClass, implode('+', $discounts), implode('+', $products)]) . ageKey();
     $cached = $cache->get($key, 1800);
     // Leer nur kurz merken: oft ist es eine leere Antwort, keine leere Strecke.
     if ($cached === [] && $cache->get($key, 120) === null) {
@@ -1901,7 +1913,7 @@ function handleNextConnection(Http $http, array $config, Cache $cache): void
     $key = 'next:' . implode('|', [
         $from, $to, $date, $time, $travelClass, $exclude, $limit,
         implode('+', $discounts), implode('+', $products),
-    ]);
+    ]) . ageKey();
     $cached = $cache->get($key, (int) $config['cache_ttl']['journeys']);
     if ($cached !== null) {
         ok(['connections' => $cached ?: [], 'cached' => true]);
@@ -2389,7 +2401,7 @@ function handleOffers(Http $http, array $config, Cache $cache): void
         static fn($d) => $d !== ''
     ));
 
-    $key = 'offers:' . sha1($ctx . '|' . $travelClass . '|' . implode('+', $discounts));
+    $key = 'offers:' . sha1($ctx . '|' . $travelClass . '|' . implode('+', $discounts) . ageKey());
     $cached = $cache->get($key, (int) ($config['cache_ttl']['prices'] ?? 600));
     if ($cached !== null) {
         ok($cached + ['cached' => true]);
@@ -3702,7 +3714,7 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
         $travelClass, $results, implode('+', $discounts), implode('+', $viaIds),
         implode('+', $products), $minChange ?? '-',
         $scroll === '' ? '-' : substr(sha1($scroll), 0, 12),
-    ]);
+    ]) . ageKey();
     $cached = $cache->get($cacheKey, (int) $config['cache_ttl']['journeys']);
     if ($cached !== null) {
         ok($cached + ['cached' => true]);
