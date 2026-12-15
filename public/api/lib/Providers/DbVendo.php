@@ -23,6 +23,34 @@
 final class DbVendo
 {
     /**
+     * ALTER DES REISENDEN für die Preise (Einstellungen, Parameter "age").
+     * null = erwachsen, wie bisher. Die DB rechnet je Altersgruppe anders:
+     * Kinder bis 5 fahren umsonst, bis 14 zum halben Preis, unter 27 gibt
+     * es den Super Sparpreis Young. Gesetzt einmal je Anfrage in index.php.
+     */
+    public static ?int $age = null;
+
+    /** Ein Reisender, wie die DB ihn haben will - mit Altersgruppe. */
+    private static function reisender(array $ermaessigungen): array
+    {
+        $alter = self::$age;
+        $typ = match (true) {
+            $alter === null => 'ERWACHSENER',
+            $alter <= 5     => 'KLEINKIND',
+            $alter <= 14    => 'FAMILIENKIND',
+            $alter <= 26    => 'JUGENDLICHER',
+            $alter >= 65    => 'SENIOR',
+            default         => 'ERWACHSENER',
+        };
+        return [
+            'typ'            => $typ,
+            'ermaessigungen' => $ermaessigungen,
+            'alter'          => $alter === null ? [] : [(string) $alter],
+            'anzahl'         => 1,
+        ];
+    }
+
+    /**
      * Nur diese Werte wirken tatsächlich. Bewusst kurz gehalten - alles
      * andere würde falsche Sicherheit vortäuschen.
      */
@@ -178,12 +206,7 @@ final class DbVendo
             'ankunftSuche'     => $arrival ? 'ANKUNFT' : 'ABFAHRT',
             'klasse'           => $travelClass === 1 ? 'KLASSE_1' : 'KLASSE_2',
             'produktgattungen' => Products::dbProducts($products),
-            'reisende'         => [[
-                'typ'            => 'ERWACHSENER',
-                'ermaessigungen' => $ermaessigungen['payload'],
-                'alter'          => [],
-                'anzahl'         => 1,
-            ]],
+            'reisende'         => [self::reisender($ermaessigungen['payload'])],
             'schnelleVerbindungen'              => $fastOnly,
             'sitzplatzOnly'                     => false,
             'bikeCarriage'                      => false,
@@ -251,12 +274,7 @@ final class DbVendo
             'ankunftSuche'     => 'ABFAHRT',
             'klasse'           => $travelClass === 1 ? 'KLASSE_1' : 'KLASSE_2',
             'produktgattungen' => Products::dbProducts($products),
-            'reisende'         => [[
-                'typ'            => 'ERWACHSENER',
-                'ermaessigungen' => $this->mapDiscounts($discounts, $travelClass)['payload'],
-                'alter'          => [],
-                'anzahl'         => 1,
-            ]],
+            'reisende'         => [self::reisender($this->mapDiscounts($discounts, $travelClass)['payload'])],
             'schnelleVerbindungen'              => true,
             'sitzplatzOnly'                     => false,
             'bikeCarriage'                      => false,
@@ -549,12 +567,7 @@ final class DbVendo
         $ermaessigung = $this->mapDiscounts($discounts, $travelClass);
         $payload = [
             'klasse'   => $travelClass === 1 ? 'KLASSE_1' : 'KLASSE_2',
-            'reisende' => [[
-                'typ'            => 'ERWACHSENER',
-                'ermaessigungen' => $ermaessigung['payload'],
-                'alter'          => [],
-                'anzahl'         => 1,
-            ]],
+            'reisende' => [self::reisender($ermaessigung['payload'])],
             'ctxRecon' => $ctxRecon,
             'reservierungsKontingenteVorhanden' => false,
         ];
