@@ -4,10 +4,9 @@
 
 ### Neu
 
-- **Alter in den Einstellungen:** Die DB rechnet je Altersgruppe:
-  Kinder bis 5 Jahre fahren umsonst, bis 14 zum halben Preis, und von
-  15 bis 26 sowie ab 65 gibt es eigene Sparpreise. Suche, Bestpreise und
-  Tarife fragen jetzt mit dem eingestellten Alter.
+- **Alter in den Einstellungen:** Von 15 bis 26 und ab 65 Jahren hat die
+  DB eigene Sparpreise. Suche, Bestpreise und Tarife fragen jetzt mit der
+  eingestellten Altersgruppe.
 - **Gründe für Verspätungen:** Nennt der Zuglauf keinen Grund, holt die
   Live-Verfolgung ihn ab fünf Minuten Verspätung von der Abfahrtstafel
   („Verspätetes Personal aus vorheriger Fahrt“). Ebenso in „Wichtig für
