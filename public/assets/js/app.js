@@ -67,6 +67,8 @@ const state = {
   time: nowHHMM(),
   arrival: false,
   travelClass: 2,
+  // Altersgruppe für die DB-Preise; '' = erwachsen (27-64).
+  ageGroup: '',
   // Kürzestmöglicher Umstieg als Standard. Unter einer Minute gibt es keinen
   // Umstieg, deshalb ist 1 die Untergrenze.
   minChange: 1,
@@ -555,7 +557,7 @@ function loadSettings() {
     // 'time' und 'date' bewusst nicht wiederherstellen: beim Aufruf soll immer
     // der aktuelle Zeitpunkt stehen, nicht der von letzter Woche.
     for (const key of [
-      'mode', 'from', 'to', 'via', 'arrival', 'travelClass',
+      'mode', 'from', 'to', 'via', 'arrival', 'travelClass', 'ageGroup',
       'minChange', 'walkPace', 'discounts', 'products',
       'modelPrefs', 'routePrefs', 'speedWeight', 'liveTrains', 'liveProducts',
       'sort', 'nightValue',
@@ -641,7 +643,7 @@ function saveSettings() {
         // nicht wieder her, beim Aufruf soll immer der aktuelle Zeitpunkt
         // stehen. Sie zu schreiben legte nur eine tote Uhrzeit im Storage ab.
         mode: state.mode, from: state.from, to: state.to, via: state.via,
-        arrival: state.arrival, travelClass: state.travelClass,
+        arrival: state.arrival, travelClass: state.travelClass, ageGroup: state.ageGroup,
         minChange: state.minChange, minChangeMigrated: true, walkPace: state.walkPace,
         discounts: state.discounts, products: state.products,
         modelPrefs: state.modelPrefs, routePrefs: state.routePrefs,
@@ -1655,6 +1657,11 @@ function setupForm() {
   $('#time').addEventListener('change', (e) => { state.time = e.target.value; saveSettings(); });
   $('#arrival').addEventListener('change', (e) => { state.arrival = e.target.checked; saveSettings(); });
   $('#class').addEventListener('change', (e) => { state.travelClass = Number(e.target.value); saveSettings(); });
+  $('#age-group').addEventListener('change', (e) => {
+    state.ageGroup = e.target.value;
+    api.setAgeGroup(state.ageGroup);
+    saveSettings();
+  });
   $('#min-change').addEventListener('change', (e) => {
     state.minChange = Math.max(1, Number(e.target.value) || 1);
     saveSettings();
@@ -1676,6 +1683,8 @@ function applyStateToForm() {
   $('#time').value = state.time;
   $('#arrival').checked = state.arrival;
   $('#class').value = String(state.travelClass);
+  $('#age-group').value = state.ageGroup || '';
+  api.setAgeGroup(state.ageGroup);
   $('#min-change').value = String(state.minChange ?? 1);
   $('#walk-pace').value = state.walkPace || 'normal';
   setWalkPace(state.walkPace);
