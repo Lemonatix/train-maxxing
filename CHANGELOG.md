@@ -1,5 +1,13 @@
 # Änderungen
 
+## Nächste Version
+
+### Behoben
+
+- **Abos auf dem Handy:** In älteren Android-WebViews rutschte
+  „Verkehrsmittel“ in die Österreich-Gruppe der Abos. Die Gruppen stehen
+  jetzt sauber untereinander.
+
 ## 1.7.1 (Dezember 2026)
 
 Vom Server und damit auch für ältere Apps: die Live-Verspätungen (Schweiz,
