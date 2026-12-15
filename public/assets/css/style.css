@@ -4180,6 +4180,10 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .wx__line { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-dim); font-size: 0.86rem; }
 .wx__icon { display: inline-flex; align-self: center; color: var(--text-dim); }
 .wx__icon { font-size: 1.05rem; line-height: 1; }
+/* Emoji-Schriften zuerst: sonst sucht das Gerät das Zeichen über die
+   Monospace-Kette, und Android zeigte für Nebel (und früher den Mond) ein
+   Kästchen. */
+.wx__icon { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Android Emoji', emoji, sans-serif; font-variant-emoji: emoji; }
 .wx__alert { margin: 0; font-size: 0.84rem; color: var(--amber); }
 .wx__alert.is-severe { color: var(--rose); font-weight: 600; }
 /* Reiter "Wetter": Zeit, Symbol, Temperatur, Ort, Beschreibung je Zeile. */
