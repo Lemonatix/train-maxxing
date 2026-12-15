@@ -2873,7 +2873,18 @@ function handleSequence(Http $http, array $config, Cache $cache): void
         ok(['sequence' => null]);
     }
     $cs = new CoachSequence($http, $wr, $cache);
-    ok(['sequence' => $cs->sequence($eva, $num, $cat, $time)]);
+    $seq = $cs->sequence($eva, $num, $cat, $time);
+    // Was die Wagenreihung gerade zeigt, gilt auch für die Suche: vorher
+    // stand hier ICE 4 und in der Verbindung für nächsten Dienstag weiter
+    // das ICE 1 von einem Sonntag.
+    if (is_array($seq) && ($seq['series'] ?? '') !== '') {
+        $fleet = new Fleet((string) $config['cache_dir']);
+        if ($fleet->isAvailable()) {
+            $fleet->record($cat, $num, (string) $seq['series'], (string) ($seq['seriesName'] ?? ''), substr((string) date('Y-m-d', strtotime($time)), 0, 10));
+            $fleet->flush();
+        }
+    }
+    ok(['sequence' => $seq]);
 }
 
 /**
