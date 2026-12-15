@@ -14,7 +14,7 @@ const BASE = siteUrl('api/');
  * ALTER FÜR DIE DB-PREISE (Einstellungen): Altersgruppe -> ein Alter darin,
  * das die DB als Gruppe erkennt. Erwachsen ('') schickt nichts mit.
  */
-const AGE_OF_GROUP = { kleinkind: 4, kind: 10, jugend: 20, senior: 70 };
+const AGE_OF_GROUP = { jugend: 20, senior: 70 };
 let reiseAlter = '';
 
 /** Nur die Aufrufe mit DB-Preisen tragen das Alter. */
