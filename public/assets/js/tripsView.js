@@ -8,8 +8,7 @@
  * "fährt mein Zug pünktlich?" ohne weiteren Tipp beantwortet ist.
  */
 import { trips, arrivalOf, isPast } from './trips.js';
-import { LiveTracker } from './live.js';
-import { api } from './api.js';
+import { LiveTracker, GRUND_RE } from './live.js';
 import { trainLabel } from './map.js';
 import { renderJourneyCard } from './render.js';
 import { commutes } from './commutes.js';
@@ -35,9 +34,6 @@ const RECHECK_AFTER_MS = 6 * 3600_000;
 const ALL_RUNS_BEFORE_MS = LIVE_WINDOW_MS;
 /** So viele Hinweise stehen sofort da, der Rest ist einen Tipp entfernt. */
 const ALERTS_VISIBLE = 4;
-
-/** Meldungen, die eine Verspätung oder einen Ausfall begründen. */
-const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung/iu;
 
 /**
  * Was ist an einer gemerkten Reise gerade wichtig? Aus den nachgeladenen
@@ -119,36 +115,21 @@ function tripAlerts(journey, runs) {
  * GRUND FÜR EINEN AUSFALL von der Abfahrtstafel. Der Zuglauf sagt oft nur
  * "Fahrt fällt aus zwischen …", und die DB-Fahrt fehlt, weil die DB einen
  * ausgefallenen Zug in keiner Verbindung mehr anbietet. Ihre Tafel nennt
- * den Grund aber ("Streckensperrung" beim ICE 517 in Stuttgart). Nur für
- * ausgefallene Züge ohne Grund - eine Abfrage mehr, und nur dann.
+ * den Grund aber ("Streckensperrung" beim ICE 517 in Stuttgart). Ebenso
+ * ab fünf Minuten Verspätung. Nur ohne Grund im Zuglauf - eine Abfrage
+ * mehr, und nur dann (LiveTracker.boardReasons, fünf Minuten gemerkt).
  */
 async function withBoardReasons(legs, runs) {
   await Promise.all(legs.map(async (leg, i) => {
     const run = runs[i];
-    if (!run || !LiveTracker.isCancelled({ leg, data: run })) return;
+    if (!run) return;
+    // Ausfall oder ab fünf Minuten spät (wie im Live-Fenster).
+    const entry = { leg, data: run };
+    if (!LiveTracker.isCancelled(entry) && (LiveTracker.liveDelay(entry) || 0) < 5) return;
     const text = (m) => (typeof m === 'string' ? m : m?.text) || '';
     if ((run.messages || []).some((m) => GRUND_RE.test(text(m)))) return;
-    const ab = String(leg.departure || '');
-    if (!leg.from?.id || ab.length < 16) return;
-    try {
-      const res = await api.departures({
-        station: leg.from.id, lat: leg.from.lat, lon: leg.from.lon,
-        date: ab.slice(0, 10), time: ab.slice(11, 16), type: 'dep', duration: 10,
-      });
-      const zug = (x) => String(x || '').replace(/\s+/g, '').toUpperCase();
-      const name = zug(`${leg.category || ''}${leg.line || leg.trainNumber || ''}`);
-      const treffer = (res.departures || []).find((d) => zug(d.name) === name
-        && Date.parse(d.planned) === Date.parse(leg.departure));
-      const gruende = (treffer?.remarks || []).map((r) => text(r)).filter(Boolean);
-      if (!gruende.length) return;
-      const da = new Set((run.messages || []).map(text));
-      runs[i] = {
-        ...run,
-        // Vorne: auf der Tafel steht der Grund, im Zuglauf nur der Ausfall.
-        messages: [...gruende.filter((g) => !da.has(g)).map((g) => ({ text: g, from: null, to: null })),
-          ...(run.messages || [])],
-      };
-    } catch { /* dann ohne Grund */ }
+    // Vorne: auf der Tafel steht der Grund, im Zuglauf oft nichts.
+    runs[i] = LiveTracker.withReasons(run, await LiveTracker.boardReasons(leg));
   }));
 }
 
