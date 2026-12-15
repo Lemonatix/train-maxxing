@@ -223,7 +223,7 @@ body::before {
   justify-content: space-between;
   margin-bottom: 1.5rem;
   /* Platz für Info und Hell/Dunkel oben rechts */
-  padding-right: calc(2 * 40px + 0.4rem + 0.5rem);
+  padding-right: calc(3 * 40px + 2 * 0.4rem + 0.5rem);
 }
 
 /* Info und Hell/Dunkel stehen immer oben rechts in der Kopfzeile, auch
@@ -5778,6 +5778,18 @@ details.is-closing > summary::before {
 /* In der Android-App (app/, siehe site.js) führt "Zurück zur Hauptseite"
    ins Leere - die Hauptseite ist die Website, nicht die App. */
 .in-app .back { display: none; }
+/* Ohne den Knopf stand der Titel in der Zeile von Info, Einstellungen und
+   Hell/Dunkel, die oben rechts schweben - der Untertitel lief darunter
+   durch. Auf dem Telefon bekommt der Titel deshalb die Höhe der Knöpfe und
+   rechts Platz für sie; der Untertitel folgt darunter. */
+@media (max-width: 640px) {
+  .in-app .page-head h1 {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-right: calc(3 * 44px + 2 * 0.4rem + 0.5rem);
+  }
+}
 
 /* In der App reicht die Seite bis unter Status- und Gestenleiste
    (viewport-fit=cover, gesetzt von app/scripts/prepare-www.mjs) - so liegt
