@@ -1491,6 +1491,17 @@ $lerner->tick($mittag + 60);
 pruefe('Derselbe Zug am selben Tag nicht noch einmal', $gefragt, []);
 pruefe('Nachts ruht der Lerner', $lerner->tick($mittag + 11 * 3600)['skipped'] ?? null, 'nachts');
 
+// Je Tagesart: ICE 594 am Sonntag ICE 1, am Dienstag ICE 4.
+$flotte = new Fleet($fdir);
+$flotte->record('ICE', '594', '401', 'ICE 1 (BR 401)', '2026-12-13');
+$flotte->record('ICE', '594', '412', 'ICE 4 (BR 412)', '2026-12-15');
+$flotte->flush();
+$f2 = new Fleet($fdir);
+pruefe('Flotte je Tagesart: Dienstag ICE 4, Sonntag ICE 1, Samstag (nie gesehen) das Jüngste',
+    [$f2->lookup('ICE', '594', '2026-12-22')['series'] ?? null, $f2->lookup('ICE', '594', '2026-12-20')['series'] ?? null,
+     $f2->lookup('ICE', '594', '2026-12-19')['series'] ?? null, $f2->lookup('ICE', '594', '2026-12-19')['sameDay'] ?? null],
+    ['412', '401', '412', false]);
+
 // ---------------------------------------------------------------------
 echo "\nSchweizer Preise (OJP Fare)\n";
 
