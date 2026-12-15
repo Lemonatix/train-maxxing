@@ -197,12 +197,10 @@
         </select>
       </div>
       <div class="field">
-        <!-- Die DB rechnet je Altersgruppe: Kinder bis 5 umsonst, bis 14
-             zum halben Preis, unter 27 und ab 65 eigene Sparpreise. -->
+        <!-- Die DB hat unter 27 und ab 65 eigene Sparpreise. Kinder (bis
+             14) fehlen mit Absicht: wer sucht, ist selten ein Kind. -->
         <label for="age-group">Alter (DB-Preise)</label>
         <select id="age-group">
-          <option value="kleinkind">0–5 Jahre</option>
-          <option value="kind">6–14 Jahre</option>
           <option value="jugend">15–26 Jahre</option>
           <option value="" selected>27–64 Jahre</option>
           <option value="senior">ab 65 Jahre</option>
