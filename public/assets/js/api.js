@@ -10,9 +10,20 @@ import { siteUrl } from './site.js';
 
 const BASE = siteUrl('api/');
 
+/**
+ * ALTER FÜR DIE DB-PREISE (Einstellungen): Altersgruppe -> ein Alter darin,
+ * das die DB als Gruppe erkennt. Erwachsen ('') schickt nichts mit.
+ */
+const AGE_OF_GROUP = { kleinkind: 4, kind: 10, jugend: 20, senior: 70 };
+let reiseAlter = '';
+
+/** Nur die Aufrufe mit DB-Preisen tragen das Alter. */
+const MIT_ALTER = new Set(['journeys', 'bestprices', 'offers', 'nextconnection']);
+
 async function call(action, params = {}, { signal } = {}) {
   const url = new URL(BASE);
   url.searchParams.set('action', action);
+  if (reiseAlter !== '' && MIT_ALTER.has(action)) url.searchParams.set('age', String(reiseAlter));
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
   }
@@ -101,6 +112,11 @@ export function reviewWalks() {
 }
 
 export const api = {
+  /** Altersgruppe aus den Einstellungen ('' = erwachsen, 27-64). */
+  setAgeGroup(group) {
+    reiseAlter = AGE_OF_GROUP[group] ?? '';
+  },
+
   health: (opts) => call('health', {}, opts),
 
   /** Die neueste Android-App: { app: { version, build, released, download } }. */
