@@ -43,7 +43,7 @@ const ABSCHNITTE = [
     'Beim Aufklappen einer Verbindung steht das Wetter am Ziel zur Ankunft – die Vorhersage des Deutschen Wetterdienstes, bis zehn Tage voraus. Amtliche Warnungen vor Sturm, Schnee, Glätte, Starkregen oder Gewitter an Ziel und Umstiegen stehen darunter: Das sind die häufigsten Wetter-Gründe für Störungen im Bahnverkehr.',
   ]],
   ['quellen', 'Datenquellen', [
-    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Live-Karte Deutschland: gtfs.de (DELFI, CC BY-SA 4.0). Pünktlichkeit Österreich: Datenquelle ÖBB-Infrastruktur AG (CC BY 3.0 AT). Abfahrtstafeln: DB OpenBoards. Wetter: Deutscher Wetterdienst über Bright Sky. Wege im Bahnhof und Gleise nach Jahresfahrplan: DELFI e.V. (CC BY 4.0). Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
+    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Live-Karte Deutschland: gtfs.de (DELFI, CC BY-SA 4.0). Live-Karte Niederlande: OVapi (NDOV). Pünktlichkeit Österreich: Datenquelle ÖBB-Infrastruktur AG (CC BY 3.0 AT). Abfahrtstafeln: DB OpenBoards. Wetter: Deutscher Wetterdienst über Bright Sky. Wege im Bahnhof und Gleise nach Jahresfahrplan: DELFI e.V. (CC BY 4.0). Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
   ]],
 ];
 
