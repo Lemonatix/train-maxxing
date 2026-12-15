@@ -1355,6 +1355,18 @@ export class RouteMap {
     if ((st.from?.level == null || st.to?.level == null) && weg?.length) return Number(weg[0][2]) || 0;
     if (st.to?.level != null) return st.to.level;
     if (st.from?.level != null) return st.from.level;
+    // Ohne bekanntes Gleis: die Ebene mit den MEISTEN Gleisen. Vorher galt
+    // E, sobald dort irgendetwas lag - in Karlsruhe die Haltestellen am
+    // Vorplatz (21-24), in Stuttgart nur Treppen. Die Fernbahngleise auf +1
+    // standen dann blass da, als lägen sie woanders.
+    const zahl = new Map();
+    for (const p of st.platforms || []) {
+      if (p.level == null) continue;
+      zahl.set(p.level, (zahl.get(p.level) || 0) + Math.max(1, (p.tracks || []).length));
+    }
+    if (zahl.size > 0) {
+      return [...zahl].sort((x, y) => y[1] - x[1] || Math.abs(x[0]) - Math.abs(y[0]))[0][0];
+    }
     const ebenen = this.levelsPresent();
     // Gleise ohne Ebene, aber Treppen mit: die Gleise liegen dann fast
     // immer auf 0, und dort beginnt der Plan.
