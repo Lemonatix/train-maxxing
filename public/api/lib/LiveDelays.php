@@ -18,8 +18,9 @@
  *               nichts.
  *   Belgien:    iRail je Zug (BelgiumIrail::liveDelays), höchstens acht
  *               neue je Kartenabfrage, jedes Ergebnis zwei Minuten im Cache.
- *   Niederlande: NS je Zug (NetherlandsNs::liveDelays), ebenso gedeckelt;
- *               nur mit Schlüssel. Dazu ersetzt die GPS-Position der NS
+ *   Niederlande: GTFS-RT von OVapi (NetherlandsGtfsRt), eine Datei fürs
+ *               ganze Land, über die Zugnummer. Was dort fehlt: NS je Zug
+ *               (NetherlandsNs::liveDelays), gedeckelt, nur mit Schlüssel. Dazu ersetzt die GPS-Position der NS
  *               den aus dem Fahrplan gerechneten Punkt ('gps' => true).
  *
  * Ergänzt wird nur, wo HAFAS selbst keine Verspätung hat. Die Abfragen
@@ -119,6 +120,20 @@ final class LiveDelays
                 }
             }
         }
+        // NIEDERLANDE ZUERST AUS EINER DATEI (OVapi): alle Züge des Landes.
+        // Die NS je Zug bleibt für die, die dort fehlen, und für die
+        // GPS-Positionen.
+        if ($nl !== []) {
+            $ov = new NetherlandsGtfsRt(new Http(8), $p['ovapi'] ?? [], $this->cache);
+            $index = $ov->isEnabled() ? $ov->index() : null;
+            foreach ($index === null ? [] : $nl as $i => $num) {
+                $d = NetherlandsGtfsRt::liveDelay($index, $num, (string) ($zuege[$i]['jid'] ?? ''), $now);
+                if ($d !== null) {
+                    $zuege[$i]['delay'] = $d;
+                    $zuege[$i]['delaySource'] = 'OVapi';
+                }
+            }
+        }
         if ($nl !== [] && (new NetherlandsNs(new Http(4), $p['ns'] ?? []))->isConfigured()) {
             $ns = new NetherlandsNs(new Http(4), $p['ns'], $this->cache);
             // DIE ECHTE POSITION: HAFAS rechnet den Punkt aus dem Fahrplan,
@@ -136,9 +151,15 @@ final class LiveDelays
                 $wanted[$num] = self::startTime((string) ($zuege[$i]['jid'] ?? ''));
             }
             // Vier je Abfrage: eine NS-Antwort ist 25 kB groß, mehr bremst die Karte.
+            // Nur noch für die, die OVapi nicht kennt.
+            foreach ($nl as $i => $num) {
+                if (($zuege[$i]['delaySource'] ?? '') === 'OVapi') {
+                    unset($wanted[$num]);
+                }
+            }
             $delays = $ns->liveDelays($wanted, $now, 4);
             foreach ($nl as $i => $num) {
-                if (($delays[$num] ?? null) !== null) {
+                if (($zuege[$i]['delaySource'] ?? '') !== 'OVapi' && ($delays[$num] ?? null) !== null) {
                     $zuege[$i]['delay'] = $delays[$num];
                     $zuege[$i]['delaySource'] = 'NS';
                 }
