@@ -7,6 +7,9 @@
 - **Abos auf dem Handy:** In älteren Android-WebViews rutschte
   „Verkehrsmittel“ in die Österreich-Gruppe der Abos. Die Gruppen stehen
   jetzt sauber untereinander.
+- **Wetter bei Nebel:** das Symbol kam auf Android als Kästchen an. Nebel
+  ist jetzt 🌁, und alle Wettersymbole nennen die Emoji-Schriften des Geräts
+  ausdrücklich.
 
 ## 1.7.1 (Dezember 2026)
 
