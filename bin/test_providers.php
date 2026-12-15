@@ -48,6 +48,7 @@ require $lib . '/Providers/BelgiumIrail.php';
 require $lib . '/GtfsRt.php';
 require $lib . '/Providers/SwissGtfsRt.php';
 require $lib . '/Providers/GermanyGtfsRt.php';
+require $lib . '/Providers/NetherlandsGtfsRt.php';
 require $lib . '/Providers/FranceSncf.php';
 require $lib . '/Providers/NetherlandsNs.php';
 require $lib . '/Providers/GreatBritainDarwin.php';
@@ -1849,6 +1850,23 @@ pruefe('GTFS-RT Schweiz: S 11 auf der Karte ohne Zugnummer, über Ziel und Start
      SwissGtfsRt::liveDelay($chIx, str_replace('#1T#1516#', '#1T#1517#', $jidS11), time()),
      SwissGtfsRt::uic('ch:1:sloid:7000:4:8'), SwissGtfsRt::uic('8503000:0:7'), SwissGtfsRt::uic('de:08111:6115')],
     [-1, null, '8507000', '8503000', null]);
+
+// Niederlande (OVapi): Zugnummer in der Erweiterung 1003, ohne stop_sequence.
+$ovHalt = static fn(?int $arr, ?int $dep, bool $durch = false) => $pbS(2,
+    ($arr === null ? '' : $pbS(2, $pbI(1, $arr))) . ($dep === null ? '' : $pbS(3, $pbI(1, $dep))) . $pbS(4, '1') . ($durch ? $pbI(5, 1) : ''));
+$ovFahrt = static fn(string $rtid, string $datum, string $halte) =>
+    $pbS(2, $pbS(1, 'x') . $pbS(3, $pbS(1, $pbS(1, 'x') . $pbS(2, '18:00:00') . $pbS(3, $datum) . $pbS(1003, $pbS(1, $rtid))) . $halte));
+$nlIx = NetherlandsGtfsRt::buildIndex($pbS(1, $pbS(1, '2.0'))
+    . $ovFahrt('IFF:IC:3256', '20261215', $ovHalt(null, 60) . $ovHalt(null, null, true) . $ovHalt(420, 480) . $ovHalt(600, null))
+    . $ovFahrt('Bus 12', '20261215', $ovHalt(null, 60)));
+$jidIc = '2|#VN#1#DA#151226#1S#8400621#1T#1800#LS#8400058#LT#1840#FR#8400621#FT#1800#TO#8400058#TT#1840#';
+pruefe('GTFS-RT Niederlande: Zugnummer und Tag als Schlüssel, Halte durchnummeriert',
+    [array_keys($nlIx), array_column($nlIx['3256|20261215'][1], 0)], [['3256|20261215'], [1, 2, 3, 4]]);
+pruefe('GTFS-RT Niederlande: Verspätung unterwegs, anderer Tag: nichts',
+    [NetherlandsGtfsRt::liveDelay($nlIx, '3256', $jidIc, strtotime('2026-12-15T18:25:00+01:00')),
+     NetherlandsGtfsRt::liveDelay($nlIx, '3256', $jidIc, strtotime('2026-12-15T18:35:00+01:00')),
+     NetherlandsGtfsRt::liveDelay($nlIx, '3256', str_replace('#DA#151226#', '#DA#161226#', $jidIc), time())],
+    [1, 8, null]);
 
 // Deutschland: Fahrplan von gtfs.de als ZIP -> Verzeichnis.
 $zipDatei = sys_get_temp_dir() . '/tm-gtfsde-' . getmypid() . '.zip';
