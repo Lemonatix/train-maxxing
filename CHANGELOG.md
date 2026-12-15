@@ -2,6 +2,20 @@
 
 ## Nächste Version
 
+### Neu
+
+- **Alter in den Einstellungen:** Die DB rechnet je Altersgruppe:
+  Kinder bis 5 Jahre fahren umsonst, bis 14 zum halben Preis, und von
+  15 bis 26 sowie ab 65 gibt es eigene Sparpreise. Suche, Bestpreise und
+  Tarife fragen jetzt mit dem eingestellten Alter.
+- **Gründe für Verspätungen:** Nennt der Zuglauf keinen Grund, holt die
+  Live-Verfolgung ihn ab fünf Minuten Verspätung von der Abfahrtstafel
+  („Verspätetes Personal aus vorheriger Fahrt“). Ebenso in „Wichtig für
+  deine Reisen“.
+- **Live-Karte Niederlande:** Die Züge sind sofort in Pünktlichkeitsfarben
+  eingefärbt, statt bis zum Antippen grau zu bleiben. Die Daten kommen
+  jetzt aus dem offenen Echtzeit-Feed von OVapi.
+
 ### Behoben
 
 - **Abos auf dem Handy:** In älteren Android-WebViews rutschte
@@ -10,6 +24,20 @@
 - **Wetter bei Nebel:** das Symbol kam auf Android als Kästchen an. Nebel
   ist jetzt 🌁, und alle Wettersymbole nennen die Emoji-Schriften des Geräts
   ausdrücklich.
+- **Bahnhofspläne:** Karlsruhe Hbf und Stuttgart Hbf öffneten auf Ebene 0,
+  obwohl die Gleise auf +1 liegen. Der Plan öffnet jetzt die Ebene mit den
+  meisten Gleisen. Der Weg von Gleis 9 zu Gleis 2 in Stuttgart hat keinen
+  Haken mehr.
+- **U-Bahn-Gleise:** Für Verbindungen, die mehr als drei Stunden in der
+  Zukunft liegen, fehlten in München die Gleise der U-Bahn. Sie kommen
+  jetzt aus der Verbindungsauskunft der MVG.
+- **Fahrzeug je Wochentag:** Die gelernte Baureihe gilt jetzt je Tagesart
+  (Mo–Fr, Sa, So). Der ICE 594 stand für den nächsten Dienstag als ICE 1,
+  weil er an einem Sonntag so gefahren war. Was die Wagenreihung gerade
+  zeigt, lernt die Suche sofort mit.
+- **Kopf in der App:** Die Knöpfe für Info, Einstellungen und Tag/Nacht
+  verdeckten „Schweiz · Deutschland · Österreich“. Der Titel steht jetzt
+  neben den Knöpfen, die Zeile darunter.
 
 ## 1.7.1 (Dezember 2026)
 
