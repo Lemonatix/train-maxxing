@@ -204,6 +204,15 @@ function distance(aLat, aLon, bLat, bLon) {
   return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
 }
 
+/**
+ * Woran man einen VERSPÄTUNGS- ODER AUSFALLGRUND erkennt ("Reparatur am
+ * Zug", "Verspätung eines vorausfahrenden Zuges"). Auch tripsView.js.
+ */
+export const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung/iu;
+
+/** Gründe von der Abfahrtstafel, je Zug fünf Minuten gemerkt. */
+const tafelGruende = new Map();
+
 export class LiveTracker {
   /**
    * @param {HTMLElement} panel  Container unter der Karte
@@ -1134,7 +1143,7 @@ ${url.href}`);
     const offen = nachladbar.map((entry) => LiveTracker.fetchRun(entry).then(
       (res) => {
         if (res.fromCache) ausCache = true;
-        entry.data = res.train;
+        entry.data = LiveTracker.withReasons(res.train, entry.reasons);
         // Gemerkte und geteilte Reisen kommen ohne Streckenverlauf - der
         // Zuglauf bringt ihn mit. Sonst zeigte die Karte Geraden zwischen
         // den Halten.
@@ -1146,6 +1155,8 @@ ${url.href}`);
         this.risk = this.assessRisk();
         this.pushToMap();
         this.render();
+        // WARUM SPÄT? Nennt der Zuglauf keinen Grund, oft aber die Tafel.
+        this.loadReasons(entry);
       },
       (err) => {
         fehler++;
@@ -1460,6 +1471,67 @@ ${url.href}`);
       if (Number.isFinite(p) && Number.isFinite(r)) return Math.round((r - p) / 60000);
     }
     return entry.data ? (entry.data.delay ?? 0) : LiveTracker.delayOf(entry);
+  }
+
+  /**
+   * GRÜNDE AUS DER ABFAHRTSTAFEL: Ab fünf Minuten Verspätung (oder bei
+   * einem Ausfall) ohne Grund im Zuglauf fragt die Verfolgung die DB-Tafel
+   * am Einstieg - dort steht er oft ("Reparatur am Zug"), im Zuglauf von
+   * HAFAS nicht. Eine Abfrage je Zug und fünf Minuten; danach steht der
+   * Grund vorne unter dem Abschnitt.
+   */
+  async loadReasons(entry) {
+    const data = entry.data;
+    if (!data || entry.reasonsLoading) return;
+    const spaet = (LiveTracker.liveDelay(entry) || 0) >= 5 || LiveTracker.isCancelled(entry);
+    const text = (m) => (typeof m === 'string' ? m : m?.text) || '';
+    if (!spaet || (data.messages || []).some((m) => GRUND_RE.test(text(m)))) return;
+    entry.reasonsLoading = true;
+    try {
+      const gruende = await LiveTracker.boardReasons(entry.leg);
+      if (gruende.length && this.journey && this.legs.includes(entry)) {
+        entry.reasons = gruende;
+        entry.data = LiveTracker.withReasons(entry.data, gruende);
+        this.render();
+      }
+    } finally {
+      entry.reasonsLoading = false;
+    }
+  }
+
+  /** Die Gründe vorn in die Meldungen des Zuglaufs, ohne Doppel. */
+  static withReasons(data, gruende) {
+    if (!data || !gruende?.length) return data;
+    const text = (m) => (typeof m === 'string' ? m : m?.text) || '';
+    const da = new Set((data.messages || []).map(text));
+    const neu = gruende.filter((g) => !da.has(g)).map((g) => ({ text: g, from: null, to: null, reason: true }));
+    return neu.length ? { ...data, messages: [...neu, ...(data.messages || [])] } : data;
+  }
+
+  /**
+   * Die Hinweise der DB-Abfahrtstafel zu genau diesem Zug (Name und
+   * Planabfahrt am Einstieg). [] ohne Treffer oder bei einem Fehler.
+   */
+  static async boardReasons(leg) {
+    const ab = String(leg?.departure || '');
+    if (!leg?.from?.id || ab.length < 16) return [];
+    const key = `${leg.from.id}|${ab}|${leg.category || ''}${leg.line || leg.trainNumber || ''}`;
+    const hit = tafelGruende.get(key);
+    if (hit && Date.now() - hit.at < 5 * 60_000) return hit.gruende;
+    let gruende = [];
+    try {
+      const res = await api.departures({
+        station: leg.from.id, lat: leg.from.lat, lon: leg.from.lon,
+        date: ab.slice(0, 10), time: ab.slice(11, 16), type: 'dep', duration: 10,
+      });
+      const zug = (x) => String(x || '').replace(/\s+/g, '').toUpperCase();
+      const name = zug(`${leg.category || ''}${leg.line || leg.trainNumber || ''}`);
+      const treffer = (res.departures || []).find((d) => zug(d.name) === name
+        && Date.parse(d.planned) === Date.parse(leg.departure));
+      gruende = (treffer?.remarks || []).map((r) => (typeof r === 'string' ? r : r?.text) || '').filter(Boolean);
+    } catch { /* dann ohne Grund */ }
+    tafelGruende.set(key, { at: Date.now(), gruende });
+    return gruende;
   }
 
   /**
@@ -2962,7 +3034,8 @@ ${url.href}`);
       }
 
       this.gezeigteMeldungen.add(text);
-      neu.push(text);
+      // Ein Grund von der Tafel ist als solcher erkennbar.
+      neu.push(typeof m === 'object' && m?.reason ? `Grund: ${text}` : text);
       if (neu.length >= 3) break;
     }
 
