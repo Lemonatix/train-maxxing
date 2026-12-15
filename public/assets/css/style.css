@@ -5017,9 +5017,14 @@ dialog.info[open] { display: flex; flex-direction: column; }
   .ac { max-height: 240px; }
   .ac__item { min-height: 44px; }
 
-  /* Abos und Verkehrsmittel einspaltig */
-  .abos { flex-direction: column; gap: 0.5rem; }
-  .abo-group { flex: 1 1 auto; }
+  /* Abos und Verkehrsmittel einspaltig - als BLOCK, nicht als Flex-Spalte:
+     ältere Android-WebViews rechnen bei einem fieldset als Flex-Element die
+     Höhe der legend nicht mit. Die drei Gruppen wurden so zusammen um die
+     drei Überschriften zu niedrig, und „Verkehrsmittel“ rutschte in die
+     Österreich-Gruppe. */
+  .abos { display: block; }
+  .abo-group { display: block; width: 100%; min-width: 0; }
+  .abo-group + .abo-group { margin-top: 0.5rem; }
   .abo { min-height: 44px; }
   .abo__note { padding-left: 1.6rem; }
   .products { grid-template-columns: 1fr; }
