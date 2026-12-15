@@ -1115,33 +1115,53 @@ function withMvgPlatforms(Http $http, array $config, Cache $cache, array $journe
     $istU = static fn(array $l): bool => ($l['mode'] ?? '') === 'train'
         && (strtoupper(trim((string) ($l['category'] ?? ''))) === 'U' || preg_match('/^U\s*\d/i', (string) ($l['line'] ?? $l['name'] ?? '')));
 
+    // Die U-Bahn-Haltestelle der MVG zu einem Halt (30 Tage gemerkt).
+    $gidOf = static function (array $o) use ($mvg, $cache): ?string {
+        if (!is_numeric($o['lat'] ?? null) || !is_numeric($o['lon'] ?? null)
+            || !Mvg::inArea((float) $o['lat'], (float) $o['lon'])) {
+            return null;
+        }
+        $ukey = sprintf('mvgustation:%.4f,%.4f', $o['lat'], $o['lon']);
+        $hit = $cache->get($ukey, 30 * 86400);
+        if (is_array($hit)) {
+            return $hit['gid'] !== '' ? $hit['gid'] : null;
+        }
+        $gid = $mvg->nearestWith((float) $o['lat'], (float) $o['lon']);
+        $cache->set($ukey, ['gid' => $gid ?? '']);
+        return $gid;
+    };
+
     // 1. Welche Seiten brauchen ein Gleis, und welche Tafel dafür?
     $offen = [];   // [i, k, seite, tafel, zeit]
     $tafeln = [];  // tafel => [gid, versatz]
+    $fern = [];    // "i:k" => [von, nach, Abfahrt] - weiter weg als die Tafel reicht
     foreach ($journeys as $i => $j) {
         foreach ($j['legs'] ?? [] as $k => $l) {
             if (!$istU($l)) {
+                continue;
+            }
+            // WEITER ALS DREI STUNDEN reicht die Tafel nicht. Dann fragt die
+            // MVG-Routensuche dieselbe Fahrt an - sie nennt die Gleise aus
+            // dem Fahrplan, an Ein- und Ausstieg. Vorher fehlten sie bei
+            // jeder Suche für später (Garching -> Hbf am Nachmittag).
+            $ab = strtotime((string) ($l['departure'] ?? ''));
+            $fehlt = trim((string) ($l['from']['platform'] ?? '')) === '' || trim((string) ($l['to']['platform'] ?? '')) === '';
+            if ($fehlt && $ab !== false && $ab > $jetzt + 3 * 3600 && $ab < $jetzt + 14 * 86400) {
+                $von = $gidOf($l['from'] ?? []);
+                $nach = $gidOf($l['to'] ?? []);
+                if ($von !== null && $nach !== null && $von !== $nach) {
+                    $fern["$i:$k"] = [$von, $nach, $ab];
+                }
                 continue;
             }
             foreach (['from' => 'departure', 'to' => 'arrival'] as $seite => $feld) {
                 $o = $l[$seite] ?? [];
                 $t = strtotime((string) ($l[$feld] ?? $o[$feld] ?? ''));
                 if (trim((string) ($o['platform'] ?? '')) !== '' || $t === false
-                    || $t < $jetzt - 300 || $t > $jetzt + 3 * 3600
-                    || !is_numeric($o['lat'] ?? null) || !is_numeric($o['lon'] ?? null)) {
+                    || $t < $jetzt - 300 || $t > $jetzt + 3 * 3600) {
                     continue;
                 }
-                if (!Mvg::inArea((float) $o['lat'], (float) $o['lon'])) {
-                    continue;
-                }
-                $ukey = sprintf('mvgustation:%.4f,%.4f', $o['lat'], $o['lon']);
-                $hit = $cache->get($ukey, 30 * 86400);
-                if (is_array($hit)) {
-                    $gid = $hit['gid'] !== '' ? $hit['gid'] : null;
-                } else {
-                    $gid = $mvg->nearestWith((float) $o['lat'], (float) $o['lon']);
-                    $cache->set($ukey, ['gid' => $gid ?? '']);
-                }
+                $gid = $gidOf($o);
                 if ($gid === null) {
                     continue;
                 }
@@ -1152,6 +1172,7 @@ function withMvgPlatforms(Http $http, array $config, Cache $cache, array $journe
             }
         }
     }
+    $journeys = mvgPlatformsFromRoutes($mvg, $cache, $journeys, $fern, $norm);
     if ($offen === []) {
         return $journeys;
     }
@@ -1231,6 +1252,78 @@ function withMvgPlatforms(Http $http, array $config, Cache $cache, array $journe
         }
         $journeys[$i]['legs'][$k][$seite]['platform'] = (string) $treffer['platform'];
         $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'mvg';
+    }
+    return $journeys;
+}
+
+/**
+ * U-Bahn-Gleise aus der MVG-Routensuche, für Fahrten jenseits der Tafel.
+ *
+ * Je Abschnitt eine Suche von seiner Einstiegs- zu seiner Ausstiegs-
+ * haltestelle zur Abfahrtszeit, alle parallel, einen Tag gemerkt. Treffer
+ * ist die Fahrt derselben Linie mit derselben Abfahrtsminute (±90 s).
+ *
+ * @param array<string, array{0:string,1:string,2:int}> $fern "i:k" => [von, nach, Abfahrt]
+ */
+function mvgPlatformsFromRoutes(Mvg $mvg, Cache $cache, array $journeys, array $fern, callable $norm): array
+{
+    if ($fern === []) {
+        return $journeys;
+    }
+    $daten = [];
+    $fragen = [];
+    foreach ($fern as $ik => [$von, $nach, $ab]) {
+        $key = 'mvgroutegl:' . $von . '|' . $nach . '|' . $ab;
+        $hit = $cache->get($key, 86400);
+        if (is_array($hit)) {
+            $daten[$ik] = $hit;
+        } else {
+            $fragen[$ik] = [$von, $nach, gmdate('Y-m-d\TH:i:00.000\Z', $ab - 120), false];
+        }
+    }
+    foreach (array_chunk($fragen, 8, true) as $teil) {
+        foreach ($mvg->routesMany($teil, 6) as $ik => $res) {
+            if (!($res['ok'] ?? false)) {
+                continue;
+            }
+            [$von, $nach, $ab] = $fern[$ik];
+            $legs = [];
+            foreach ($res['data'] ?? [] as $j) {
+                foreach ($j['legs'] ?? [] as $l) {
+                    if (($l['from']['id'] ?? '') === 'mvg:' . $von) {
+                        $legs[] = [
+                            'line' => (string) ($l['line'] ?? $l['name'] ?? ''),
+                            'dep'  => strtotime((string) ($l['departure'] ?? '')) ?: 0,
+                            'from' => $l['from']['platform'] ?? null,
+                            'to'   => ($l['to']['id'] ?? '') === 'mvg:' . $nach ? ($l['to']['platform'] ?? null) : null,
+                        ];
+                    }
+                }
+            }
+            $cache->set('mvgroutegl:' . $von . '|' . $nach . '|' . $ab, $legs);
+            $daten[$ik] = $legs;
+        }
+    }
+    foreach ($daten as $ik => $legs) {
+        [$i, $k] = array_map('intval', explode(':', (string) $ik));
+        $leg = $journeys[$i]['legs'][$k] ?? null;
+        if ($leg === null) {
+            continue;
+        }
+        $ab = $fern[$ik][2];
+        $linie = $norm($leg['line'] ?? $leg['name'] ?? '');
+        foreach ($legs as $m) {
+            if ($norm($m['line']) !== $linie || abs($m['dep'] - $ab) > 90) {
+                continue;
+            }
+            foreach (['from', 'to'] as $seite) {
+                if (trim((string) ($leg[$seite]['platform'] ?? '')) === '' && ($m[$seite] ?? null) !== null && $m[$seite] !== '') {
+                    $journeys[$i]['legs'][$k][$seite]['platform'] = (string) $m[$seite];
+                    $journeys[$i]['legs'][$k][$seite]['platformSource'] = 'mvg';
+                }
+            }
+            break;
+        }
     }
     return $journeys;
 }
