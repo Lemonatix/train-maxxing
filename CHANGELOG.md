@@ -1,10 +1,13 @@
 # Änderungen
 
-## Nächste Version
+## 1.7.1 (Dezember 2026)
 
-Die Live-Verspätungen (Schweiz, Deutschland) und die österreichische
-Pünktlichkeit kommen vom Server und gelten auch für ältere Apps, sobald die
-Website aktualisiert ist. Das Öffnen von DB-Links kommt mit dem Update.
+Vom Server und damit auch für ältere Apps: die Live-Verspätungen (Schweiz,
+Deutschland), die österreichische Pünktlichkeit, die ergänzten Gleise
+(Flügelzüge, Basel SBB), die Baustellenkarte und die Push-Mitteilung bei
+einem neuen Ankunftsgleis. Mit dem Update kommen das Öffnen von DB-Links,
+die Währungswahl, die Gleiswechsel im Live-Fenster, die Ebenen im
+Bahnhofsplan und die übrigen Verbesserungen an der Oberfläche.
 
 ### Neu
 
