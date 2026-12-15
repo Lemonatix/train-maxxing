@@ -258,9 +258,11 @@ final class CoachSequence
 
                 // Steht die Baureihe schon da und ist die Beobachtung frisch,
                 // sparen wir uns die Anfrage. Wagenreihungen wechseln zum
-                // Fahrplanwechsel, nicht von Tag zu Tag - siehe Fleet.
+                // Fahrplanwechsel, nicht von Tag zu Tag - siehe Fleet. Aber
+                // nur, wenn sie an derselben Tagesart gesehen wurde: am
+                // Wochenende fahren manche Züge mit anderen Fahrzeugen.
                 $gelernt = $leg['seriesLearned'] ?? null;
-                if ($gelernt !== null && $gelernt <= Fleet::TRUST_DAYS) {
+                if ($gelernt !== null && $gelernt <= Fleet::TRUST_DAYS && ($leg['seriesLearnedDay'] ?? false)) {
                     continue;
                 }
 
