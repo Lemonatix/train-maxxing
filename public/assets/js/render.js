@@ -985,10 +985,13 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
  * Regenwahrscheinlichkeit zeigt das Symbol darum Regen, bei Frost Schnee.
  * (Von Dezember 2026 bis 1.8 waren es Strichzeichnungen, weil der Mond auf
  * einem Gerät als Kästchen ankam - Emojis hängen an den Schriften des Geräts.)
+ * Nebel ist 🌁 statt 🌫️: 🌫 hat keine Emoji-Darstellung als Standard und kam
+ * auf Android als Kästchen an; 🌁 steht seit Unicode 6 in jeder Emoji-Schrift.
+ * Dazu nennt .wx__icon die Emoji-Schriften ausdrücklich (style.css).
  */
 const WX_EMOJI = {
   'clear-day': '☀️', 'clear-night': '🌙', 'partly-cloudy-day': '⛅', 'partly-cloudy-night': '☁️',
-  cloudy: '☁️', fog: '🌫️', wind: '💨', rain: '🌧️', sleet: '🌨️', snow: '❄️', hail: '🌨️', thunderstorm: '⛈️',
+  cloudy: '☁️', fog: '🌁', wind: '💨', rain: '🌧️', sleet: '🌨️', snow: '❄️', hail: '🌨️', thunderstorm: '⛈️',
 };
 /** Das Symbol zu einem Vorhersagewert: icon von Bright Sky, korrigiert über die Regenwahrscheinlichkeit. */
 export function wxSymbol(w) {
