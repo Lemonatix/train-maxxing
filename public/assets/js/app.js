@@ -1683,7 +1683,9 @@ function applyStateToForm() {
   $('#time').value = state.time;
   $('#arrival').checked = state.arrival;
   $('#class').value = String(state.travelClass);
-  $('#age-group').value = state.ageGroup || '';
+  // Nur was das Feld kennt; sonst erwachsen.
+  if (!['', 'jugend', 'senior'].includes(state.ageGroup)) state.ageGroup = '';
+  $('#age-group').value = state.ageGroup;
   api.setAgeGroup(state.ageGroup);
   $('#min-change').value = String(state.minChange ?? 1);
   $('#walk-pace').value = state.walkPace || 'normal';
