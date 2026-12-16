@@ -154,12 +154,18 @@ final class CoachSequence
             }
         }
         $ende = max(array_merge([(float) ($plat['end'] ?? 0)], array_column($vehicles, 'end')));
+        // Die Baureihe gleich mit: daraus lernt die Flotte (handleSequence).
+        // Ohne sie stand nach einem Blick auf die Wagenreihung des ICE 594
+        // (ICE 4) in der Suche für nächste Woche weiter das alte ICE 1.
+        $baureihe = self::seriesFromVehicles($j, strtoupper($trains[0]['category'] ?? ''));
         return [
             'platform' => isset($j['departurePlatform']) ? (string) $j['departurePlatform'] : ($plat['name'] ?? null),
             'length'   => $ende,
             'sectors'  => $sectors,
             'vehicles' => $vehicles,
             'trains'   => $trains,
+            'series'     => $baureihe['series'] ?? null,
+            'seriesName' => $baureihe['seriesName'] ?? null,
         ];
     }
 
