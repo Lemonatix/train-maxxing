@@ -3314,9 +3314,9 @@ function renderLegs(journey, entry, state, actions) {
       }
     }
 
-    if (state.mode === 'nerd' && comfortEntry) {
-      info.append(el('span', 'leg__comfort', `Komfort ${comfortEntry.comfort}`));
-    }
+    // Der Komfort je Zug steht in der Fahrtinfo (trainFacts), der der
+    // ganzen Verbindung als Abzeichen oben - in der Zeile mit Gattung und
+    // Fahrzeit war er doppelt.
 
     // Fahrtinfo: Wagenreihung, Zuglauf, Fahrzeug - hinter einem Knopf, damit
     // unter dem Einstieg gleich die Halte folgen (siehe renderTrainInfo).
