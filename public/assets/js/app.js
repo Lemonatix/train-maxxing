@@ -277,6 +277,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   live.onJourneyChange = (journey) => {
     saveTracked(journey);
+    // Verfolgung beendet: nichts mehr nachzutragen.
+    if (!journey) return;
     // Ist die verfolgte Fahrt gemerkt, gilt ihre erwartete Ankunft auch dort.
     if (journey?.arrivalReal) trips.noteArrival(tripKey(journey), journey.arrivalReal);
     // Und die übrigen Live-Zeiten und Gleise, damit die gemerkte Reise
@@ -2984,12 +2986,19 @@ function journeyFromRun(t, jid) {
   const ort = (s) => ({ id: s.id || '', name: s.name, country: s.country || '', lat: s.lat ?? null, lon: s.lon ?? null, platform: s.platform ?? null });
   const ab = a.departure || a.arrival;
   const an = b.arrival || b.departure;
+  // Die Ist-Zeiten gehören dazu: ohne sie hielt die Verfolgung den ICE 1214
+  // mit 31 Minuten Verspätung für längst angekommen (Plan 15:56) und
+  // beendete sich sofort wieder - es erschien gar kein Fenster.
+  const abReal = a.departureReal || a.arrivalReal || undefined;
+  const anReal = b.arrivalReal || b.departureReal || undefined;
   return {
     // Ohne jid (Münchner Linie aus der MVV-Auskunft): Linie und Abfahrt.
     id: jid ? `zug-${jid}` : `zug-${t.line || t.name}-${ab}`,
     source: 'train',
     departure: ab,
     arrival: an,
+    departureReal: abReal,
+    arrivalReal: anReal,
     durationMin: Math.max(0, Math.round((Date.parse(an) - Date.parse(ab)) / 60000)),
     changes: 0,
     countries: [],
@@ -3001,6 +3010,7 @@ function journeyFromRun(t, jid) {
       category: t.category || '', categoryName: t.categoryName || '', line: t.line || '',
       trainNumber: t.trainNumber || '', name: t.name || '', direction: t.direction || '', operator: t.operator || '',
       from: ort(a), to: ort(b), departure: ab, arrival: an,
+      departureReal: abReal, arrivalReal: anReal,
       stops, geometry: Array.isArray(t.geometry) && t.geometry.length > 1 ? t.geometry : undefined,
     }],
   };
@@ -3375,8 +3385,12 @@ function renderTrainPanel(panel, head, t) {
 
   // Diesen Zug verfolgen - den ganzen Lauf, vom ersten bis zum letzten Halt.
   const jid = state.trainJid;
-  if ((jid || t.source === 'mvv') && (t.stops || []).length >= 2) {
-    const journey = journeyFromRun(t, jid);
+  // Längst angekommen (Ist-Ankunft plus eine Viertelstunde): kein Knopf -
+  // die Verfolgung endete sonst, kaum begonnen, ohne ein Wort.
+  const zuEnde = (j) => Date.now() > Math.max(Date.parse(j.arrival) || 0, Date.parse(j.arrivalReal || '') || 0) + 15 * 60_000;
+  const lauf = (jid || t.source === 'mvv') && (t.stops || []).length >= 2 ? journeyFromRun(t, jid) : null;
+  if (lauf && (!zuEnde(lauf) || live.isTracking(lauf))) {
+    const journey = lauf;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'live-btn train-panel__track' + (live.isTracking(journey) ? ' is-on' : '');
