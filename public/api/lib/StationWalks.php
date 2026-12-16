@@ -333,6 +333,24 @@ final class StationWalks
         if ($hinten['ziel'] !== null) {
             $punkte[count($punkte) - 1] = $hinten['ziel'];
         }
+        // DAS STÜCK AM BAHNSTEIG ZÄHLT MIT: vom Haltepunkt des Zuges bis zur
+        // Treppe und von der Treppe bis zum Haltepunkt. Vorher zählten nur
+        // die Wege dazwischen - in Erfurt 2 -> 10 standen 100 m da, obwohl
+        // man auf beiden Bahnsteigen noch ein gutes Stück zur Treppe läuft.
+        // Der Haltepunkt ist die Mitte des Zuges, also ein mittlerer Wert.
+        // Getrennt als 'platformMeters'.
+        $polylinie = static function (array $pts) use ($abst): float {
+            $m = 0.0;
+            for ($i = 1; $i < count($pts); $i++) {
+                $m += $abst($pts[$i - 1], $pts[$i]);
+            }
+            return $m;
+        };
+        $knoten = $this->data['nodes'];
+        // Getrennt geliefert: 'meters' bleibt der Weg im Netz (daran messen
+        // die Tests Umwege), die Anzeige zählt beides zusammen.
+        $bahnsteig = $polylinie(array_merge([$knoten[$a]], $vorn['punkte'] ?? [], [$punkte[0]]))
+            + $polylinie(array_merge([$knoten[$b]], $hinten['punkte'] ?? [], [$punkte[count($punkte) - 1]]));
         return [
             // Der Knick am Bahnsteig: vom Gleispunkt erst entlang des
             // Bahnsteigs bis auf Höhe des Wegs, dann hinüber - wie bei der
@@ -349,6 +367,7 @@ final class StationWalks
             'stepFree' => $stepFree,
             'meters'   => (int) round($meter / 10) * 10,
             'minutes'  => max(1, (int) ceil($dist[$b] / 60)),
+            'platformMeters' => (int) round($bahnsteig / 10) * 10,
             'changes'  => $wechsel,
             'reviewed' => $alleGeprueft,
             'trial'    => $probe,
@@ -566,8 +585,10 @@ final class StationWalks
                 $t = $px * $achse[0] + $py * $achse[1];
                 // Nur ein Gegengleis gleich daneben und auf der Bahnsteigseite:
                 // in Aschaffenburg liegen die Gleispunkte von 1 und 2 200 m
-                // auseinander, der Versatz lief in den Abstand mit ein.
-                if (abs($q) >= 5 && abs($q) <= 25 && abs($t) <= 30 && $q * $soll >= 0) {
+                // auseinander, der Versatz lief in den Abstand mit ein. Bis
+                // 60 m längs: in Erfurt halten 9 und 10 36 m versetzt, ohne
+                // das Gegengleis lief der Weg an Gleis 10 fast auf der Schiene.
+                if (abs($q) >= 5 && abs($q) <= 25 && abs($t) <= 60 && $q * $soll >= 0) {
                     $abstand = $q / 2;
                 }
             }
@@ -586,15 +607,36 @@ final class StationWalks
             // (alles auf seiner Höhe, Mannheim: Treppe neben Rolltreppe).
             [$sx, $sy] = $xy($ziel);
             $tZiel = $sx * $achse[0] + $sy * $achse[1];
+            // Die Hindernisse auf dem Stück: ihr Abstand quer zum Gleis.
+            $hindernisse = [];
             foreach ($this->obstacles((float) $g[2]) as $o) {
                 [$ox, $oy] = $xy($o);
                 $t = $ox * $achse[0] + $oy * $achse[1];
-                $q = $ox * $quer[0] + $oy * $quer[1];
-                if (abs($t - $tZiel) > 6 && abs($q - $abstand) < 2.5
-                    && $t >= min(0.0, $tZiel) - 2 && $t <= max(0.0, $tZiel) + 2) {
-                    $abstand /= 2;
-                    break;
+                if (abs($t - $tZiel) > 6 && $t >= min(0.0, $tZiel) - 2 && $t <= max(0.0, $tZiel) + 2) {
+                    $hindernisse[] = $ox * $quer[0] + $oy * $quer[1];
                 }
+            }
+            // Liegt eines auf der Linie, die Spur mit dem meisten Platz
+            // zwischen der Hälfte und dem 1,25-Fachen der Mitte - nicht
+            // näher ans Gleis, sonst läuft der Weg auf der Bahnsteigkante. Vorher halbierte
+            // der Abstand einfach - in Erfurt (Gleis 4) landete der Weg so
+            // genau auf der Treppe neben der Rolltreppe.
+            $frei = static function (float $q) use ($hindernisse): float {
+                $m = INF;
+                foreach ($hindernisse as $h) {
+                    $m = min($m, abs($q - $h));
+                }
+                return $m;
+            };
+            if ($frei($abstand) < 2.5) {
+                $beste = $abstand;
+                for ($k = 4; $k <= 10; $k++) {
+                    $q = $abstand * $k / 8;
+                    if ($frei($q) > $frei($beste) + 0.01) {
+                        $beste = $q;
+                    }
+                }
+                $abstand = $beste;
             }
             [$mx, $my] = [$abstand * $quer[0], $abstand * $quer[1]];
         } else {
