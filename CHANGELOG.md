@@ -26,7 +26,9 @@
 - **Bahnhofspläne:** Karlsruhe Hbf und Stuttgart Hbf öffneten auf Ebene 0,
   obwohl die Gleise auf +1 liegen. Der Plan öffnet jetzt die Ebene mit den
   meisten Gleisen. Der Weg von Gleis 9 zu Gleis 2 in Stuttgart hat keinen
-  Haken mehr.
+  Haken mehr. Auf einer Ebene über der Straße bleibt die Karte jetzt hell:
+  Die Gleishalle sieht man von oben, abgeblendet waren die Gleise auf +1
+  kaum zu erkennen. Nur unter der Erde tritt die Karte zurück.
 - **U-Bahn-Gleise:** Für Verbindungen, die mehr als drei Stunden in der
   Zukunft liegen, fehlten in München die Gleise der U-Bahn. Sie kommen
   jetzt aus der Verbindungsauskunft der MVG.
