@@ -42,12 +42,15 @@ final class StationWalks
     private array $seiten = [];
     /** Das andere Gleis am selben Bahnsteig (platforms/<EVA>.json), je Gleis. */
     private array $partner = [];
+    /** Mittelpunkt des Bahnsteigs je Gleis, nur bei Bahnsteigen mit 1-2 Gleisen. */
+    private array $mitte = [];
 
-    private function __construct(array $data, array $seiten = [], array $partner = [])
+    private function __construct(array $data, array $seiten = [], array $partner = [], array $mitte = [])
     {
         $this->data = $data;
         $this->seiten = $seiten;
         $this->partner = $partner;
+        $this->mitte = $mitte;
     }
 
     /**
@@ -77,6 +80,7 @@ final class StationWalks
         $seiten = json_decode((string) @file_get_contents("$dir/../exit_sides.json"), true);
         $seiten = is_array($seiten[$eva] ?? null) ? $seiten[$eva] : [];
         $partner = [];
+        $mitte = [];
         $bahnsteige = json_decode((string) @file_get_contents("$dir/../platforms/$eva.json"), true);
         foreach (($bahnsteige['platforms'] ?? []) as $b) {
             $g = array_values(array_map('strval', $b['tracks'] ?? []));
@@ -84,8 +88,15 @@ final class StationWalks
                 $partner[$g[0]] ??= $g[1];
                 $partner[$g[1]] ??= $g[0];
             }
+            // Bei mehr Gleisen ist es meist eine zusammengefasste Fläche
+            // über mehrere Bahnsteige - ihr Mittelpunkt läge auf Schienen.
+            if (count($g) >= 1 && count($g) <= 2 && isset($b['lat'], $b['lon'])) {
+                foreach ($g as $gl) {
+                    $mitte[$gl] ??= [(float) $b['lat'], (float) $b['lon']];
+                }
+            }
         }
-        return new self($d, $seiten, $partner);
+        return new self($d, $seiten, $partner, $mitte);
     }
 
     /**
@@ -571,74 +582,7 @@ final class StationWalks
         }
         $achse = null;
         if (is_array($seite) && is_numeric($seite[0] ?? null)) {
-            $w = deg2rad((float) $seite[0]);
-            $achse = [sin($w), cos($w)];
-            $quer = [$achse[1], -$achse[0]];   // rechts der Richtung
-            // DIE MITTE: halbwegs zum Gleis gegenüber am selben Bahnsteig;
-            // an einem Bahnsteig mit nur einem Gleis 4 m zur Bahnsteigseite.
-            $abstand = null;
-            $pg = $this->data['nodes'][$this->data['tracks'][$this->partner[$track] ?? ''] ?? ''] ?? null;
-            $soll = match ($seite[1] ?? '') { 'R' => 1.0, 'L' => -1.0, default => 0.0 };
-            if ($pg !== null) {
-                [$px, $py] = $xy($pg);
-                $q = $px * $quer[0] + $py * $quer[1];
-                $t = $px * $achse[0] + $py * $achse[1];
-                // Nur ein Gegengleis gleich daneben und auf der Bahnsteigseite:
-                // in Aschaffenburg liegen die Gleispunkte von 1 und 2 200 m
-                // auseinander, der Versatz lief in den Abstand mit ein. Bis
-                // 60 m längs: in Erfurt halten 9 und 10 36 m versetzt, ohne
-                // das Gegengleis lief der Weg an Gleis 10 fast auf der Schiene.
-                if (abs($q) >= 5 && abs($q) <= 25 && abs($t) <= 60 && $q * $soll >= 0) {
-                    $abstand = $q / 2;
-                }
-            }
-            if ($abstand === null) {
-                $zeichen = match ($seite[1] ?? '') {
-                    'R' => 1.0,
-                    'L' => -1.0,
-                    default => ($mx * $quer[0] + $my * $quer[1]) >= 0 ? 1.0 : -1.0,
-                };
-                $abstand = 4.0 * $zeichen;
-            }
-            // NICHT ÜBER DIE TREPPE: Liegt auf der Mitte eine Treppe,
-            // Rolltreppe oder ein Aufzug (Stuttgart 3/4: Treppe zur Ebene
-            // 0,5), geht der Weg daneben - halb so weit vom Gleis wie die
-            // Mitte. Ausgenommen der Abgang, zu dem der Weg selbst will
-            // (alles auf seiner Höhe, Mannheim: Treppe neben Rolltreppe).
-            [$sx, $sy] = $xy($ziel);
-            $tZiel = $sx * $achse[0] + $sy * $achse[1];
-            // Die Hindernisse auf dem Stück: ihr Abstand quer zum Gleis.
-            $hindernisse = [];
-            foreach ($this->obstacles((float) $g[2]) as $o) {
-                [$ox, $oy] = $xy($o);
-                $t = $ox * $achse[0] + $oy * $achse[1];
-                if (abs($t - $tZiel) > 6 && $t >= min(0.0, $tZiel) - 2 && $t <= max(0.0, $tZiel) + 2) {
-                    $hindernisse[] = $ox * $quer[0] + $oy * $quer[1];
-                }
-            }
-            // Liegt eines auf der Linie, die Spur mit dem meisten Platz
-            // zwischen der Hälfte und dem 1,25-Fachen der Mitte - nicht
-            // näher ans Gleis, sonst läuft der Weg auf der Bahnsteigkante. Vorher halbierte
-            // der Abstand einfach - in Erfurt (Gleis 4) landete der Weg so
-            // genau auf der Treppe neben der Rolltreppe.
-            $frei = static function (float $q) use ($hindernisse): float {
-                $m = INF;
-                foreach ($hindernisse as $h) {
-                    $m = min($m, abs($q - $h));
-                }
-                return $m;
-            };
-            if ($frei($abstand) < 2.5) {
-                $beste = $abstand;
-                for ($k = 4; $k <= 10; $k++) {
-                    $q = $abstand * $k / 8;
-                    if ($frei($q) > $frei($beste) + 0.01) {
-                        $beste = $q;
-                    }
-                }
-                $abstand = $beste;
-            }
-            [$mx, $my] = [$abstand * $quer[0], $abstand * $quer[1]];
+            return $this->bahnsteigKnick($track, $g, $seite, $ziel, $weiter, $mx, $my);
         } else {
             if (count($nah) < 2) {
                 return $nichts;
@@ -700,6 +644,218 @@ final class StationWalks
             $out[] = $geo($ex, $ey);
         }
         return ['punkte' => $out === [] ? null : $out, 'ziel' => $neuesZiel];
+    }
+
+    /**
+     * DER WEG AM BAHNSTEIG, nach einer Regel für alle Bahnhöfe:
+     *
+     *   1. vom Gleispunkt QUER auf den Bahnsteig (ein kleiner Schritt weg
+     *      von der Schiene),
+     *   2. auf einer Spur ENTLANG des Bahnsteigs bis auf Höhe des Abgangs,
+     *   3. quer zum Abgang.
+     *
+     * Die Spur ist die Bahnsteigmitte - aus dem Mittelpunkt der Fläche,
+     * sonst halbwegs zum Gleis gegenüber, sonst 4 m vom Gleis. Schneidet
+     * eines der drei Stücke eine Treppe, Rolltreppe oder einen Aufzug (alle
+     * Ebenenwechsel des Netzes auf dieser Ebene), wird die Spur seitlich
+     * verschoben, bis keines mehr im Weg ist - zuerst auf die Höhe des
+     * Abgangs selbst, dann in halben Metern um die Mitte. Der Abgang, zu dem
+     * der Weg will, zählt nicht als Hindernis. Vorher: in Erfurt lief der
+     * Weg an Gleis 10 durch die Rolltreppe der Gegenrichtung und an Gleis 4
+     * über eine Treppe; wo die Mitte nicht stimmte, auf der Schiene.
+     *
+     * @return array{punkte: ?list<array{0:float,1:float,2:mixed}>, ziel: ?array}
+     */
+    private function bahnsteigKnick(string $track, array $g, array $seite, array $ziel, ?array $weiter, float $mx, float $my): array
+    {
+        $kx = cos(deg2rad((float) $g[0]));
+        $w = deg2rad((float) $seite[0]);
+        $achse = [sin($w), cos($w)];
+        $quer = [$achse[1], -$achse[0]];   // rechts der Richtung
+        // Längs (t) und quer (q) zum Gleis, in Metern ab dem Gleispunkt.
+        $tq = static function ($p) use ($g, $kx, $achse, $quer): array {
+            $x = ((float) $p[1] - (float) $g[1]) * 111320 * $kx;
+            $y = ((float) $p[0] - (float) $g[0]) * 111320;
+            return [$x * $achse[0] + $y * $achse[1], $x * $quer[0] + $y * $quer[1]];
+        };
+        $geo = static function (float $t, float $q) use ($g, $kx, $achse, $quer, $ziel): array {
+            $x = $t * $achse[0] + $q * $quer[0];
+            $y = $t * $achse[1] + $q * $quer[1];
+            return [(float) $g[0] + $y / 111320, (float) $g[1] + $x / (111320 * $kx), $ziel[2]];
+        };
+        [$tS, $qS] = $tq($ziel);
+
+        // AUF WELCHER SEITE liegt der Bahnsteig?
+        $zeichen = match ($seite[1] ?? '') {
+            'R' => 1.0,
+            'L' => -1.0,
+            default => abs($qS) >= 1 ? ($qS >= 0 ? 1.0 : -1.0) : (($mx * $quer[0] + $my * $quer[1]) >= 0 ? 1.0 : -1.0),
+        };
+
+        // DIE MITTE und wie breit der Bahnsteig etwa ist: halbwegs zum Gleis
+        // gegenüber. Der Mittelpunkt aus platforms/<EVA>.json nur ohne
+        // Gegengleis - er ist eher ein Punkt für die Beschriftung: in Erfurt
+        // lag er 2,2 m neben Gleis 2, das Gegengleis 1 liegt 11,7 m weit weg.
+        $mitte = null;
+        $breit = null;
+        $pg = $this->data['nodes'][$this->data['tracks'][$this->partner[$track] ?? ''] ?? ''] ?? null;
+        if ($pg !== null) {
+            [$tp, $qp] = $tq($pg);
+            if (abs($qp) >= 5 && abs($qp) <= 25 && abs($tp) <= 60 && $qp * $zeichen > 0) {
+                $mitte = abs($qp) / 2;
+                $breit = abs($qp);
+            }
+        }
+        if ($mitte === null && isset($this->mitte[$track])) {
+            [, $qc] = $tq($this->mitte[$track]);
+            if ($qc * $zeichen >= 3 && abs($qc) <= 12) {
+                $mitte = abs($qc);
+            }
+        }
+        $mitte ??= 4.0;
+        $breit ??= max(2 * $mitte, 8.0);
+        $innen = 1.5;
+        $aussen = max($innen + 0.5, $breit - 1.5);
+
+        // DIE HINDERNISSE: Treppen, Rolltreppen, Aufzüge mit einem Ende auf
+        // dieser Ebene, als Strecken (Aufzug: ein Punkt). Ohne den Abgang
+        // des Wegs selbst - der liegt am Ziel (unter 1,5 m).
+        $ebene = (int) round((float) $g[2]);
+        $hindernisse = [];
+        foreach ($this->data['edges'] as $e) {
+            if (!in_array($e['kind'] ?? 'walk', ['steps', 'escalator', 'elevator'], true)) {
+                continue;
+            }
+            $na = $this->data['nodes'][$e['a']] ?? null;
+            $nb = $this->data['nodes'][$e['b']] ?? null;
+            if ($na === null || $nb === null
+                || ((int) round((float) $na[2]) !== $ebene && (int) round((float) $nb[2]) !== $ebene)) {
+                continue;
+            }
+            $a = $tq($na);
+            $b = $tq($nb);
+            // Der eigene Abgang: am Ziel 2 m kürzer - hinlaufen ja, über
+            // ihn hinweg nicht. Ein Aufzug am Ziel ist kein Hindernis.
+            $da = hypot($a[0] - $tS, $a[1] - $qS);
+            $db = hypot($b[0] - $tS, $b[1] - $qS);
+            if (min($da, $db) < 1.5) {
+                [$nah, $fern] = $da <= $db ? [$a, $b] : [$b, $a];
+                $l = hypot($fern[0] - $nah[0], $fern[1] - $nah[1]);
+                if ($l <= 2.5) {
+                    continue;
+                }
+                $f = 2.0 / $l;
+                $a = [$nah[0] + $f * ($fern[0] - $nah[0]), $nah[1] + $f * ($fern[1] - $nah[1])];
+                $b = $fern;
+            }
+            $hindernisse[] = [$a, $b];
+        }
+        $treffer = static function (array $weg) use ($hindernisse): int {
+            $n = 0;
+            for ($i = 1; $i < count($weg); $i++) {
+                foreach ($hindernisse as [$a, $b]) {
+                    if (self::streckenAbstand($weg[$i - 1], $weg[$i], $a, $b) < 1.0) {
+                        $n++;
+                    }
+                }
+            }
+            return $n;
+        };
+
+        // DIE SPUREN: Mitte, Höhe des Abgangs, dann um die Mitte herum in
+        // halben Metern - alle auf dem Bahnsteig. Liegt der Abgang selbst
+        // weiter draußen (breiter Hausbahnsteig), darf die Spur bis dorthin.
+        $spuren = [$mitte];
+        if (abs($qS) >= $innen && abs($qS) <= max($aussen, 15.0) && $qS * $zeichen > 0) {
+            $spuren[] = abs($qS);
+        }
+        for ($k = 1; $k <= 16; $k++) {
+            foreach ([$mitte + 0.5 * $k, $mitte - 0.5 * $k] as $d) {
+                if ($d >= $innen && $d <= $aussen) {
+                    $spuren[] = $d;
+                }
+            }
+        }
+        // WO DER WEG ZUM ABGANG HINÜBERWECHSELT: auf seiner Höhe, sonst ein
+        // Stück davor oder dahinter - dann kommt er von vorn an den Abgang
+        // heran statt quer durch die Rolltreppe daneben (Erfurt, Gleis 10).
+        $wechsel = [$tS];
+        for ($k = 1; $k <= 8; $k++) {
+            foreach ([$tS - 2.0 * $k * ($tS >= 0 ? 1 : -1), $tS + 2.0 * $k * ($tS >= 0 ? 1 : -1)] as $t) {
+                $wechsel[] = $t;
+            }
+        }
+        $beste = null;
+        foreach ($spuren as $i => $d) {
+            $q = $d * $zeichen;
+            foreach ($wechsel as $j => $tE) {
+                $weg = $tE == $tS
+                    ? [[0.0, 0.0], [0.0, $q], [$tS, $q], [$tS, $qS]]
+                    : [[0.0, 0.0], [0.0, $q], [$tE, $q], [$tE, $qS], [$tS, $qS]];
+                // Treffer zählen am meisten, dann die Reihenfolge der Spur,
+                // dann wie weit der Wechsel vom Abgang weg liegt.
+                $wert = $treffer($weg) * 1000 + $i + $j * 0.5;
+                if ($beste === null || $wert < $beste[0]) {
+                    $beste = [$wert, $q, $tE];
+                }
+            }
+            if ($beste[0] < 1000 && $beste[1] === $q) {
+                break;
+            }
+        }
+        [, $q, $tE] = $beste;
+
+        // Kreuzt der Weg nach dem Abgang die Spur, beginnt er dort.
+        $neuesZiel = null;
+        if ($tE == $tS && $weiter !== null && $weiter[2] == $ziel[2]) {
+            [$tW, $qW] = $tq($weiter);
+            if (($qS - $q) * ($qW - $q) < 0 && abs($qS - $q) >= 1) {
+                $f = ($qS - $q) / ($qS - $qW);
+                $tS += $f * ($tW - $tS);
+                $qS = $q;
+                $neuesZiel = $geo($tS, $qS);
+            }
+        }
+
+        $out = [];
+        // 1. Der Schritt auf den Bahnsteig - immer, wo er einen Meter misst.
+        if (abs($q) >= 1) {
+            $out[] = $geo(0.0, $q);
+        }
+        // 2. Entlang bis auf Höhe des Abgangs, wenn danach noch ein Stück
+        //    quer bleibt. KIPPT DIE ACHSE (Karlsruhe Gleis 2: 236 statt rund
+        //    248 Grad) und läge der Lauf jenseits eines Nachbargleises, geht
+        //    es direkt zum Abgang.
+        $gekippt = $this->andererBahnsteig($track, $geo($tS, $q))
+            && $this->kreuztGleis($track, $geo(0.0, $q), $geo($tS, $q));
+        if ($gekippt) {
+            return ['punkte' => $out === [] ? null : $out, 'ziel' => null];
+        }
+        if ($tE != $tS && abs($qS - $q) >= 1) {
+            // Wechsel vor oder hinter dem Abgang, dann auf seiner Linie hin.
+            $out[] = $geo($tE, $q);
+            $out[] = $geo($tE, $qS);
+        } elseif (abs($tS) >= 3 && abs($qS - $q) >= 1) {
+            $out[] = $geo($tS, $q);
+        }
+        return ['punkte' => $out === [] ? null : $out, 'ziel' => $neuesZiel];
+    }
+
+    /** Kleinster Abstand zweier Strecken in der Ebene (Meter). */
+    private static function streckenAbstand(array $p1, array $p2, array $q1, array $q2): float
+    {
+        $punkt = static function (array $p, array $a, array $b): float {
+            $dx = $b[0] - $a[0];
+            $dy = $b[1] - $a[1];
+            $l = $dx * $dx + $dy * $dy;
+            $f = $l > 0 ? max(0.0, min(1.0, (($p[0] - $a[0]) * $dx + ($p[1] - $a[1]) * $dy) / $l)) : 0.0;
+            return hypot($p[0] - ($a[0] + $f * $dx), $p[1] - ($a[1] + $f * $dy));
+        };
+        $kreuz = static fn(array $a, array $b, array $c): float => ($b[0] - $a[0]) * ($c[1] - $a[1]) - ($b[1] - $a[1]) * ($c[0] - $a[0]);
+        if ($kreuz($p1, $p2, $q1) * $kreuz($p1, $p2, $q2) < 0 && $kreuz($q1, $q2, $p1) * $kreuz($q1, $q2, $p2) < 0) {
+            return 0.0;
+        }
+        return min($punkt($p1, $q1, $q2), $punkt($p2, $q1, $q2), $punkt($q1, $p1, $p2), $punkt($q2, $p1, $p2));
     }
 
     /**
@@ -787,28 +943,6 @@ final class StationWalks
         $dEigen = $nah($eigen);
         $dFremd = $nah(array_diff_key($fremd, $eigen));
         return $dFremd + 3 < $dEigen;
-    }
-
-    /**
-     * Die Enden von Treppen, Rolltreppen und Aufzügen auf einer Ebene - dort
-     * geht niemand geradeaus darüber (siehe elbow()).
-     *
-     * @return list<array{0:float,1:float,2:mixed}>
-     */
-    private function obstacles(float $ebene): array
-    {
-        $out = [];
-        foreach ($this->data['edges'] as $e) {
-            if (in_array($e['kind'] ?? 'walk', ['steps', 'escalator', 'elevator'], true)) {
-                foreach ([$e['a'], $e['b']] as $id) {
-                    $n = $this->data['nodes'][$id] ?? null;
-                    if ($n !== null && abs((float) $n[2] - $ebene) < 0.01) {
-                        $out[$id] = $n;
-                    }
-                }
-            }
-        }
-        return array_values($out);
     }
 
     /**
