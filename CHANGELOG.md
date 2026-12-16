@@ -1,6 +1,16 @@
 # Änderungen
 
-## Nächste Version
+## 1.7.2 (Dezember 2026)
+
+Vom Server und damit auch für ältere Apps: die Gründe für Verspätungen,
+die Live-Karte der Niederlande, die U-Bahn-Gleise in München, das Fahrzeug
+je Wochentag und aus der Wagenreihung, die Baustellen in der Schweiz, die
+Live-Karte über Süddeutschland und die Laufwege am Bahnsteig samt
+Meterangabe. Mit dem Update kommen die Altersgruppe in den Einstellungen,
+die hellere Karte und die ganzen Ebenen im Lageplan, die Abos und der Kopf
+auf dem Handy, das Nebel-Symbol, das Verfolgen verspäteter Züge, der
+Komfortwert nur einmal und die Wiederholung, wenn der Server kurz
+überlastet ist.
 
 ### Neu
 
