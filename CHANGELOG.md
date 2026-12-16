@@ -48,6 +48,24 @@
 - **Komfort nur einmal:** Im Nerd-Modus stand der Komfortwert auch in
   der Zeile mit Gattung und Fahrzeit jedes Zuges. Er steht jetzt nur noch in
   der Fahrtinfo des Zuges und als Abzeichen für die ganze Verbindung.
+- **Zwischenebenen im Lageplan:** Ebenen wie 0.2, 0.3, 0.5 und 0.7 (Rampen
+  und Podeste in Erfurt und Stuttgart) stehen nicht mehr einzeln im
+  Umschalter. Sie zählen zur nächsten ganzen Ebene.
+- **Laufwege am Bahnsteig:** Liegt eine Treppe auf der Linie, nimmt der Weg
+  die Spur mit dem meisten Platz, statt einfach näher ans Gleis zu rücken.
+  In Erfurt lief er an Gleis 4 über die Treppe und an Gleis 10 fast auf der
+  Bahnsteigkante.
+- **Fußweg im Bahnhof:** Die Meterangabe zählt jetzt auch das Stück auf den
+  Bahnsteigen mit, von der Zugmitte bis zur Treppe. In Erfurt (Gleis 4 nach
+  10) stehen statt 70 jetzt 240 m da.
+- **Fahrzeug aus der Wagenreihung:** Die Wagenreihung meldet jetzt auch die
+  Baureihe. Ein Blick darauf lehrt die Suche für die nächsten Tage (ICE 594
+  als ICE 4 statt ICE 1).
+- **Baustellen in der Schweiz:** Die meisten Bahn-Baustellen nennen keine
+  Linie, sondern die betroffenen Züge, und fielen deshalb heraus. Dazu las
+  die App nur jede zweite Meldung. Jetzt stehen Großbaustellen wie
+  Sonceboz–Moutier und Palézieux–Romont in der Liste.
+- **„Ohne Treppen“** ohne Rollstuhl-Symbol.
 - **Kopf in der App:** Die Knöpfe für Info, Einstellungen und Tag/Nacht
   verdeckten „Schweiz · Deutschland · Österreich“. Der Titel steht jetzt
   neben den Knöpfen, die Zeile darunter.
