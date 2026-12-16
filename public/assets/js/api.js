@@ -28,23 +28,43 @@ async function call(action, params = {}, { signal } = {}) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
   }
 
+  // EINMAL WIEDERHOLEN, wenn der Webserver selbst mit einem Fehler
+  // antwortet (5xx ohne JSON). Unser PHP liefert auch bei Fehlern JSON -
+  // eine HTML-Fehlerseite kommt vom Apache des Hosters, meist kurz und
+  // vorübergehend (Grenze an gleichzeitigen Prozessen). Am 08.01.27 von
+  // Trudering nach Luxembourg kam so ein 500, kurz danach ging dieselbe
+  // Suche wieder.
   let res;
-  try {
-    res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-  } catch (err) {
-    if (err.name === 'AbortError') throw err;
-    throw new Error(
-      'Das Backend ist nicht erreichbar. Läuft api/index.php auf dem Server und ist PHP aktiv?'
-    );
+  let data;
+  for (let versuch = 0; ; versuch++) {
+    try {
+      res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      throw new Error(
+        'Das Backend ist nicht erreichbar. Läuft api/index.php auf dem Server und ist PHP aktiv?'
+      );
+    }
+    try {
+      data = await res.clone().json();
+      break;
+    } catch {
+      if (versuch === 0 && res.status >= 500) {
+        await new Promise((ok) => setTimeout(ok, 1500));
+        if (signal?.aborted) throw new DOMException('Abgebrochen', 'AbortError');
+        continue;
+      }
+      data = undefined;
+      break;
+    }
   }
 
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    // Typischer Fall: PHP wirft eine Warnung/Fatal und liefert HTML statt JSON.
+  if (data === undefined) {
+    // HTML statt JSON, auch nach der Wiederholung: Fehlerseite des Webservers.
     throw new Error(
-      `Das Backend hat keine gültige Antwort geliefert (HTTP ${res.status}). Ruf api/index.php?action=health direkt auf, um die Fehlermeldung zu sehen.`
+      res.status >= 500
+        ? `Der Server ist gerade überlastet (HTTP ${res.status}). Versuch es in ein paar Sekunden noch einmal.`
+        : `Das Backend hat keine gültige Antwort geliefert (HTTP ${res.status}). Ruf api/index.php?action=health direkt auf, um die Fehlermeldung zu sehen.`
     );
   }
 
