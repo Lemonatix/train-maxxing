@@ -88,6 +88,11 @@ final class LiveDelays
                     $zuege[$i]['delaySource'] = 'opentransportdata.swiss';
                 }
             }
+            // SPEICHER: Jeder Feed ist als Index einige zehn MB groß. Liegt
+            // der vorige noch im Speicher, wenn der nächste gelesen wird,
+            // reißt eine große Kartenansicht (Süddeutschland mit Schweiz und
+            // Elsass) die 128 MB von PHP - die Karte bekam einen Fehler 500.
+            unset($index, $rt);
         }
         if ($de !== [] && ($p['gtfsde']['enabled'] ?? true) !== false) {
             $rt = new GermanyGtfsRt(new Http(25), $p['gtfsde'] ?? [], $this->cache, (string) ($this->config['cache_dir'] ?? ''));
@@ -95,6 +100,7 @@ final class LiveDelays
                 $zuege[$i]['delay'] = $d;
                 $zuege[$i]['delaySource'] = 'gtfs.de';
             }
+            unset($rt);
         }
         if ($fr !== [] && ($p['france']['enabled'] ?? false) === true) {
             $index = (new FranceSncf(new Http(6), $p['france'], $this->cache))->liveIndex();
@@ -106,6 +112,7 @@ final class LiveDelays
                     unset($be[$i]);
                 }
             }
+            unset($index);
         }
         if ($be !== [] && ($p['belgium']['enabled'] ?? false) === true) {
             $wanted = [];
@@ -133,6 +140,7 @@ final class LiveDelays
                     $zuege[$i]['delaySource'] = 'OVapi';
                 }
             }
+            unset($index, $ov);
         }
         if ($nl !== [] && (new NetherlandsNs(new Http(4), $p['ns'] ?? []))->isConfigured()) {
             $ns = new NetherlandsNs(new Http(4), $p['ns'], $this->cache);
