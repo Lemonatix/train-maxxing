@@ -3942,7 +3942,6 @@ details.live__msg .live__msg-text {
 .leg__train > .leg__info-btn { flex: none; }
 
 .leg__cat { color: var(--db-red); font-weight: 500; }
-.leg__comfort { color: var(--purple); }
 .leg__series { color: var(--accent); }
 
 /* Zwischenhalte: zugeklappt eine Zeile, aufgeklappt senkrecht zwischen
