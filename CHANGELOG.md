@@ -34,6 +34,15 @@
   (Mo–Fr, Sa, So). Der ICE 594 stand für den nächsten Dienstag als ICE 1,
   weil er an einem Sonntag so gefahren war. Was die Wagenreihung gerade
   zeigt, lernt die Suche sofort mit.
+- **Verspätete Züge verfolgen:** Ein Zug aus der Zugsuche oder von der
+  Karte, der nach Plan schon angekommen war, aber noch fuhr (ICE 1214 mit
+  32 Minuten), ließ sich nicht verfolgen: Das Fenster ging gar nicht erst
+  auf. Die Verfolgung kennt jetzt die erwartete Ankunft. Für Züge, die
+  wirklich angekommen sind, gibt es den Knopf nicht mehr.
+- **Live-Karte über Süddeutschland:** Mit Schweiz und Elsass im Bild
+  reichte der Speicher des Servers manchmal nicht, die Karte blieb leer.
+  Die Echtzeit-Feeds werden jetzt nacheinander gelesen und gleich wieder
+  freigegeben.
 - **Kopf in der App:** Die Knöpfe für Info, Einstellungen und Tag/Nacht
   verdeckten „Schweiz · Deutschland · Österreich“. Der Titel steht jetzt
   neben den Knöpfen, die Zeile darunter.
