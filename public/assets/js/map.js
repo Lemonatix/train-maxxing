@@ -1322,13 +1322,43 @@ export class RouteMap {
    *   die Haltepunkte auf den Gleisen, Gleisnummer → [lat, lon].
    */
   setStation(st) {
-    this.station = st || null;
+    this.station = st ? RouteMap.wholeLevels(st) : null;
     this.level = this.defaultLevel();
     if (!this.built) return;
     this.fit();
     this.render();
     this.updateLevelControl();
     this.updateHint();
+  }
+
+  /**
+   * NUR GANZE EBENEN. OSM kennt Zwischenstufen - Rampen und Podeste auf
+   * 0.2, 0.3, 0.5, 0.7 (Erfurt, Stuttgart). Als eigene Ebenen im Umschalter
+   * zeigten sie fast nichts, und was darauf lag, stand auf jeder anderen
+   * Ebene blass da. Jede Angabe wird auf die nächste ganze Ebene gerundet
+   * (0.5 nach oben); die Grundrisse vom Server sind schon ganzzahlig.
+   */
+  static wholeLevels(st) {
+    const r = (lv) => {
+      if (lv == null || lv === '') return lv ?? null;
+      const n = Number(lv);
+      return Number.isFinite(n) ? (Math.round(n) || 0) : lv;
+    };
+    const mitEbene = (o) => (o && typeof o === 'object' && 'level' in o ? { ...o, level: r(o.level) } : o);
+    return {
+      ...st,
+      platforms: (st.platforms || []).map(mitEbene),
+      from: mitEbene(st.from),
+      to: mitEbene(st.to),
+      connectors: (st.connectors || []).map((c) => ({
+        ...c,
+        levels: [...new Set((c.levels || []).map(r))],
+      })),
+      walk: st.walk ? {
+        ...st.walk,
+        points: (st.walk.points || []).map((p) => [p[0], p[1], r(p[2]), ...p.slice(3)]),
+      } : st.walk,
+    };
   }
 
   /**
