@@ -1554,9 +1554,13 @@ export class RouteMap {
    */
   renderLevelPlan(g, toPx) {
     const plan = this.station?.levelPlan;
-    // Unter oder über dem Straßenniveau zeigen die Kacheln die falsche
-    // Ebene - dann treten sie zurück, und der Grundriss trägt das Bild.
-    const woanders = !!plan && this.level != null && this.level !== 0 && (plan[String(this.level)] || []).length > 0;
+    // UNTER dem Straßenniveau zeigen die Kacheln die falsche Ebene - dann
+    // treten sie zurück, und der Grundriss trägt das Bild (Zürich −4).
+    // DARÜBER nicht: Was oben liegt, sieht man von oben - die Gleishalle
+    // in Stuttgart und Karlsruhe (+1) zeichnen die Kacheln mit allen
+    // Bahnsteigen. Abgeblendet sah man auf der Ebene der Gleise die Gleise
+    // kaum, auf E dagegen schon.
+    const woanders = !!plan && this.level != null && this.level < 0 && (plan[String(this.level)] || []).length > 0;
     this.el?.classList.toggle('is-other-floor', woanders);
     if (!plan || this.level == null) return;
     const zuege = plan[String(this.level)] || [];
