@@ -43,6 +43,9 @@
   reichte der Speicher des Servers manchmal nicht, die Karte blieb leer.
   Die Echtzeit-Feeds werden jetzt nacheinander gelesen und gleich wieder
   freigegeben.
+- **Komfort nur einmal:** Im Nerd-Modus stand der Komfortwert auch in
+  der Zeile mit Gattung und Fahrzeit jedes Zuges. Er steht jetzt nur noch in
+  der Fahrtinfo des Zuges und als Abzeichen für die ganze Verbindung.
 - **Kopf in der App:** Die Knöpfe für Info, Einstellungen und Tag/Nacht
   verdeckten „Schweiz · Deutschland · Österreich“. Der Titel steht jetzt
   neben den Knöpfen, die Zeile darunter.
