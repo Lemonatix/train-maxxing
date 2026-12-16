@@ -51,10 +51,17 @@
 - **Zwischenebenen im Lageplan:** Ebenen wie 0.2, 0.3, 0.5 und 0.7 (Rampen
   und Podeste in Erfurt und Stuttgart) stehen nicht mehr einzeln im
   Umschalter. Sie zählen zur nächsten ganzen Ebene.
-- **Laufwege am Bahnsteig:** Liegt eine Treppe auf der Linie, nimmt der Weg
-  die Spur mit dem meisten Platz, statt einfach näher ans Gleis zu rücken.
-  In Erfurt lief er an Gleis 4 über die Treppe und an Gleis 10 fast auf der
-  Bahnsteigkante.
+- **Laufwege am Bahnsteig:** Für alle Bahnhöfe gilt jetzt eine Regel: vom
+  Gleis erst ein Schritt quer auf den Bahnsteig, dann entlang, dann zum
+  Abgang – und beim Einsteigen genauso. Liegen Treppen, Rolltreppen oder
+  Aufzüge im Weg, weicht die Spur seitlich aus oder geht um ihr Ende herum.
+  In Erfurt lief der Weg an Gleis 10 durch die Rolltreppe der Gegenrichtung,
+  an Gleis 4 über eine Treppe und an Gleis 2 fast an der Bahnsteigkante.
+- **Server kurz überlastet:** Antwortet der Webserver mit einer Fehlerseite
+  statt mit Daten (HTTP 500, etwa Trudering nach Luxembourg am 08.01.), fragt
+  die App nach anderthalb Sekunden ein zweites Mal. Klappt auch das nicht,
+  steht da „Der Server ist gerade überlastet“ statt eines Hinweises für
+  Entwickler.
 - **Fußweg im Bahnhof:** Die Meterangabe zählt jetzt auch das Stück auf den
   Bahnsteigen mit, von der Zugmitte bis zur Treppe. In Erfurt (Gleis 4 nach
   10) stehen statt 70 jetzt 240 m da.
