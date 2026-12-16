@@ -2116,11 +2116,20 @@ export function setWalkPace(p) {
   setTransferPace(WALK_PACES[walkPace].factor);
 }
 
+/**
+ * Meter eines gezeichneten Wegs MIT dem Stück auf den Bahnsteigen (von der
+ * Zugmitte bis zur Treppe, StationWalks: platformMeters). Ohne es stand in
+ * Erfurt 2 -> 10 "100 m", gelaufen sind es eher 180.
+ */
+export function walkMeters(walk) {
+  return (walk?.meters || 0) + (walk?.platformMeters || 0);
+}
+
 /** Minuten für einen gezeichneten Weg beim eingestellten Tempo. */
 export function walkMinutes(walk, pace = walkPace) {
   const t = WALK_PACES[pace] || WALK_PACES.normal;
   const wechsel = (walk.changes || []).reduce((s, c) => s + (LEVEL_CHANGE_S[c.kind] ?? 25), 0) * t.factor;
-  return Math.max(1, Math.ceil(((walk.meters || 0) / t.mps + wechsel) / 60));
+  return Math.max(1, Math.ceil((walkMeters(walk) / t.mps + wechsel) / 60));
 }
 
 /**
@@ -2247,14 +2256,14 @@ function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichnen = nu
   if (walk && !res?.samePlatform) {
     const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug' };
     const wechsel = (walk.changes || []).map((c) => `${NAMEN[c.kind] || 'Treppe'} ${c.to > c.from ? 'hoch' : 'runter'}`);
-    line.textContent = `Etwa ${walk.meters} m zu Fuß, gut ${walkMinutes(walk)} min bei ${WALK_PACES[walkPace].label}`
+    line.textContent = `Etwa ${walkMeters(walk)} m zu Fuß, gut ${walkMinutes(walk)} min bei ${WALK_PACES[walkPace].label}`
       + (wechsel.length ? ` · ${wechsel.join(', ')}` : '');
     schritte = walkSteps(walk, res.trainParts, fromTrack, toTrack);
     // OHNE TREPPEN umschalten - wie bei der SBB als Variante, nicht als
     // eigene Suche. Nur, wenn es den Weg über Aufzüge auch gibt.
     if (res.walkStepFree && neuZeichnen) {
       const btn = el('button', 'xfer__stepfree' + (res._ohneTreppen ? ' is-active' : ''),
-        res._ohneTreppen ? '♿ Ohne Treppen · zurück zum kürzesten Weg' : `♿ Ohne Treppen: ${res.walkStepFree.meters} m über Aufzüge`);
+        res._ohneTreppen ? 'Ohne Treppen · zurück zum kürzesten Weg' : `Ohne Treppen: ${walkMeters(res.walkStepFree)} m über Aufzüge`);
       btn.type = 'button';
       btn.setAttribute('aria-pressed', String(Boolean(res._ohneTreppen)));
       btn.addEventListener('click', (e) => {
