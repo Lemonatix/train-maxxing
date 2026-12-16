@@ -58,20 +58,37 @@ final class SwissSiriSx
         if (!$this->isConfigured()) {
             return ['ok' => false, 'error' => 'SIRI-SX: kein Token', 'data' => []];
         }
-        $roh = $this->cache->get('sirisx:works', 3 * 3600);
+        // Schlüssel mit 2: die alte Liste (nur jede zweite Meldung, ohne
+        // die Züge) soll nach dem Hochladen nicht noch drei Stunden stehen.
+        $roh = $this->cache->get('sirisx:works2', 3 * 3600);
         if ($roh === null) {
             $roh = $this->fetchSituations();
             if ($roh === null) {
                 return ['ok' => false, 'error' => 'SIRI-SX nicht erreichbar', 'data' => []];
             }
-            $this->cache->set('sirisx:works', $roh);
+            $this->cache->set('sirisx:works2', $roh);
         }
 
         $bis = date('Y-m-d', strtotime('+' . max(1, $days) . ' days'));
         $heute = date('Y-m-d');
         $out = [];
+        $gesehen = [];
         foreach ($roh as $w) {
             if (($w['end'] ?? '9999') < $heute || ($w['start'] ?? '') > $bis) {
+                continue;
+            }
+            // Dieselbe Sperrung steht mehrfach drin - je Betreiber, mal als
+            // "zwischen A und B", mal als "A - B", mit anderem Beginn
+            // (Sonceboz-Moutier: ab 8.9. und ab 13.12.). Gleich sind
+            // Abschnitt und Ende; es bleibt der frühere Beginn.
+            $ab = [$w['fromRef'] ?? '', $w['toRef'] ?? ''];
+            sort($ab);
+            $schluessel = implode('|', $ab) . '|' . ($w['end'] ?? '');
+            if (isset($gesehen[$schluessel])) {
+                $i = $gesehen[$schluessel];
+                if (($w['start'] ?? '') < $out[$i]['start']) {
+                    $out[$i]['start'] = $w['start'];
+                }
                 continue;
             }
             $von = $this->station($w['fromRef'], $w['fromName']);
@@ -79,9 +96,12 @@ final class SwissSiriSx
             if ($von === null || $nach === null) {
                 continue;
             }
+            $gesehen[$schluessel] = count($out);
             $out[] = [
                 'id'           => $w['id'],
-                'title'        => $w['title'],
+                // "[Bahn]" hängt die SBB an - in einer Liste von Bahn-
+                // Baustellen sagt es nichts.
+                'title'        => trim((string) preg_replace('/\s*\[Bahn\]\s*$/u', '', (string) $w['title'])),
                 'text'         => $w['text'],
                 'from'         => $von,
                 'to'           => $nach,
@@ -133,20 +153,24 @@ final class SwissSiriSx
             return [];
         }
         $out = [];
-        while ($r->read()) {
-            if ($r->nodeType !== XMLReader::ELEMENT || $r->localName !== 'PtSituationElement') {
-                continue;
-            }
+        // JEDE MELDUNG, NICHT JEDE ZWEITE: Vorher sprang next() auf die
+        // nächste Meldung und read() gleich wieder in sie hinein - die
+        // Hälfte fiel weg (505 von 1010), darunter Baustellen der Bahn.
+        // Jetzt: die erste suchen, dann von Meldung zu Meldung.
+        while ($r->read() && !($r->nodeType === XMLReader::ELEMENT && $r->localName === 'PtSituationElement')) {
+        }
+        while ($r->nodeType === XMLReader::ELEMENT && $r->localName === 'PtSituationElement') {
             $xml = $r->readOuterXml();
             $e = $xml !== '' ? @simplexml_load_string($xml) : false;
-            if ($e === false) {
-                continue;
+            if ($e !== false) {
+                $w = self::situation($e);
+                if ($w !== null) {
+                    $out[] = $w;
+                }
             }
-            $w = self::situation($e);
-            if ($w !== null) {
-                $out[] = $w;
+            if (!$r->next('PtSituationElement')) {
+                break;
             }
-            $r->next();
         }
         $r->close();
         return $out;
@@ -162,7 +186,13 @@ final class SwissSiriSx
         }
         $linien = array_values(array_unique(array_map('strval', $e->xpath('.//s:PublishedLineName') ?: [])));
         $bahn = array_values(array_filter($linien, static fn($l) => preg_match(self::BAHN, $l) === 1));
-        if ($bahn === []) {
+        // DIE MEISTEN BAHN-BAUSTELLEN nennen keine Linie, sondern die
+        // betroffenen Züge einzeln (AffectedVehicleJourney): 406 von 616,
+        // darunter Palézieux-Romont über acht Monate. Ohne sie blieb die
+        // Schweiz in der Baustellenliste fast leer. Bus-Baustellen nennen
+        // ihre Linie - die fallen oben schon heraus.
+        $fahrten = $bahn === [] && $linien === [] ? ($e->xpath('.//s:AffectedVehicleJourney') ?: []) : [];
+        if ($bahn === [] && $fahrten === []) {
             return null;
         }
         // Halte in Reihenfolge, ohne Doppelte: der erste und der letzte
@@ -174,6 +204,28 @@ final class SwissSiriSx
             $name = (string) ($h->xpath('s:PlaceName')[0] ?? '');
             if ($ref !== '' && !isset($halte[$ref])) {
                 $halte[$ref] = $name;
+            }
+        }
+        // Ohne Haltestellenliste: die Halte des ersten betroffenen Zuges -
+        // seine Calls sind der gesperrte Abschnitt.
+        if (count($halte) < 2 && $fahrten !== []) {
+            $f = $fahrten[0];
+            $f->registerXPathNamespace('s', self::NS);
+            foreach ($f->xpath('.//s:Call/s:StopPlaceRef') ?: [] as $ref) {
+                $ref = (string) $ref;
+                if ($ref !== '' && !isset($halte[$ref])) {
+                    $halte[$ref] = '';
+                }
+            }
+            // Namen, wo der Zug sie nennt (Start und Ziel).
+            foreach (['s:Origins', 's:Destinations'] as $pfad) {
+                foreach ($f->xpath($pfad) ?: [] as $o) {
+                    $o->registerXPathNamespace('s', self::NS);
+                    $ref = (string) ($o->xpath('s:StopPlaceRef')[0] ?? '');
+                    if (isset($halte[$ref])) {
+                        $halte[$ref] = (string) ($o->xpath('s:PlaceName')[0] ?? '');
+                    }
+                }
             }
         }
         if (count($halte) < 2) {
@@ -197,7 +249,9 @@ final class SwissSiriSx
         // alle betroffenen Halte der Linien nennt, nicht nur die Sperrung.
         $von = $refs[0];
         $nach = $refs[count($refs) - 1];
-        if (preg_match('/zwischen\s+(.+?)\s+und\s+(.+?)(?:\s*\[|\s*$|,|\s+\()/u', $titel, $m)) {
+        // Auch "Unterbruch Schaffhausen - Etzwilen".
+        if (preg_match('/zwischen\s+(.+?)\s+und\s+(.+?)(?:\s*\[|\s*$|,|\s+\()/u', $titel, $m)
+            || preg_match('/^(?:Unterbruch|Einschränkung)\s+(.+?)\s+-\s+(.+?)(?:\s*\[|\s*$|,|\s+\()/u', $titel, $m)) {
             $finde = static function (string $name) use ($halte): ?string {
                 foreach ($halte as $ref => $n) {
                     if (mb_strtolower(trim($n)) === mb_strtolower(trim($name))) {
