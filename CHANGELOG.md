@@ -24,6 +24,9 @@
 - Abfahrten: Knöpfe „Fernverkehr“ und „Nahverkehr“ (alles außer
   Fernverkehr) neben Alle, S-Bahn, Tram …
 - Laufwege beim Umsteigen in Baden (CH).
+- Laufwege beim Umsteigen in zehn weiteren Bahnhöfen: Würzburg, Bonn,
+  Wien Hbf, Wien Westbahnhof, Villach, Bregenz, Feldkirch, Biel, Thun und
+  Brig.
 
 ### Behoben
 
