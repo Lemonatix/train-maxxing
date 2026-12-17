@@ -36,6 +36,9 @@
 - Laufwege am Bahnsteig: Der Weg vom Zug zur Treppe zählt bei der Wahl des
   Abgangs mit - vorher nahm die Suche mitunter die Treppe am anderen Ende
   des Bahnsteigs (in Berlin Hbf bis zu 490 m kürzer).
+- „Kommt vermutlich als …“: Ein ICE kommt nicht mehr als IC an (ICE 1064
+  „als IC 2044 aus Hannover“). Zubringer müssen dieselbe Art Fahrzeug sein:
+  ICE nur aus ICE, IC/EC aus IC/EC, Railjet aus Railjet.
 - Laufwege nehmen Rolltreppen nur noch in ihrer Fahrtrichtung - in Basel
   SBB ging es an Gleis 4 die Abwärts-Rolltreppe hinauf.
 - Laufwege am Bahnsteig laufen gerade und rechtwinklig: Die Richtung der
