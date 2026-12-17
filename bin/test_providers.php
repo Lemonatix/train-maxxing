@@ -1071,6 +1071,15 @@ $haken = StationWalks::smooth([
     [48.0004, 11.0005, 0], [48.0004, 11.0005, -1], [48.0004, 11.0008, -1],
 ]);
 pruefe('Haken von 3 m weg, Ecke und Ebenenwechsel bleiben', count($haken), 5);
+// Rechte Winkel: Gleise laufen nach Osten (90 Grad). Der Gang geht 40 m
+// nach Osten, aber 3 m schräg nach Norden, dann nach Norden zur Treppe.
+$winkel = StationWalks::rechtwinklig([
+    [48.0, 11.0, 0], [48.000027, 11.000537, 0], [48.0003, 11.00054, 0], [48.0003, 11.00054, 1],
+], 90.0);
+pruefe('rechtwinklig: der schräge Gang läuft genau nach Osten',
+    round(($winkel[1][0] - 48.0) * 111320, 1), 0.0);
+pruefe('rechtwinklig: Treppe und Ebenenwechsel bleiben, wo sie sind',
+    [$winkel[2], $winkel[3]], [[48.0003, 11.00054, 0], [48.0003, 11.00054, 1]]);
 // Ein langer Bahnsteig (Gleis 3) berührt den Gang an beiden Enden. Durch
 // ihn hindurch "einzusteigen" und am anderen Ende "auszusteigen" kostete
 // nichts - das darf keine Abkürzung sein.
