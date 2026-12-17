@@ -34,7 +34,7 @@ import { geometryOf, legGeometryFromRun, trainLabel, sameTrain, snapToLine, geoE
 import { spliceJourney, bridgeOption, mergeAlternatives } from './scoring.js';
 import { typeOf } from './data/trains.js';
 import { affectsWindow } from './mvgTicker.js';
-import { exitSideBadge, platformLabel } from './render.js';
+import { exitSideBadge, platformLabel, gleisNr } from './render.js';
 
 const REFRESH_MS = 30_000;
 
@@ -2633,7 +2633,7 @@ ${url.href}`);
       const p = el('p', 'live__platform-change');
       p.append(el('strong', null, 'Gleiswechsel'), ` ${z.label} – ${z.where === 'ab' ? 'Abfahrt' : 'Ankunft'} ${z.name}: `);
       const neu = platformLabel('leg__platform is-changed', z.now);
-      p.append(neu, ` statt `, el('s', null, `Gl. ${z.planned}`));
+      p.append(neu, ` statt `, el('s', null, `Gl. ${gleisNr(z.planned)}`));
       box.append(p);
     }
     return box;
