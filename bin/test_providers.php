@@ -925,6 +925,23 @@ pruefe('Flügelzug: jeder Teil mit seiner eigenen Linie',
 pruefe('ICE 800 übernimmt den ICE aus Nürnberg, nicht den späteren RE9',
     $m['800']['inbound']['trainNumber'] ?? null, '599');
 pruefe('durchfahrender Zug hat keinen Zubringer', isset($m['4711']), false);
+// ICE 1064 "kam als IC 2044 aus Hannover": ein IC wird nicht zum ICE.
+$m2 = [];
+foreach (Inbound::match(
+    [$e('ICE', '', '1064', '10:05', '11', 'München Hbf')],
+    [$e('IC', '', '2044', '09:40', '11', 'Hannover Hbf')]
+) as $l) {
+    $m2[$l['departure']['trainNumber']] = $l;
+}
+pruefe('ein IC wird nicht zum ICE', isset($m2['1064']), false);
+$m2 = [];
+foreach (Inbound::match(
+    [$e('IC', '', '2045', '10:05', '11', 'Dresden Hbf')],
+    [$e('EC', '', '172', '09:40', '11', 'Hamburg Hbf')]
+) as $l) {
+    $m2[$l['departure']['trainNumber']] = $l;
+}
+pruefe('ein EC darf als IC weiterfahren - dieselben Wagen', $m2['2045']['inbound']['trainNumber'] ?? null, '172');
 pruefe('U-Bahn wird nicht der S-Bahn am gleichnamigen Gleis zugeordnet', isset($m['200']), false);
 pruefe('pünktlicher Zubringer: keine erwartete Verspätung',
     array_key_exists('expectedDeparture', $m['800'] ?? []) ? $m['800']['expectedDeparture'] : 'fehlt', null);
