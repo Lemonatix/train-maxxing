@@ -2898,8 +2898,46 @@ function handleSequence(Http $http, array $config, Cache $cache): void
     }
     if (is_array($seq)) {
         $seq['sectorGeo'] = sectorGeo($eva, (string) ($seq['platform'] ?? ''), $seq['sectors'] ?? []);
+        $seq['awayFromZero'] = leavesFromMeterZero($eva, $seq['vehicles'] ?? []);
     }
     ok(['sequence' => $seq]);
+}
+
+/**
+ * KOPFBAHNHÖFE: Dort liegt Meter 0 der DB-Reihung am Prellbock, und jeder
+ * Zug fährt von dort weg - die Fahrtrichtung steht fest, auch ohne
+ * Sektorschilder in OSM (München Hbf hat keine).
+ *
+ * Nachgeprüft im Dezember 2026 an 23 Reihungen in München, Stuttgart,
+ * Frankfurt und Leipzig: Der Zug beginnt IMMER genau 20 m nach Meter 0,
+ * auch wenn er nur halb so lang ist wie der Bahnsteig. In Stuttgart
+ * bestätigen die OSM-Schilder, dass Meter 0 (Sektor G) am Querbahnsteig
+ * liegt. An Durchgangsbahnhöfen (Köln, Hannover) beginnen die Züge an
+ * wechselnden Stellen.
+ *
+ * Darum gilt die Regel nur, wenn der Zug wirklich 10 bis 30 m nach Meter 0
+ * beginnt - für die nicht einzeln geprüften Bahnhöfe der Liste die
+ * Sicherung, und falls die DB die Zählung einmal umdreht.
+ */
+/** @param list<array{start:float,end:float}> $vehicles */
+function leavesFromMeterZero(string $eva, array $vehicles): bool
+{
+    // Keine Konstante auf Dateiebene: die wäre erst definiert, wenn das
+    // Skript diese Zeile erreicht - die Anfrage läuft aber vorher.
+    $kopfbahnhoefe = [
+        '8000261', // München Hbf
+        '8000096', // Stuttgart Hbf
+        '8000105', // Frankfurt (Main) Hbf
+        '8010205', // Leipzig Hbf
+        '8000250', // Wiesbaden Hbf
+        '8000199', // Kiel Hbf
+        '8002553', // Hamburg-Altona
+    ];
+    if (!in_array($eva, $kopfbahnhoefe, true) || $vehicles === []) {
+        return false;
+    }
+    $vorn = min(array_map(static fn($v) => (float) ($v['start'] ?? -1), $vehicles));
+    return $vorn >= 10 && $vorn <= 30;
 }
 
 /**
@@ -3676,6 +3714,16 @@ function stationData(Http $http, array $config, Cache $cache, float $lat, float 
     $key  = sprintf('station:%.3f,%.3f', $lat, $lon);
     $long = (int) ($config['cache_ttl']['platforms'] ?? 604800);
 
+    // DIE GROSSEN BAHNHÖFE STEHEN FEST IM PROJEKT (bin/build_platforms.php)
+    // und gehen dem Cache VOR: Sonst zeigte die Karte nach einer Korrektur
+    // der Datei (Baden CH: Gleispunkte in die Bahnsteigmitte) bis zu einer
+    // Woche lang die alten Punkte - und zog vom Ende des Laufwegs eine Linie
+    // zum alten Gleispunkt.
+    $fest = bundledStation($lat, $lon);
+    if ($fest !== null) {
+        return $fest;
+    }
+
     // Gelesen wird auch, was älter ist als eine Woche - als Rückfall, falls
     // Overpass gerade nicht antwortet (siehe unten). Bahnsteige bewegen
     // sich nicht; ein Plan von vor drei Wochen ist besser als keiner.
@@ -3700,14 +3748,6 @@ function stationData(Http $http, array $config, Cache $cache, float $lat, float 
         if (!$leer || $alter < 900) {
             return $cached;
         }
-    }
-
-    // DIE GROSSEN BAHNHÖFE STEHEN FEST IM PROJEKT (bin/build_platforms.php):
-    // Overpass war zuletzt so überlastet, dass der Plan fast nie kam.
-    $fest = bundledStation($lat, $lon);
-    if ($fest !== null) {
-        $cache->set($key, ['ts' => time()] + $fest);
-        return $fest;
     }
 
     $op  = new Overpass($http, $config['providers']['overpass'], $cache);
