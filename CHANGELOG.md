@@ -14,7 +14,7 @@
 - In den Infos zu einem Zug ein Reiter „Karte“ mit genau der Strecke dieses
   Zuges.
 - „Route auf der Karte“ steht jetzt an jeder Verbindung, nicht erst an der
-  angetippten.
+  angetippten - auch an den gemerkten Reisen im Reiter „Reisen“.
 - Ein zweiter Zwischenhalt bei „Über eine bestimmte Stadt“: die Route führt
   in dieser Reihenfolge über beide.
 - „Günstiger an einem anderen Tag?“ ersetzt den Knopf „Flexibel? Andere
