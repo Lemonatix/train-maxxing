@@ -181,8 +181,14 @@ final class StationWalks
                 continue;
             }
             $s = $this->seconds($e);
-            $nachbarn[$e['a']][] = [$e['b'], $s, $i, false];
-            $nachbarn[$e['b']][] = [$e['a'], $s, $i, true];
+            // ROLLTREPPEN FAHREN IN EINE RICHTUNG (conveying, relativ zu
+            // a -> b; bin/add_conveying.py). Gegen die Richtung nur als
+            // Notlösung, mit zehn Minuten Strafe - fehlt die Gegenrolltreppe
+            // im Netz, soll es trotzdem einen Weg geben. Vorher nahm die
+            // Suche in Basel SBB an Gleis 4 die Abwärts-Rolltreppe nach oben.
+            $c = $e['conveying'] ?? null;
+            $nachbarn[$e['a']][] = [$e['b'], $s + ($c === 'backward' ? self::GEGEN_ROLLTREPPE_S : 0), $i, false];
+            $nachbarn[$e['b']][] = [$e['a'], $s + ($c === 'forward' ? self::GEGEN_ROLLTREPPE_S : 0), $i, true];
         }
         $dist = [$a => 0.0];
         $prev = [];
@@ -762,13 +768,17 @@ final class StationWalks
             return $n;
         };
 
-        // DIE SPUREN: Mitte, Höhe des Abgangs, dann um die Mitte herum in
-        // halben Metern - alle auf dem Bahnsteig. Liegt der Abgang selbst
-        // weiter draußen (breiter Hausbahnsteig), darf die Spur bis dorthin.
-        $spuren = [$mitte];
+        // DIE SPUREN: zuerst die Höhe des Abgangs - dann geht es von der
+        // Treppe GERADEAUS weiter, ohne Versatz (Karlsruhe 6 -> 2: nach der
+        // Treppe erst 1,7 m Richtung Gleis, dann entlang). Dann die Mitte und
+        // um sie herum in halben Metern - alle auf dem Bahnsteig. Liegt der
+        // Abgang weiter draußen (breiter Hausbahnsteig), darf die Spur bis
+        // dorthin.
+        $spuren = [];
         if (abs($qS) >= $innen && abs($qS) <= max($aussen, 15.0) && $qS * $zeichen > 0) {
             $spuren[] = abs($qS);
         }
+        $spuren[] = $mitte;
         for ($k = 1; $k <= 16; $k++) {
             foreach ([$mitte + 0.5 * $k, $mitte - 0.5 * $k] as $d) {
                 if ($d >= $innen && $d <= $aussen) {
@@ -1007,6 +1017,9 @@ final class StationWalks
         $n = $this->data['nodes'][$id];
         return [(float) $n[0], (float) $n[1], $n[2]];
     }
+
+    /** Aufschlag, wenn der Weg eine Rolltreppe gegen ihre Fahrtrichtung nähme. */
+    private const GEGEN_ROLLTREPPE_S = 600.0;
 
     private function seconds(array $e): float
     {
