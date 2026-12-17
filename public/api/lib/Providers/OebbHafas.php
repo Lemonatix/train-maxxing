@@ -19,7 +19,7 @@ final class OebbHafas
      */
     private const CLS_LONG_DISTANCE = 1 | 2 | 4;
 
-    /** Stützpunkte je Abschnitt für die Karte - hält die Antwort klein. */
+    /** Stützpunkte je Abschnitt mindestens; längere bekommen einen je Kilometer (geometryOf). */
     private const MAX_GEOMETRY_POINTS = 60;
 
     /** Dasselbe für einen ganzen Zuglauf - er ist oft fünfmal so lang. */
@@ -1570,6 +1570,18 @@ final class OebbHafas
             }
         }
 
+        // NACH LÄNGE, NICHT FEST 60: Auf 50 km waren 60 Punkte fein, auf
+        // 800 km (Zürich-Wien) lag nur noch alle 13 km einer - die Linie war
+        // eckig, andere Verbindungen daneben glatt. Jetzt etwa ein Punkt je
+        // Kilometer, höchstens so viele wie für einen ganzen Zuglauf.
+        if ($max === self::MAX_GEOMETRY_POINTS) {
+            $km = 0.0;
+            for ($i = 1, $n = count($points); $i < $n; $i++) {
+                $kx = cos(deg2rad($points[$i][0]));
+                $km += hypot($points[$i][0] - $points[$i - 1][0], ($points[$i][1] - $points[$i - 1][1]) * $kx) * 111.32;
+            }
+            $max = (int) min(self::MAX_RUN_GEOMETRY_POINTS, max(self::MAX_GEOMETRY_POINTS, ceil($km)));
+        }
         return self::cleanLine($this->thin($points, $max, $anker), $anker);
     }
 
