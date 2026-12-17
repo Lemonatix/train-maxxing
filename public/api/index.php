@@ -2896,7 +2896,82 @@ function handleSequence(Http $http, array $config, Cache $cache): void
             $fleet->flush();
         }
     }
+    if (is_array($seq)) {
+        $seq['sectorGeo'] = sectorGeo($eva, (string) ($seq['platform'] ?? ''), $seq['sectors'] ?? []);
+    }
     ok(['sequence' => $seq]);
+}
+
+/**
+ * WO SEKTOR A UND DER LETZTE SEKTOR LIEGEN, aus den Sektorschildern in OSM
+ * (data/sections.json, bin/build_sections.php). Daraus und aus dem nächsten
+ * Halt bestimmt die App die Fahrtrichtung - die Wagenreihung der DB sagt
+ * sie nicht.
+ *
+ * Schilder mit der Gleisnummer zuerst; sonst je Buchstabe das Schild am
+ * nächsten zum Gleispunkt (die Nachbarbahnsteige liegen parallel, ihre
+ * Sektoren laufen gleich). Liegen die beiden keine 60 m auseinander, passt
+ * etwas nicht - dann keine Angabe.
+ *
+ * @param list<array{name:string,start:float,end:float}> $sectors
+ * @return ?array{first: array{0:float,1:float}, last: array{0:float,1:float}}
+ */
+function sectorGeo(string $eva, string $platform, array $sectors): ?array
+{
+    static $alle = null;
+    $alle ??= json_decode((string) @file_get_contents(__DIR__ . '/data/sections.json'), true) ?: [];
+    $schilder = $alle[$eva] ?? [];
+    if ($schilder === [] || count($sectors) < 2) {
+        return null;
+    }
+    usort($sectors, static fn($x, $y) => $x['start'] <=> $y['start']);
+    $erster = strtoupper((string) $sectors[0]['name']);
+    $letzter = strtoupper((string) $sectors[count($sectors) - 1]['name']);
+    $gleis = preg_replace('/\D.*$/', '', $platform);
+
+    $mitte = static function (array $liste): ?array {
+        if ($liste === []) {
+            return null;
+        }
+        $la = array_sum(array_column($liste, 0)) / count($liste);
+        $lo = array_sum(array_column($liste, 1)) / count($liste);
+        return [$la, $lo];
+    };
+    $amGleis = array_values(array_filter($schilder, static fn($s) => $s[3] !== null && $gleis !== ''
+        && preg_split('/[;,\/ ]+/', (string) $s[3]) !== false
+        && in_array($gleis, preg_split('/[;,\/ ]+/', (string) $s[3]), true)));
+    $a = $mitte(array_values(array_filter($amGleis, static fn($s) => $s[2] === $erster)));
+    $z = $mitte(array_values(array_filter($amGleis, static fn($s) => $s[2] === $letzter)));
+
+    if ($a === null || $z === null) {
+        $bahnsteige = json_decode((string) @file_get_contents(__DIR__ . "/data/platforms/$eva.json"), true);
+        $ref = $bahnsteige['trackPoints'][$gleis] ?? null;
+        if (!is_array($ref)) {
+            return null;
+        }
+        $nah = static function (string $b) use ($schilder, $ref): ?array {
+            $best = null;
+            $bestD = INF;
+            foreach ($schilder as $s) {
+                if ($s[2] !== $b) {
+                    continue;
+                }
+                $d = hypot(($s[0] - $ref[0]) * 111320, ($s[1] - $ref[1]) * 111320 * cos(deg2rad((float) $ref[0])));
+                if ($d < $bestD) {
+                    [$best, $bestD] = [[$s[0], $s[1]], $d];
+                }
+            }
+            // Ein Schild 150 m neben dem Gleispunkt gehört zu einem anderen Bahnhofsteil.
+            return $bestD <= 400 ? $best : null;
+        };
+        $a = $nah($erster);
+        $z = $nah($letzter);
+    }
+    if ($a === null || $z === null) {
+        return null;
+    }
+    $abstand = hypot(($a[0] - $z[0]) * 111320, ($a[1] - $z[1]) * 111320 * cos(deg2rad($a[0])));
+    return $abstand >= 60 ? ['first' => [round($a[0], 6), round($a[1], 6)], 'last' => [round($z[0], 6), round($z[1], 6)]] : null;
 }
 
 /**
