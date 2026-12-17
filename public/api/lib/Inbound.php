@@ -20,8 +20,10 @@
  *     stellen ein Fahrzeug aufs Gleis;
  *   - die nächste Abfahrt, die hier beginnt (ihre Nummer fehlt auf der
  *     Ankunftstafel), nimmt es mit - und räumt das Gleis;
- *   - beide im selben Verkehr: ein Regionalzug wird nicht zum ICE, und ein
- *     ICE, der morgens aus dem Werk kommt, stand vorher nicht als RE da;
+ *   - beide mit derselben Art Fahrzeug: ein Regionalzug wird nicht zum ICE,
+ *     ein ICE, der morgens aus dem Werk kommt, stand vorher nicht als RE da
+ *     - und ein IC wird auch nicht zum ICE (ICE 1064 "kam als IC 2044 aus
+ *     Hannover"). Siehe family();
  *   - höchstens 90 Minuten dazwischen.
  *
  * Gekoppelte Züge (RB55/56/57 kommen zusammen und fahren zusammen) zählen
@@ -239,12 +241,33 @@ final class Inbound
         return !in_array($c, self::NOT_RAIL, true) && !preg_match('/^(U|STR|TRAM|BUS)\s*\d/', $l);
     }
 
-    /** Beide Regional- oder beide Fernverkehr. */
+    /** Dieselbe Art Fahrzeug - siehe family(). */
     private static function sameTraffic(array $a, array $b): bool
     {
-        $fern = static fn(array $e): bool =>
-            in_array(strtoupper(trim((string) ($e['category'] ?? ''))), self::LONG_DISTANCE, true);
-        return $fern($a) === $fern($b);
+        return self::family($a) === self::family($b);
+    }
+
+    /**
+     * WELCHE ART FAHRZEUG: Bisher zählte nur Regional- gegen Fernverkehr,
+     * und im Fernverkehr konnte jeder Zug jeden ablösen - ein IC wurde zum
+     * ICE. Ein ICE fährt aber nur als ICE weiter, ein Railjet als Railjet.
+     * IC, EC, IR und D teilen sich die Wagenzüge (IC 2, Intercity-Wagen),
+     * Nachtzüge ihre Schlaf- und Liegewagen. Was nicht Fernverkehr ist,
+     * gilt als ein Regionalverkehr - dort wechseln die Linien wirklich
+     * (RE9 kommt an, RE80 fährt ab).
+     */
+    private static function family(array $e): string
+    {
+        $k = strtoupper(trim((string) ($e['category'] ?? '')));
+        if (!in_array($k, self::LONG_DISTANCE, true)) {
+            return 'regio';
+        }
+        return match ($k) {
+            'IC', 'EC', 'IR', 'D' => 'ic',
+            'RJ', 'RJX' => 'rj',
+            'NJ', 'EN' => 'nacht',
+            default => strtolower($k),   // ICE, ECE, TGV, FLX, WB je für sich
+        };
     }
 
     private static function ts(mixed $iso): ?int
