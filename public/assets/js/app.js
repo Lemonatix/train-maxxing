@@ -2044,7 +2044,18 @@ function draw() {
   scheduleLiveTrains();
   ensureFallbacks();
   loadWalks(ranked[state.selectedIndex]?.journey);
-  loadLines(ranked[state.selectedIndex]?.journey);
+  // Erst die gewählte, dann die übrigen sichtbaren der Reihe nach: auf der
+  // großen Karte waren sonst nur die gewählten Routen genau, die anderen
+  // gerade Striche zwischen den Halten. Nacheinander, nicht alle auf
+  // einmal - der Server fragt dafür die ÖBB (und merkt es sich eine Woche).
+  const sichtbar = ranked.slice(0, state.visible).map((e) => e.journey);
+  (async () => {
+    await loadLines(ranked[state.selectedIndex]?.journey);
+    for (const j of sichtbar) {
+      if (state.ranked !== ranked) return;   // inzwischen neu gesucht
+      await loadLines(j);
+    }
+  })().catch(() => {});
   // Die Liste ist neu gebaut, die Vorschau hing an der alten Karte.
   if (previewJourney) {
     const i = ranked.findIndex((e) => e.journey === previewJourney);
@@ -2115,7 +2126,7 @@ async function loadWalks(journey) {
  * Zuglauf von HAFAS bringt den Verlauf mit, siehe legGeometryFromRun().
  */
 async function loadLines(journey) {
-  if (!journey) return;
+  if (!journey) return false;
   // OHNE JID: Verbindungen ab einer Adresse in München kommen von der DB,
   // und die liefert keine Linie. Für Züge zwischen zwei Bahnhöfen mit
   // Zugnummer sucht der Server denselben Zug bei der ÖBB (trainline).
@@ -2124,24 +2135,33 @@ async function loadLines(journey) {
     && /^\d{7}$/.test(l.from?.id || '') && /^\d{7}$/.test(l.to?.id || '') && l.departure;
   const offen = (journey.legs || []).filter((l) => l.mode === 'train' && (l.jid || perNummer(l))
     && !(l.geometry?.length > 1) && !l.lineTried);
-  if (offen.length === 0) return;
+  if (offen.length === 0) return false;
 
   let geaendert = false;
   await Promise.all(offen.slice(0, 6).map(async (leg) => {
     leg.lineTried = true;
     try {
-      if (!leg.jid) {
+      const perZugnummer = async () => {
         const res = await api.trainLine({ from: leg.from.id, to: leg.to.id, num: leg.trainNumber, dep: leg.departure });
         if (!(res.geometry?.length > 1)) return;
         leg.geometry = res.geometry;
         geaendert = true;
+      };
+      if (!leg.jid) {
+        await perZugnummer();
         return;
       }
       const res = await api.trainDetails(leg.jid);
       const linie = legGeometryFromRun(leg, res.train);
-      if (!linie) return;
-      leg.geometry = linie;
-      geaendert = true;
+      if (linie) {
+        leg.geometry = linie;
+        geaendert = true;
+        return;
+      }
+      // DER ZUGLAUF DER DB HAT KEINEN VERLAUF: Treffer von der DB (auch die
+      // Schweizer Abschnitte darin) blieben deshalb gerade Striche zwischen
+      // den Halten. Dann denselben Zug per Nummer bei der ÖBB suchen.
+      if (perNummer({ ...leg, jid: '' })) await perZugnummer();
     } catch {
       // Dann bleibt es bei den Geraden zwischen den Halten.
     }
@@ -2155,6 +2175,7 @@ async function loadLines(journey) {
     const neu = kmLabel(journey);
     if (alt && neu) alt.replaceWith(neu);
   }
+  return geaendert;
 }
 
 /** Luftlinie zwischen zwei Punkten in Metern. */
