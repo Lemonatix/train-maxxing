@@ -288,7 +288,8 @@
         <summary>Über eine bestimmte Stadt</summary>
         <p class="hint">
           Erzwingt eine Route über diesen Ort — zum Beispiel, um den Gotthard
-          statt der Strecke über Österreich zu nehmen.
+          statt der Strecke über Österreich zu nehmen. Mit einem zweiten
+          Zwischenhalt in dieser Reihenfolge über beide.
         </p>
         <div class="row">
           <div class="field field--grow">
@@ -298,6 +299,15 @@
             <ul class="ac" id="via-list" role="listbox" hidden></ul>
           </div>
           <button type="button" id="via-clear" class="btn btn--ghost">Entfernen</button>
+        </div>
+        <div class="row">
+          <div class="field field--grow">
+            <label for="via2">Zweiter Zwischenhalt</label>
+            <input type="text" id="via2" autocomplete="off" placeholder="z.B. Zürich HB"
+                   role="combobox" aria-expanded="false" aria-controls="via2-list" aria-autocomplete="list">
+            <ul class="ac" id="via2-list" role="listbox" hidden></ul>
+          </div>
+          <button type="button" id="via2-clear" class="btn btn--ghost">Entfernen</button>
         </div>
         <div id="via-current" class="hint"></div>
       </details>
