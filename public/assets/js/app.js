@@ -63,6 +63,7 @@ const state = {
   from: null,
   to: null,
   via: null,
+  via2: null,
   date: todayISO(),
   time: nowHHMM(),
   arrival: false,
@@ -481,6 +482,7 @@ function setupTabs() {
         loadWeather,
         loadPunctuality,
         loadSequence,
+        loadLines,
         canRun,
         loadRun,
       });
@@ -559,7 +561,7 @@ function loadSettings() {
     // 'time' und 'date' bewusst nicht wiederherstellen: beim Aufruf soll immer
     // der aktuelle Zeitpunkt stehen, nicht der von letzter Woche.
     for (const key of [
-      'mode', 'from', 'to', 'via', 'arrival', 'travelClass', 'ageGroup',
+      'mode', 'from', 'to', 'via', 'via2', 'arrival', 'travelClass', 'ageGroup',
       'minChange', 'walkPace', 'discounts', 'products',
       'modelPrefs', 'routePrefs', 'speedWeight', 'liveTrains', 'liveProducts',
       'sort', 'nightValue',
@@ -644,7 +646,7 @@ function saveSettings() {
         // 'date' und 'time' fehlen mit Absicht: loadSettings() stellt sie
         // nicht wieder her, beim Aufruf soll immer der aktuelle Zeitpunkt
         // stehen. Sie zu schreiben legte nur eine tote Uhrzeit im Storage ab.
-        mode: state.mode, from: state.from, to: state.to, via: state.via,
+        mode: state.mode, from: state.from, to: state.to, via: state.via, via2: state.via2,
         arrival: state.arrival, travelClass: state.travelClass, ageGroup: state.ageGroup,
         minChange: state.minChange, minChangeMigrated: true, walkPace: state.walkPace,
         discounts: state.discounts, products: state.products,
@@ -1053,6 +1055,7 @@ function drawTripTabs() {
     loadWeather,
     loadPunctuality,
     loadSequence,
+    loadLines,
     canRun,
     loadRun,
     isSaved: (journey) => trips.has(journey),
@@ -1230,6 +1233,21 @@ function setupStationInputs() {
     saveSettings();
   });
 
+  // Ein zweiter Zwischenhalt: HAFAS nimmt mehrere (viaLocL), in dieser
+  // Reihenfolge - etwa München → Karlsruhe über Ulm und Freiburg.
+  setupAutocomplete($('#via2'), $('#via2-list'), (loc) => {
+    state.via2 = loc;
+    renderVia();
+    saveSettings();
+  }, { stationsOnly: true });
+
+  $('#via2-clear').addEventListener('click', () => {
+    state.via2 = null;
+    $('#via2').value = '';
+    renderVia();
+    saveSettings();
+  });
+
   $('#swap').addEventListener('click', () => {
     const a = state.from;
     state.from = state.to;
@@ -1268,6 +1286,7 @@ async function openDbLink(vbid) {
     state.from = { id: v.from.id, name: v.from.name };
     state.to = { id: v.to.id, name: v.to.name };
     state.via = null;
+    state.via2 = null;
     state.date = v.date;
     if (v.time) state.time = v.time;
     state.arrival = false;
@@ -1476,9 +1495,20 @@ function renderStars() {
 
 function renderVia() {
   const box = $('#via-current');
-  box.textContent = state.via
-    ? `Route wird über ${state.via.name} geführt.`
+  const ueber = viaStops().map((v) => v.name);
+  box.textContent = ueber.length
+    ? `Route wird über ${ueber.join(' und dann ')} geführt.`
     : 'Kein Zwischenhalt gesetzt.';
+}
+
+/** Die gesetzten Zwischenhalte in ihrer Reihenfolge. */
+function viaStops() {
+  return [state.via, state.via2].filter((v) => v?.id);
+}
+
+/** Die Zwischenhalte für die Suche - nur im Nerd-Modus, wo die Felder stehen. */
+function viaIds() {
+  return state.mode === 'nerd' ? viaStops().map((v) => v.id) : [];
 }
 
 // ======================================================================
@@ -1694,6 +1724,7 @@ function applyStateToForm() {
   setWalkPace(state.walkPace);
 
   $('#via').value = state.via?.name || '';
+  $('#via2').value = state.via2?.name || '';
   renderVia();
   renderStars();
 }
@@ -1759,19 +1790,21 @@ async function runSearch() {
   // Erst die Felder auflösen, dann suchen. Passt alles schon zusammen,
   // kostet das keinen einzigen Aufruf - resolveTyped() vergleicht nur.
   if (needsLookup('#from', state.from) || needsLookup('#to', state.to)
-    || needsLookup('#via', state.via)) {
+    || needsLookup('#via', state.via) || needsLookup('#via2', state.via2)) {
     status.className = 'status status--busy';
     status.textContent = 'Suche Bahnhöfe …';
   }
-  const [von, nach, via] = await Promise.all([
+  const [von, nach, via, via2] = await Promise.all([
     resolveTyped('#from', state.from),
     resolveTyped('#to', state.to),
     resolveTyped('#via', state.via, true),
+    resolveTyped('#via2', state.via2, true),
   ]);
-  if (von !== state.from || nach !== state.to || via !== state.via) {
+  if (von !== state.from || nach !== state.to || via !== state.via || via2 !== state.via2) {
     state.from = von;
     state.to = nach;
     state.via = via;
+    state.via2 = via2;
     renderVia();
     saveSettings();
     renderStars();
@@ -1820,7 +1853,7 @@ async function runSearch() {
         discounts: state.discounts,
         products: state.products,
         // Der Zwischenhalt ist bewusst nur im Nerd-Modus wirksam.
-        via: state.mode === 'nerd' && state.via ? [state.via.id] : [],
+        via: viaIds(),
         ...endCoords(),
       },
       { signal: searchAbort.signal }
@@ -1998,6 +2031,7 @@ function draw() {
     loadWeather,
     loadPunctuality,
     loadSequence,
+    loadLines,
     canRun,
     loadRun,
     returnTrip,
@@ -2017,6 +2051,7 @@ function draw() {
     if (i >= 0 && i < state.visible) showRoutePreview(i);
     else hideRoutePreview();
   }
+  addRouteStubs();
   // Zuletzt, weil es die Sichtbarkeit von Liste und Sortierleiste
   // überschreibt - und weil es die aktuelle Auswahl braucht.
   drawTripTabs();
@@ -2163,7 +2198,7 @@ async function showMore() {
       minChange: state.minChange,
       discounts: state.discounts,
       products: state.products,
-      via: state.mode === 'nerd' && state.via ? [state.via.id] : [],
+      via: viaIds(),
       ...endCoords(),
       scroll: state.scrollCtx,
     });
@@ -2235,7 +2270,7 @@ async function showEarlier() {
       minChange: state.minChange,
       discounts: state.discounts,
       products: state.products,
-      via: state.mode === 'nerd' && state.via ? [state.via.id] : [],
+      via: viaIds(),
       ...endCoords(),
       scroll: state.scrollBackCtx,
     });
@@ -2844,7 +2879,7 @@ async function loadBestPrices() {
     if (iv.length < 2) {
       // Heute fast vorbei oder nichts zu holen: Andere Tage gehen trotzdem.
       if (res.ok === false) return;
-      box.append(flexibleDays());
+      box.append(flexibleDays(iv.length ? Math.min(...iv.map((x) => x.amount)) : null));
       box.hidden = false;
       return;
     }
@@ -2854,8 +2889,9 @@ async function loadBestPrices() {
 
     const head = document.createElement('div');
     head.className = 'bp__head';
+    const tagName = new Date(`${state.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
     head.textContent = min < max
-      ? `Günstigste Abfahrtszeit am ${state.date}: ab ${money(min, 'EUR')}`
+      ? `Günstigste Abfahrtszeit am ${tagName}: ab ${money(min, 'EUR')}`
       : `Preis über den Tag konstant: ${money(min, 'EUR')}`;
     box.append(head);
 
@@ -2888,7 +2924,7 @@ async function loadBestPrices() {
       bars.append(b);
     }
     box.append(bars);
-    box.append(flexibleDays());
+    box.append(flexibleDays(min, max));
     box.hidden = false;
   } catch {
     // Bestpreise sind Beiwerk.
@@ -2896,29 +2932,41 @@ async function loadBestPrices() {
 }
 
 /**
- * FLEXIBEL? Der günstigste Preis an den Tagen um den Reisetag.
+ * ANDERE TAGE: der günstigste Preis an den Tagen um den Reisetag, dazu eine
+ * Empfehlung, welcher Tag und wann buchen.
  *
- * Erst auf Knopfdruck: sieben Tage sind sieben Anfragen bei der DB. Je drei
- * gleichzeitig, vergangene Tage fallen weg. Ein Tipp auf einen Tag sucht
- * dort neu.
+ * Vorher stand hier nur ein Knopf "Flexibel? Andere Tage vergleichen" unter
+ * den Preisen des Tages - was er tut, sah man erst danach, und eine Aussage
+ * gab es nicht. Jetzt lädt die Leiste von selbst, sobald sie ins Bild
+ * kommt (sieben Tage sind sieben Anfragen bei der DB, die soll niemand
+ * zahlen, der nicht hinsieht). Der Reisetag selbst kommt aus den Preisen
+ * darüber, ohne eigene Anfrage. Ein Tipp auf einen Tag sucht dort neu.
+ *
+ * @param {?number} minHeute günstigster Preis am Reisetag (oben schon geladen)
+ * @param {?number} maxHeute teuerster Preis am Reisetag
  */
-function flexibleDays() {
+function flexibleDays(minHeute = null, maxHeute = null) {
   const wrap = document.createElement('div');
   wrap.className = 'bp__days';
-  const knopf = document.createElement('button');
-  knopf.type = 'button';
-  knopf.className = 'btn btn--ghost bp__days-btn';
-  knopf.textContent = 'Flexibel? Andere Tage vergleichen';
-  wrap.append(knopf);
+  const titel = document.createElement('div');
+  titel.className = 'bp__head bp__days-head';
+  titel.textContent = 'Günstiger an einem anderen Tag?';
+  const status = document.createElement('p');
+  status.className = 'bp__days-status';
+  status.textContent = 'Lade die Preise der Tage um den Reisetag …';
+  wrap.append(titel, status);
 
-  knopf.addEventListener('click', async () => {
-    knopf.disabled = true;
-    knopf.textContent = 'Lade Preise der Tage …';
+  let geladen = false;
+  const lade = async () => {
+    if (geladen) return;
+    geladen = true;
+    const reisetag = state.date;
     const heute = localDateTime(Date.now()).date;
     const tage = [-3, -2, -1, 0, 1, 2, 3]
-      .map((d) => { const t = new Date(`${state.date}T12:00:00`); t.setDate(t.getDate() + d); return localDateTime(t.getTime()).date; })
+      .map((d) => { const t = new Date(`${reisetag}T12:00:00`); t.setDate(t.getDate() + d); return localDateTime(t.getTime()).date; })
       .filter((t) => t >= heute);
     const ergebnis = new Map();
+    if (minHeute != null) ergebnis.set(reisetag, minHeute);
     const frage = async (tag) => {
       try {
         const res = await api.bestPrices({
@@ -2929,10 +2977,13 @@ function flexibleDays() {
         ergebnis.set(tag, p.length ? Math.min(...p) : null);
       } catch { ergebnis.set(tag, null); }
     };
-    for (let i = 0; i < tage.length; i += 3) await Promise.all(tage.slice(i, i + 3).map(frage));
+    const offen = tage.filter((t) => !ergebnis.has(t));
+    for (let i = 0; i < offen.length; i += 3) await Promise.all(offen.slice(i, i + 3).map(frage));
+    // Inzwischen anders gesucht: diese Leiste gehört zu einer alten Suche.
+    if (!wrap.isConnected || state.date !== reisetag) return;
 
     const preise = [...ergebnis.values()].filter((v) => v != null);
-    if (!preise.length) { knopf.textContent = 'Für die anderen Tage nennt die DB keine Preise.'; return; }
+    if (!preise.length) { status.textContent = 'Für diese Tage nennt die DB keine Preise.'; return; }
     const min = Math.min(...preise);
     const leiste = document.createElement('div');
     leiste.className = 'bp__dayrow';
@@ -2940,17 +2991,14 @@ function flexibleDays() {
       const v = ergebnis.get(tag);
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'bp__day' + (tag === state.date ? ' is-current' : '') + (v === min ? ' is-best' : '');
+      b.className = 'bp__day' + (tag === reisetag ? ' is-current' : '') + (v === min ? ' is-best' : '');
       const d = new Date(`${tag}T12:00:00`);
       const kopf = document.createElement('span');
       kopf.className = 'bp__day-name';
       kopf.textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
       const preis = document.createElement('span');
       preis.className = 'bp__day-price';
-      // Kurz und gerundet, in der Anzeigewährung (DB-Preise sind Euro).
-      const kurz = v == null ? null : convertAmount(v, 'EUR');
-      preis.textContent = v == null ? '–' : kurz == null ? `${v.toFixed(0)} €`
-        : `${kurz.toFixed(0)} ${{ EUR: '€', CHF: 'CHF', GBP: '£' }[displayCurrency()]}`;
+      preis.textContent = v == null ? '–' : kurzPreis(v);
       b.append(kopf, preis);
       b.disabled = v == null;
       b.title = v == null ? 'Kein Preis' : `ab ${money(v, 'EUR')} — antippen, um an diesem Tag zu suchen`;
@@ -2961,9 +3009,101 @@ function flexibleDays() {
       });
       leiste.append(b);
     }
-    wrap.replaceChildren(leiste);
-  });
+    const rat = document.createElement('div');
+    rat.className = 'bp__advice';
+    for (const satz of bookingAdvice(tage, ergebnis, reisetag, heute, maxHeute)) {
+      const p = document.createElement('p');
+      const fett = document.createElement('strong');
+      fett.textContent = satz.kurz;
+      p.append(fett, ' ' + satz.warum);
+      rat.append(p);
+    }
+    status.replaceWith(leiste, rat);
+  };
+
+  // Erst laden, wenn die Leiste ins Bild kommt.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((eintraege) => {
+      if (eintraege.some((e) => e.isIntersecting)) { io.disconnect(); lade(); }
+    }, { rootMargin: '200px' });
+    queueMicrotask(() => io.observe(wrap));
+  } else {
+    queueMicrotask(lade);
+  }
   return wrap;
+}
+
+/** Kurz und gerundet, in der Anzeigewährung (DB-Preise sind Euro). */
+function kurzPreis(v) {
+  const kurz = convertAmount(v, 'EUR');
+  return kurz == null ? `${v.toFixed(0)} €`
+    : `${kurz.toFixed(0)} ${{ EUR: '€', CHF: 'CHF', GBP: '£' }[displayCurrency()]}`;
+}
+
+/**
+ * EMPFEHLUNG: welcher Tag und wann buchen - je ein Satz mit Begründung.
+ *
+ * Grundlage sind die Preise oben und die Regeln der DB-Sparpreise: Es sind
+ * Kontingente je Zug. Sind die günstigen verkauft, gilt die nächste Stufe;
+ * dass ein Preis später wieder fällt, ist die Ausnahme. Gibt es an keinem
+ * Tag einen Unterschied, ist es der Flexpreis (oder der Vorverkauf der
+ * Sparpreise ist noch nicht offen).
+ *
+ * @returns {{kurz: string, warum: string}[]}
+ */
+function bookingAdvice(tage, ergebnis, reisetag, heute, maxHeute = null) {
+  const out = [];
+  const mitPreis = tage.filter((t) => ergebnis.get(t) != null);
+  if (!mitPreis.length) return out;
+  const preis = (t) => ergebnis.get(t);
+  const min = Math.min(...mitPreis.map(preis));
+  const max = Math.max(...mitPreis.map(preis));
+  const besterTag = mitPreis.find((t) => preis(t) === min);
+  const name = (t) => new Date(`${t}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'numeric' });
+  const wd = (t) => new Date(`${t}T12:00:00`).getDay();
+  const eigen = preis(reisetag);
+
+  // 1. WELCHER TAG
+  if (eigen != null && besterTag !== reisetag && eigen - min >= 2) {
+    const ruhig = [2, 3, 4, 6].includes(wd(besterTag));
+    out.push({
+      kurz: `Am ${name(besterTag)} ab ${kurzPreis(min)} – ${kurzPreis(eigen - min)} günstiger.`,
+      warum: ruhig
+        ? 'Dienstag bis Donnerstag und samstags fahren weniger Pendler und Wochenendreisende, deshalb sind dort länger Sparpreise übrig.'
+        : 'An diesem Tag sind auf der Strecke noch mehr günstige Kontingente frei.',
+    });
+  } else if (eigen != null && max - min >= 2) {
+    out.push({
+      kurz: 'Dein Reisetag ist schon der günstigste.',
+      warum: `Die Tage drumherum kosten bis zu ${kurzPreis(max - min)} mehr.`,
+    });
+  }
+
+  // 2. WANN BUCHEN
+  const tageBis = Math.round((new Date(`${reisetag}T12:00:00`) - new Date(`${heute}T12:00:00`)) / 86_400_000);
+  const flach = max - min < 1 && (maxHeute == null || maxHeute - min < 1);
+  if (flach && tageBis > 120) {
+    out.push({
+      kurz: 'In ein paar Wochen noch einmal schauen.',
+      warum: 'Überall derselbe Preis – vermutlich sind die Sparpreise für diesen Zeitraum noch nicht im Verkauf.',
+    });
+  } else if (flach) {
+    out.push({
+      kurz: 'Warten bringt nichts.',
+      warum: 'An allen Tagen und zu allen Zeiten gilt derselbe Preis, meist der Flexpreis – günstigere Kontingente gibt es hier nicht.',
+    });
+  } else if (tageBis <= 7) {
+    out.push({
+      kurz: 'Bald buchen.',
+      warum: 'In der letzten Woche vor der Fahrt sind die günstigen Kontingente oft schon verkauft; billiger wird es dann selten.',
+    });
+  } else {
+    out.push({
+      kurz: 'Am besten jetzt buchen.',
+      warum: 'Sparpreise sind Kontingente je Zug: Sind die günstigen weg, gilt die nächste Preisstufe. Dass ein Preis später fällt, ist die Ausnahme. Sparpreise binden an den Zug.',
+    });
+  }
+  return out;
 }
 
 // ======================================================================
@@ -3690,11 +3830,48 @@ function showRoutePreview(index) {
     routePreview.fit();
     routePreview.render();
   }
+  addRouteStubs();
 }
 
 function hideRoutePreview() {
   previewJourney = null;
   routePreview?.huelle.remove();
+  addRouteStubs();
+}
+
+/**
+ * "ROUTE AUF DER KARTE" AN JEDER VERBINDUNG, nicht erst an der gewählten.
+ *
+ * Die Karte selbst gibt es nur einmal (sie wandert mit der Auswahl). Die
+ * übrigen Verbindungen bekamen deshalb gar keinen Eintrag - dass es die
+ * Karte gibt, sah man erst nach dem Antippen einer Verbindung. Jetzt steht
+ * an jeder ein zugeklappter Eintrag; ein Tipp wählt die Verbindung und
+ * klappt ihre Karte auf.
+ */
+function addRouteStubs() {
+  const liste = $('#results-list');
+  if (!liste) return;
+  for (const card of liste.querySelectorAll('.journey[data-index]')) {
+    const echt = routePreview?.huelle && card.contains(routePreview.huelle);
+    const stub = card.querySelector(':scope > .journey__route--stub');
+    if (echt) {
+      stub?.remove();
+      continue;
+    }
+    if (stub) continue;
+    const d = document.createElement('details');
+    d.className = 'journey__details journey__route journey__route--stub';
+    d.append(Object.assign(document.createElement('summary'), { textContent: 'Route auf der Karte' }));
+    d.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      writePreviewOpen(true);
+      if (routePreview?.huelle) routePreview.huelle.open = true;
+      select(Number(card.dataset.index));
+    });
+    const vor = card.querySelector(':scope > .card-actions, :scope > .journey__details');
+    card.insertBefore(d, vor);
+  }
 }
 
 const PREVIEW_OPEN_KEY = 'train-maxxing:route-preview';
@@ -3981,6 +4158,7 @@ function updateShareUrl() {
   if (state.products.length) p.set('vm', state.products.join(','));
   if (state.mode === 'nerd') p.set('modus', 'nerd');
   if (state.via) { p.set('via', state.via.id); p.set('viaName', state.via.name); }
+  if (state.via2) { p.set('via2', state.via2.id); p.set('via2Name', state.via2.name); }
   // Der offene Zuglauf. HAFAS baut die jid pro Antwort neu auf, sie taugt
   // also nicht als dauerhafte Kennung eines Zuges - für den Reisetag hält
   // sie aber, und länger will man so einen Link ohnehin nicht verschicken.
@@ -4009,6 +4187,7 @@ function applyShareUrl() {
   state.from = { id: p.get('von'), name: p.get('vonName') || p.get('von'), ...koord(p.get('vonKoord')) };
   state.to   = { id: p.get('nach'), name: p.get('nachName') || p.get('nach'), ...koord(p.get('nachKoord')) };
   if (p.get('via')) state.via = { id: p.get('via'), name: p.get('viaName') || p.get('via') };
+  if (p.get('via2')) state.via2 = { id: p.get('via2'), name: p.get('via2Name') || p.get('via2') };
 
   if (p.get('datum')) state.date = p.get('datum');
   if (p.get('zeit')) state.time = p.get('zeit');
