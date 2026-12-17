@@ -65,6 +65,11 @@ if not os.path.exists(PLAT) and not VON_HAND:
 
 def lv_list(t):
     v = t.get('level')
+    # OHNE level, ABER IM TUNNEL ODER AUF DER BRÜCKE: dann sagt layer die
+    # Ebene. In Spiez ist die Unterführung nur als tunnel=yes, layer=-1
+    # erfasst - alles lag auf Ebene 0, die Treppen waren keine Wechsel.
+    if v is None and (t.get('tunnel') == 'yes' or t.get('bridge') == 'yes') and t.get('layer'):
+        v = t['layer']
     if v is None:
         return None
     out = []
@@ -123,12 +128,14 @@ plat_lv = defaultdict(set)
 _weg = {w['id']: w for w in ways}
 for e in d['elements']:
     t = e.get('tags', {})
-    if kind_of(t) != 'platform' or not lv_list(t) or len(lv_list(t)) != 1:
+    # Ohne level liegt der Bahnsteig auf Ebene 0 (Spiez).
+    plv = lv_list(t) or [0.0]
+    if kind_of(t) != 'platform' or len(plv) != 1:
         continue
     ns = e.get('nodes', []) if e['type'] == 'way' else [
         n for m in e.get('members', []) if m['type'] == 'way' and m['ref'] in _weg for n in _weg[m['ref']]['nodes']]
     for n in ns:
-        plat_lv[n].add(lv_list(t)[0])
+        plat_lv[n].add(plv[0])
 
 edges = []      # (a, b, kind, via, osmid)
 conveying = {}  # (a, b) -> forward|backward
@@ -251,6 +258,31 @@ if VON_HAND:
                       for n in weg_nach_id[m['ref']]['nodes']]
                 plat_ways.append({'id': oid, 'tags': {**r.get('tags', {}), '_gleis': g}, 'nodes': kn})
     gesehen = {}
+# Wegenden je Ebene (Knoten mit nur einem Nachbarn) - für Anschlüsse am
+# Bahnsteigrand, siehe unten.
+_grad = defaultdict(int)
+for a_, b_, *_r in edges:
+    _grad[a_] += 1
+    _grad[b_] += 1
+enden = defaultdict(list)
+for k_, g_ in _grad.items():
+    if g_ == 1 and k_.split('@')[0].isdigit():
+        enden[float(k_.split('@')[1])].append(k_)
+
+def rand_abstand(p, ns):
+    kx = math.cos(math.radians(p[0]))
+    best = float('inf')
+    for u, v in zip(ns, ns[1:]):
+        if u not in pos or v not in pos:
+            continue
+        ax, ay = (pos[u][1] - p[1]) * 111320 * kx, (pos[u][0] - p[0]) * 111320
+        bx, by = (pos[v][1] - p[1]) * 111320 * kx, (pos[v][0] - p[0]) * 111320
+        dx, dy = bx - ax, by - ay
+        l = dx * dx + dy * dy
+        f = 0 if l == 0 else max(0, min(1, -(ax * dx + ay * dy) / l))
+        best = min(best, math.hypot(ax + f * dx, ay + f * dy))
+    return best
+
 # BAHNSTEIG OHNE NUMMER (ÖBB: Wien Hbf, Wels, Bregenz): Gleise, die kein
 # Bahnsteig mit ref nennt, gehören zum nächsten Bahnsteig ohne ref - wenn
 # er höchstens 12 m neben dem Gleispunkt liegt.
@@ -279,6 +311,14 @@ for w in plat_ways:
     trs = [t['_gleis']] if '_gleis' in t else (t.get('_gleise') or tracks_of(t))
     lv = (lv_list(t) or [0.0])[0]
     anschluss = [n for n in w["nodes"] if key(n, lv) in adj_nodes.get(str(n), set())]
+    # WEGENDEN KNAPP VOR DEM BAHNSTEIG: Am Hausbahnsteig von Lugano enden
+    # die Wege vom Bahnhofsplatz einen Meter vor dem Umriss - ohne sie lag
+    # der nächste Anschluss 200 m weit weg. Ein Wegende (nur ein Nachbar)
+    # auf derselben Ebene höchstens 4 m vom Rand zählt mit.
+    for k in enden.get(lv, ()):
+        n = int(k.split('@')[0])
+        if n not in w['nodes'] and n in pos and rand_abstand(pos[n], w['nodes']) <= 4:
+            anschluss.append(n)
     for tr in trs:
         p = st['trackPoints'].get(tr)
         if not p:
