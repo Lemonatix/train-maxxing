@@ -379,7 +379,7 @@ export function exitSideBadge(ort) {
  */
 export function platformLabel(className, nr) {
   const n = el('span', className, 'Gl. ');
-  n.append(el('span', 'gl__nr', String(nr)));
+  n.append(el('span', 'gl__nr', gleisNr(nr)));
   return n;
 }
 
@@ -413,7 +413,17 @@ function inMuenchen(ort) {
   return lat != null && lon != null && lat >= 47.85 && lat <= 48.45 && lon >= 11.1 && lon <= 12.1;
 }
 
+/**
+ * Nur die Nummer: Manche Auskünfte liefern das Gleis schon mit Wort
+ * ("Gleis 2", "Gl. 2", "Bstg. 3") - vor dem "Gl." der Anzeige stand dann
+ * "Gl. Gleis 2" (Garching, U6).
+ */
+export function gleisNr(gleis) {
+  return String(gleis ?? '').replace(/^\s*(gleis|gl\.?|bahnsteig|bstg\.?|steig|platform|voie|binario)\s+/i, '').trim();
+}
+
 export function platformText(leg, gleis, ort = null) {
+  gleis = gleisNr(gleis);
   if (!gleis) return '';
   // "1U" und "1S": am München Hbf und am Marienplatz hat die U-Bahn ein
   // Gleis 1 und die S-Bahn auch - zwei Bahnsteige, eine Nummer. NUR DORT:
@@ -1123,9 +1133,18 @@ function weatherInto(body, leg, actions) {
     }
     const liste = el('div', 'wx wx--tab');
     liste.append(...zeilen);
-    body.replaceChildren(liste, el('p', 'fahrt__muted',
-      'Vorhersage des Deutschen Wetterdienstes (MOSMIX, über Bright Sky) zur Uhrzeit, zu der der Zug dort ist. '
-      + 'Warnungen gibt es nur für Deutschland.'));
+    // Die Quelle zugeklappt unter "ⓘ Infos", wie beim Bahnhofsplan -
+    // vorher ein Absatz unter der Liste.
+    const info = el('details', 'xfer__info');
+    const kopf = el('summary', null, 'ⓘ Infos');
+    kopf.addEventListener('click', (e) => e.stopPropagation());
+    info.append(kopf, ...[
+      'Vorhersage des Deutschen Wetterdienstes (MOSMIX, über Bright Sky) zur Uhrzeit, zu der der Zug dort ist.',
+      'Jeder Halt bekommt die Werte der nächsten Wetterstation. Zwischen einer Station in der Stadt und einer '
+        + 'am Stadtrand liegen im Winter oft ein paar Grad, auch wenn die Halte nah beieinander sind.',
+      'Warnungen gibt es nur für Deutschland.',
+    ].map((t) => el('p', 'xfer__source', t)));
+    body.replaceChildren(liste, info);
   }).catch(() => {
     body.replaceChildren(el('p', 'fahrt__muted', 'Das Wetter ist gerade nicht abrufbar.'));
   });
