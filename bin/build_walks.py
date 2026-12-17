@@ -138,6 +138,7 @@ for e in d['elements']:
         plat_lv[n].add(plv[0])
 
 edges = []      # (a, b, kind, via, osmid)
+aus_layer = set()  # Knoten von Wegen, deren Ebene aus layer kommt
 conveying = {}  # (a, b) -> forward|backward
 def key(n, lv):
     return f'{n}@{lv:g}'
@@ -190,8 +191,25 @@ for w in ways:
     if len(lv) != 1:
         continue
     L = lv[0]
+    if t.get('level') is None and lv_list(t) is not None:
+        aus_layer.update(ns)
     for x, y in zip(ns, ns[1:]):
         edges.append((key(x, L), key(y, L), 'steps' if k == 'steps' else 'walk', [], w['id']))
+
+# EIN KNOTEN, ZWEI EBENEN: Ein Weg mit Ebene nur aus layer (Tunnel) und ein
+# Weg ohne Ebene treffen sich am selben OSM-Knoten - das ist derselbe Ort,
+# die Rampe in die Unterführung. In Arth-Goldau hing so die Rigibahn nicht
+# mehr am Netz.
+_ebenen = defaultdict(set)
+for a_, b_, *_r in edges:
+    for k_ in (a_, b_):
+        n_, l_ = k_.split('@')
+        if n_.isdigit() and int(n_) in aus_layer:
+            _ebenen[n_].add(k_)
+for n_, ks in _ebenen.items():
+    ks = sorted(ks)
+    for x, y in zip(ks, ks[1:]):
+        edges.append((x, y, 'walk', [], 0))
 
 # Aufzüge als Knoten mit mehreren Ebenen.
 for e in d['elements']:
@@ -310,7 +328,15 @@ for w in plat_ways:
     t = w['tags']
     trs = [t['_gleis']] if '_gleis' in t else (t.get('_gleise') or tracks_of(t))
     lv = (lv_list(t) or [0.0])[0]
+    # BAHNSTEIG OHNE level: die Ebene der Wege, die an ihn stoßen (die
+    # meisten). Der Rigibahn-Steig in Arth-Goldau liegt auf einer Brücke,
+    # sein Zugang trägt level=1 - auf Ebene 0 hing er an nichts.
+    # Stoßen Wege verschiedener Ebenen an (dort auch Fußwege ohne level von
+    # der Straße), zählen sie alle: der Bahnsteig ist für beide da.
     anschluss = [n for n in w["nodes"] if key(n, lv) in adj_nodes.get(str(n), set())]
+    fremd = []
+    if lv_list(t) is None:
+        fremd = sorted({k for n in w['nodes'] for k in adj_nodes.get(str(n), ()) if k != key(n, lv)})
     # WEGENDEN KNAPP VOR DEM BAHNSTEIG: Am Hausbahnsteig von Lugano enden
     # die Wege vom Bahnhofsplatz einen Meter vor dem Umriss - ohne sie lag
     # der nächste Anschluss 200 m weit weg. Ein Wegende (nur ein Nachbar)
@@ -341,6 +367,8 @@ for w in plat_ways:
         # Der Weg beginnt am Anschluss - in der Kopfhalle am Bahnsteigkopf.
         for n in set(anschluss):
             edges.append((key(tid, lv), key(n, lv), 'board', [], f'platform:{w["id"]}'))
+        for k in fremd:
+            edges.append((key(tid, lv), k, 'board', [], f'platform:{w["id"]}'))
 
 nodes = {}
 for a, b, *_ in edges:
