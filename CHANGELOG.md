@@ -1,5 +1,40 @@
 # Änderungen
 
+## Nächste Version
+
+### Neu
+
+- Fahrtrichtung in der Wagenreihung: ein Pfeil über dem Zug zeigt, zu
+  welchem Sektor er abfährt. Bestimmt aus der Lage der Sektorschilder in
+  OpenStreetMap und dem Streckenverlauf - deshalb nur an Bahnhöfen, deren
+  Schilder dort erfasst sind (etwa Stuttgart und Mannheim, nicht München
+  oder Berlin).
+- In den Infos zu einem Zug ein Reiter „Karte“ mit genau der Strecke dieses
+  Zuges.
+- „Route auf der Karte“ steht jetzt an jeder Verbindung, nicht erst an der
+  angetippten.
+- Ein zweiter Zwischenhalt bei „Über eine bestimmte Stadt“: die Route führt
+  in dieser Reihenfolge über beide.
+- „Günstiger an einem anderen Tag?“ ersetzt den Knopf „Flexibel? Andere
+  Tage vergleichen“: Die Preise der Nachbartage laden von selbst, sobald man
+  hinscrollt, und darunter steht eine Empfehlung, wann man am besten bucht,
+  mit kurzer Begründung.
+- Abfahrten: Knöpfe „Fernverkehr“ und „Nahverkehr“ (alles außer
+  Fernverkehr) neben Alle, S-Bahn, Tram …
+- Laufwege beim Umsteigen in Baden (CH), vorerst als Entwurf zur Prüfung.
+
+### Behoben
+
+- Die Enden der Züge in der Wagenreihung haben eine abgerundete Spitze
+  statt einer Pillenform; der Satz unter der Reihung nennt den Sektor, der
+  wirklich links steht (in Stuttgart Hbf ist das G, nicht A).
+- Das Nebel-Symbol im Wetter ist ein eigenes Bild statt des Emojis, das auf
+  manchen Handys als leeres Quadrat erschien.
+- Klasse und Alter sind so hoch wie Datum und Uhrzeit daneben.
+- Laufwege am Bahnsteig: Der Weg vom Zug zur Treppe zählt bei der Wahl des
+  Abgangs mit - vorher nahm die Suche mitunter die Treppe am anderen Ende
+  des Bahnsteigs (in Berlin Hbf bis zu 490 m kürzer).
+
 ## 1.7.2 (Dezember 2026)
 
 Vom Server und damit auch für ältere Apps: die Gründe für Verspätungen,
