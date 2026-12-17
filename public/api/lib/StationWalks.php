@@ -379,7 +379,8 @@ final class StationWalks
                 'from' => $vorn['punkte'],
                 'to'   => $hinten['punkte'] === null ? null : array_reverse($hinten['punkte']),
             ],
-            'points'   => self::smooth($punkte),
+            'points'   => self::rechtwinklig(self::smooth($punkte),
+                $this->achse($from) ?? $this->achse($to), $this->achse($to) ?? $this->achse($from)),
             'steps'    => array_map(static fn($x) => isset($x['m']) ? ['m' => (int) round($x['m'] / 5) * 5] + $x : $x, $schritte),
             'stepFree' => $stepFree,
             'meters'   => (int) round($meter / 10) * 10,
@@ -465,6 +466,134 @@ final class StationWalks
     public function trackName(string $track): string
     {
         return (string) ($this->data['trackNames'][$track] ?? $track);
+    }
+
+    /** Richtung eines Gleises in Grad (exit_sides.json), wo bekannt. */
+    private function achse(string $track): ?float
+    {
+        $s = $this->seiten[$track] ?? null;
+        return is_array($s) && is_numeric($s[0] ?? null) ? (float) $s[0] : null;
+    }
+
+    /**
+     * RECHTE WINKEL: Ein Weg mit Ecken von 90 Grad liest sich am leichtesten
+     * - "geradeaus, dann rechts". Die Wege aus OSM laufen oft leicht schräg
+     * oder knicken um 10, 20 Grad (Basel SBB oben auf der Passerelle,
+     * Karlsruhe nach der Treppe). Hier wird jedes Stück auf einer Ebene an
+     * der Achse der Gleise ausgerichtet:
+     *
+     *   - fast parallel oder fast quer (bis 25 Grad, höchstens 4 m daneben):
+     *     genau parallel bzw. quer;
+     *   - sonst über eine Ecke - erst in der bisherigen Richtung weiter,
+     *     dann um 90 Grad -, wenn die Ecke höchstens 8 m neben dem
+     *     ursprünglichen Weg liegt;
+     *   - ein wirklich schräger Gang (Ecke weiter weg) bleibt schräg: lieber
+     *     schräg als quer durch eine Wand.
+     *
+     * Fest bleiben die Enden jedes Stücks: die Ebenenwechsel (Treppen,
+     * Rolltreppen, Aufzüge) und Anfang und Ende des Wegs, an denen die
+     * Knicke zum Gleis ansetzen. Das letzte Stück richtet sich nach dem
+     * Zielgleis (in einem Bogen liegt es anders als das erste).
+     *
+     * @param array<int,array{0:float,1:float,2:float|int}> $punkte
+     */
+    public static function rechtwinklig(array $punkte, ?float $grad, ?float $gradZiel = null): array
+    {
+        if ($grad === null || count($punkte) < 3) {
+            return $punkte;
+        }
+        $out = [];
+        $start = 0;
+        $n = count($punkte);
+        for ($i = 1; $i <= $n; $i++) {
+            if ($i < $n && $punkte[$i][2] == $punkte[$start][2]) {
+                continue;
+            }
+            $stueck = array_slice($punkte, $start, $i - $start);
+            $g = $i === $n && $gradZiel !== null ? $gradZiel : $grad;
+            foreach (self::rechtwinkligStueck($stueck, $g) as $p) {
+                $out[] = $p;
+            }
+            $start = $i;
+        }
+        return $out;
+    }
+
+    private static function rechtwinkligStueck(array $ps, float $grad): array
+    {
+        if (count($ps) < 2) {
+            return $ps;
+        }
+        $o = $ps[0];
+        $kx = cos(deg2rad((float) $o[0]));
+        $w = deg2rad($grad);
+        $ax = [sin($w), cos($w)];          // längs (Ost, Nord)
+        $qx = [$ax[1], -$ax[0]];           // quer
+        $tq = static function (array $p) use ($o, $kx, $ax, $qx): array {
+            $x = ((float) $p[1] - (float) $o[1]) * 111320 * $kx;
+            $y = ((float) $p[0] - (float) $o[0]) * 111320;
+            return [$x * $ax[0] + $y * $ax[1], $x * $qx[0] + $y * $qx[1]];
+        };
+        $geo = static function (float $t, float $q) use ($o, $kx, $ax, $qx): array {
+            $x = $t * $ax[0] + $q * $qx[0];
+            $y = $t * $ax[1] + $q * $qx[1];
+            return [(float) $o[0] + $y / 111320, (float) $o[1] + $x / (111320 * $kx), $o[2]];
+        };
+        $tan = tan(deg2rad(25));
+        $pts = array_map($tq, $ps);
+        $neu = [$pts[0]];
+        $richtung = null;   // 't' (längs) oder 'q' (quer) des letzten Stücks
+        $letzter = count($pts) - 1;
+        for ($k = 1; $k <= $letzter; $k++) {
+            $c = $neu[count($neu) - 1];
+            $p = $pts[$k];
+            $dt = $p[0] - $c[0];
+            $dq = $p[1] - $c[1];
+            if (hypot($dt, $dq) < 0.3) {
+                continue;
+            }
+            $ende = $k === $letzter;
+            if (!$ende && abs($dq) <= $tan * abs($dt) && abs($dq) <= 4) {
+                $neu[] = [$p[0], $c[1]];
+                $richtung = 't';
+            } elseif (!$ende && abs($dt) <= $tan * abs($dq) && abs($dt) <= 4) {
+                $neu[] = [$c[0], $p[1]];
+                $richtung = 'q';
+            } elseif (min(abs($dt), abs($dq)) < 1.5) {
+                // Am Ende ein Rest unter anderthalb Metern: keine Mini-Ecke.
+                $neu[] = $p;
+                $richtung = abs($dt) >= abs($dq) ? 't' : 'q';
+            } elseif (abs($dt) * abs($dq) / hypot($dt, $dq) <= 8) {
+                $erst = $richtung ?? (abs($dt) >= abs($dq) ? 't' : 'q');
+                $neu[] = $erst === 't' ? [$p[0], $c[1]] : [$c[0], $p[1]];
+                $neu[] = $p;
+                $richtung = $erst === 't' ? 'q' : 't';
+            } else {
+                $neu[] = $p;
+                $richtung = null;
+            }
+        }
+        // Das Ende des Stücks bleibt genau, wo es war (Ebenenwechsel, Knick).
+        $neu[count($neu) - 1] = $pts[$letzter];
+        // Punkte auf einer Geraden zusammenfassen.
+        $glatt = [];
+        foreach ($neu as $p) {
+            $m = count($glatt);
+            if ($m >= 1 && hypot($p[0] - $glatt[$m - 1][0], $p[1] - $glatt[$m - 1][1]) < 0.3) {
+                continue;
+            }
+            if ($m >= 2) {
+                [$a, $b] = [$glatt[$m - 2], $glatt[$m - 1]];
+                $kreuz = ($b[0] - $a[0]) * ($p[1] - $b[1]) - ($b[1] - $a[1]) * ($p[0] - $b[0]);
+                $vor = ($b[0] - $a[0]) * ($p[0] - $b[0]) + ($b[1] - $a[1]) * ($p[1] - $b[1]);
+                if (abs($kreuz) < 0.05 * hypot($b[0] - $a[0], $b[1] - $a[1]) * hypot($p[0] - $b[0], $p[1] - $b[1]) && $vor > 0) {
+                    $glatt[$m - 1] = $p;
+                    continue;
+                }
+            }
+            $glatt[] = $p;
+        }
+        return array_map(static fn($p) => $geo($p[0], $p[1]), $glatt);
     }
 
     /**
