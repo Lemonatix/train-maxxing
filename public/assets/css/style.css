@@ -3626,22 +3626,39 @@ details.live__msg .live__msg-text {
    wie ein Zug: man erkennt nicht, wo er aufhört. Die äußersten Fahrzeuge
    bekommen deshalb eine Form.
 
-   NASE für einen Triebkopf: der Keil läuft von der Unterkante schräg nach
-   oben, wie die Silhouette eines ICE. `clip-path` schneidet dabei auch den
-   Rahmen weg - deshalb liegt die Farbe der Nase auf der Fläche, nicht am
-   Rand (is-loco ist ohnehin deckend gefüllt).
+   EINE NASE für beide Enden: die Oberkante läuft in einem Bogen bis zur
+   Unterkante, unten bleibt die Ecke fast eckig - wie die Silhouette eines
+   Triebzugs. Vorher war der Wagen am Schluss an beiden Ecken gleich
+   rund (wie eine Pille) und der Triebkopf ein harter Keil per clip-path,
+   der den Rahmen mit abschnitt. Ein elliptischer border-radius behält den
+   Rahmen und sieht an Triebkopf und Steuerwagen gleich aus; der Triebkopf
+   bleibt an seiner Füllung erkennbar. */
+.wagen__car.is-nose-l, .wagen__car.is-end-l {
+  border-top-left-radius: 60% 100%;
+  border-bottom-left-radius: 3px;
+  padding-left: 4px;
+}
+.wagen__car.is-nose-r, .wagen__car.is-end-r {
+  border-top-right-radius: 60% 100%;
+  border-bottom-right-radius: 3px;
+  padding-right: 4px;
+}
+/* Ein einzelnes Fahrzeug ist an beiden Enden Zugende: zwei halbe Nasen. */
+.wagen__car.is-nose-l.is-nose-r, .wagen__car.is-end-l.is-end-r,
+.wagen__car.is-nose-l.is-end-r, .wagen__car.is-end-l.is-nose-r {
+  border-top-left-radius: 40% 100%;
+  border-top-right-radius: 40% 100%;
+}
 
-   ABGERUNDETES ENDE für einen gewöhnlichen Wagen am Zugschluss: deutlich
-   genug als Abschluss, ohne eine Nase zu behaupten, wo keine ist. */
-.wagen__car.is-nose-l { clip-path: polygon(0 100%, 55% 0, 100% 0, 100% 100%); }
-.wagen__car.is-nose-r { clip-path: polygon(0 0, 45% 0, 100% 100%, 0 100%); }
-
-.wagen__car.is-end-l { border-top-left-radius: 9px; border-bottom-left-radius: 9px; }
-.wagen__car.is-end-r { border-top-right-radius: 9px; border-bottom-right-radius: 9px; }
-
-/* Ein einzelnes Fahrzeug ist an beiden Enden Zugende - beide Keile zugleich
-   ergäben sonst eine Raute statt eines Zuges. */
-.wagen__car.is-nose-l.is-nose-r { clip-path: polygon(0 100%, 30% 0, 70% 0, 100% 100%); }
+/* Fahrtrichtung über der Reihung: Pfeil auf der Seite, wohin der Zug fährt. */
+.wagen__dir {
+  margin: 0 0 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+.wagen__dir.is-rechts { text-align: right; }
+.wagen__dir.is-links { text-align: left; }
 
 .wagen__note, .wagen__split { margin: 0.25rem 0 0; font-size: 0.74rem; color: var(--text-muted); }
 .wagen__split { color: var(--rose); font-weight: 500; }
@@ -4125,7 +4142,6 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .info__sec--this { margin-top: 0.6rem; padding: 0.2rem 0.8rem 0.4rem; border-radius: 8px; background: var(--surface-card); }
 
 /* Flexibel: günstigster Preis je Tag um den Reisetag. */
-.bp__days { margin-top: 0.7rem; }
 .bp__dayrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 0.35rem; }
 .bp__day {
   display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
@@ -4137,6 +4153,13 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .bp__day.is-best { border-color: var(--green); color: var(--green); }
 .bp__day-name { font-size: 0.72rem; }
 .bp__day-price { font-family: var(--font-mono); font-size: 0.86rem; font-weight: 600; }
+.bp__days { margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+.bp__days-head { margin-bottom: 0.45rem; }
+.bp__days-status { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
+/* Die Empfehlung: je Satz fett die Aussage, dahinter die Begründung. */
+.bp__advice { margin-top: 0.6rem; }
+.bp__advice p { margin: 0 0 0.35rem; font-size: 0.82rem; line-height: 1.45; color: var(--text-dim); }
+.bp__advice strong { color: var(--text); font-weight: 600; }
 
 /* Gleis aus dem Fahrplan der letzten Tage (Rückfall): gedämpft, gestrichelt. */
 .leg__platform.is-planned { opacity: 0.75; border-style: dashed; }
@@ -4179,6 +4202,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
 .wx__line { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-dim); font-size: 0.86rem; }
 .wx__icon { display: inline-flex; align-self: center; color: var(--text-dim); }
 .wx__icon { font-size: 1.05rem; line-height: 1; }
+.wx__icon--svg svg { display: block; }
 /* Emoji-Schriften zuerst: sonst sucht das Gerät das Zeichen über die
    Monospace-Kette, und Android zeigte für Nebel (und früher den Mond) ein
    Kästchen. */
@@ -4798,6 +4822,14 @@ dialog.info[open] { display: flex; flex-direction: column; }
      Zeile weg und setzt das Symbol nach oben links. */
   background-position: right 0.6rem top 50%;
   background-size: 1.05rem 1.05rem;
+}
+
+/* Klasse und Alter in derselben Zeile genauso hoch wie Datum und Uhrzeit:
+   Die Auswahlfelder hatten oben und unten 0.6rem statt 0.5rem und standen
+   drei Pixel über. */
+.row--options select {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
 /* Der Wert steckt in einem eigenen Schattenknoten. Ohne diese Regel behält
