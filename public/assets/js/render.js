@@ -985,8 +985,8 @@ function renderCard(entry, index, marks, state, onSelect, liveCtl) {
  * Regenwahrscheinlichkeit zeigt das Symbol darum Regen, bei Frost Schnee.
  * (Von Dezember 2026 bis 1.8 waren es Strichzeichnungen, weil der Mond auf
  * einem Gerät als Kästchen ankam - Emojis hängen an den Schriften des Geräts.)
- * Nebel ist 🌁 statt 🌫️: 🌫 hat keine Emoji-Darstellung als Standard und kam
- * auf Android als Kästchen an; 🌁 steht seit Unicode 6 in jeder Emoji-Schrift.
+ * Nebel heißt hier 🌁, gezeichnet wird er aber selbst (NEBEL_SVG): 🌫 kam
+ * auf Android als Kästchen an, und 🌁 ist eigentlich eine Brücke.
  * Dazu nennt .wx__icon die Emoji-Schriften ausdrücklich (style.css).
  */
 const WX_EMOJI = {
@@ -1001,9 +1001,29 @@ export function wxSymbol(w) {
   if (nass) return (w?.temperature ?? 5) <= 0 ? '🌨️' : '🌧️';
   return WX_EMOJI[name] || '🌡️';
 }
+/**
+ * NEBEL GEZEICHNET: 🌁 ist eine Brücke im Nebel - auf dem Handy las man
+ * darin eher eine Stadt bei Nacht. 🌫️ wäre richtig, kam auf Android aber
+ * als Kästchen an. Deshalb eine eigene kleine Zeichnung in Emoji-Farben:
+ * eine graue Wolke, davor drei Nebelstreifen. Unabhängig von den Schriften
+ * des Geräts, im hellen wie im dunklen Design gleich.
+ */
+const NEBEL_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">'
+  + '<path d="M6.5 13.5a4 4 0 0 1 .6-7.95A5.5 5.5 0 0 1 17.6 7a3.5 3.5 0 0 1 .4 6.5z" fill="#c9d1da"/>'
+  + '<g stroke-linecap="round" stroke-width="2.2" fill="none">'
+  + '<path d="M3 14.5h13" stroke="#8d99a6"/>'
+  + '<path d="M6 18h15" stroke="#a7b2bd"/>'
+  + '<path d="M3 21.5h11" stroke="#8d99a6"/>'
+  + '</g></svg>';
+
 /** Das Wettersymbol als Span. */
 function wxIcon(w) {
-  const i = el('span', 'wx__icon', wxSymbol(w));
+  const zeichen = wxSymbol(w);
+  const i = el('span', 'wx__icon', zeichen === '🌁' ? '' : zeichen);
+  if (zeichen === '🌁') {
+    i.classList.add('wx__icon--svg');
+    i.innerHTML = NEBEL_SVG;
+  }
   i.setAttribute('aria-hidden', 'true');
   return i;
 }
@@ -1926,9 +1946,48 @@ async function sequenceInto(body, leg, actions) {
     return;
   }
   const wagen = el('div', 'wagen');
-  wagen.append(renderSequence(`Ab ${leg.from?.name || ''}`.trim() + ' ·', leg, seq),
-    el('p', 'wagen__source', sequenceSource(seq)));
+  // Der Streckenverlauf für die Fahrtrichtung - wie im Reiter "Karte".
+  if (seq.sectorGeo && !(leg.geometry?.length > 1) && actions?.loadLines) {
+    await actions.loadLines({ legs: [leg] }).catch(() => {});
+  }
+  const richtung = travelDirection(leg, seq);
+  wagen.append(renderSequence(`Ab ${leg.from?.name || ''}`.trim() + ' ·', leg, seq, richtung),
+    el('p', 'wagen__source', sequenceSource(seq) + (richtung
+      ? ' Fahrtrichtung aus der Lage der Sektorschilder (OpenStreetMap) und dem Streckenverlauf.' : '')));
   body.replaceChildren(wagen);
+}
+
+/**
+ * FAHRTRICHTUNG: fährt der Zug Richtung Sektor A (links) oder Richtung des
+ * letzten Sektors (rechts)?
+ *
+ * Die Reihung der DB sagt es nicht. sectorGeo nennt, wo Sektor A und der
+ * letzte Sektor auf der Karte liegen (Schilder in OSM, nur an manchen
+ * Bahnhöfen). Die Richtung kommt aus dem STRECKENVERLAUF (leg.geometry):
+ * wohin führt das Gleis rund einen Kilometer hinter dem Bahnhof? Der
+ * nächste Halt taugt dafür nicht - nach Ulm fährt der ICE aus Stuttgart Hbf
+ * erst nach Nordosten, Ulm liegt im Südosten. Ohne Verlauf keine Angabe.
+ *
+ * @returns {?'links'|'rechts'}
+ */
+export function travelDirection(leg, seq) {
+  const g = seq?.sectorGeo;
+  if (!g?.first || !g?.last || !leg?.from) return null;
+  const kx = Math.cos((g.first[0] * Math.PI) / 180);
+  const xy = (p) => [(p[1] - g.first[1]) * 111320 * kx, (p[0] - g.first[0]) * 111320];
+  const ab = (p) => (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? [p.lat, p.lon] : null);
+  const start = ab(leg.from);
+  if (!start) return null;
+  const weit = (p) => { const a = xy(p), b = xy(start); return Math.hypot(a[0] - b[0], a[1] - b[1]) >= 1000; };
+  const linie = (leg.geometry || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  if (linie.length < 2) return null;
+  const naechster = linie.find(weit);
+  if (!naechster) return null;
+  const achse = xy(g.last);
+  const mitte = [achse[0] / 2, achse[1] / 2];
+  const hin = xy(naechster);
+  const dot = (hin[0] - mitte[0]) * achse[0] + (hin[1] - mitte[1]) * achse[1];
+  return dot > 0 ? 'rechts' : 'links';
 }
 
 /** Herkunftszeile unter einer Reihung - eine Quelle oder beide. */
@@ -1939,18 +1998,28 @@ function sequenceSource(...seqs) {
     quellen.has('db') ? 'DB (deutscher Fernverkehr)' : null,
     quellen.has('sbb') ? 'SBB (Train Formation Service; Wagen maßstäblich zueinander, nicht zum Bahnsteig)' : null,
   ].filter(Boolean).join(' und ');
-  // Die Keilform nur erklären, wenn überhaupt eine zu sehen ist - und die
-  // Fahrtrichtung ausdrücklich NICHT behaupten: die Reihung ist am
-  // Bahnsteig ausgerichtet, nicht am Zuglauf. Welches Ende vorausfährt,
-  // steht nicht in den Daten.
-  const form = mitTriebkopf ? ' Die Keilform markiert den Triebkopf, nicht die Fahrtrichtung.' : '';
-  return `Von ${quelle}, nur am Reisetag. Sektor A ist links.${form}`;
+  // Die Nase nur erklären, wenn überhaupt eine zu sehen ist. Die Reihung
+  // ist am Bahnsteig ausgerichtet: links steht Meter 0. Das ist meist
+  // Sektor A, aber nicht immer - in Stuttgart Hbf ist es G. Die
+  // Fahrtrichtung steht nicht in den Daten; wo sie sich bestimmen lässt,
+  // zeigt sie travelDirection() eigens an.
+  const form = mitTriebkopf ? ' Die dunkle Nase markiert den Triebkopf.' : '';
+  const links = [...(seqs.find((x) => x?.sectors?.length)?.sectors || [])].sort((a, b) => a.start - b.start)[0]?.name;
+  return `Von ${quelle}, nur am Reisetag.${links ? ` Sektor ${links} ist links.` : ''}${form}`;
 }
 
-function renderSequence(rolle, leg, seq) {
+function renderSequence(rolle, leg, seq, richtung = null) {
   const box = el('div', 'wagen__zug');
   box.append(el('p', 'wagen__head',
     `${rolle} ${trainLabel(leg)}${seq.platform ? ` · Gleis ${seq.platform}` : ''}`));
+  if (richtung) {
+    // Über der Reihung, über die ganze Breite: wohin der Zug abfährt.
+    const sek = [...(seq.sectors || [])].sort((a, b) => a.start - b.start);
+    const ziel = richtung === 'rechts' ? sek[sek.length - 1]?.name : sek[0]?.name;
+    const pfeil = el('p', `wagen__dir is-${richtung}`,
+      richtung === 'rechts' ? `Fahrtrichtung → Sektor ${ziel}` : `← Fahrtrichtung Sektor ${ziel}`);
+    box.append(pfeil);
+  }
 
   const len = seq.length || Math.max(...seq.vehicles.map((v) => v.end));
   const pct = (m) => `${Math.max(0, Math.min(100, (m / len) * 100)).toFixed(2)}%`;
@@ -2681,6 +2750,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   if (accessNotes(leg).length) reiter.push(['zugang', 'Zugang']);
   if (historyOf(journey, leg)) reiter.push(['puenktlich', 'Pünktlichkeit']);
   if (actions?.loadWeather && legWeatherPoints(leg).length) reiter.push(['wetter', 'Wetter']);
+  if (legHasMap(leg)) reiter.push(['karte', 'Karte']);
 
   const key = halteKey(leg);
   const panel = el('div', 'fahrt');
@@ -2719,6 +2789,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
     else if (aktiv === 'lauf') runInto(body, leg, state, actions);
     else if (aktiv === 'puenktlich') punctualityInto(body, journey, leg, actions);
     else if (aktiv === 'wetter') weatherInto(body, leg, actions);
+    else if (aktiv === 'karte') legMapInto(body, journey, leg, actions);
     else if (aktiv === 'zugang') body.append(...accessInto(leg));
     else body.append(...trainFacts(journey, leg, comfortEntry, state));
   };
@@ -2733,6 +2804,38 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   panel.addEventListener('click', (e) => e.stopPropagation());
   zeichne();
   return { button, panel };
+}
+
+/** Lässt sich der Abschnitt auf einer Karte zeigen (zwei Orte mit Lage)? */
+function legHasMap(leg) {
+  const ok = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon);
+  return ok(leg?.from) && ok(leg?.to);
+}
+
+/**
+ * Reiter "Karte": nur die Strecke DIESES Zuges, von Einstieg bis Ausstieg.
+ *
+ * Die Karte der Verbindung zeigt die ganze Reise - wer wissen will, wo
+ * genau ein einzelner Zug entlangfährt, zoomte bisher selbst hinein. Der
+ * Verlauf der Schienen kommt wie dort nach (actions.loadLines); bis dahin
+ * stehen Geraden zwischen den Halten.
+ */
+function legMapInto(body, journey, leg, actions) {
+  const box = el('div', 'map journey__map fahrt__map');
+  body.replaceChildren(box);
+  const eintrag = { journey: { ...journey, legs: [leg] } };
+  // Erst im Dokument bauen: außerhalb ist die Karte null Pixel groß.
+  queueMicrotask(async () => {
+    if (!box.isConnected) return;
+    const karte = new RouteMap(box);
+    karte.setData([eintrag], 0, null);
+    karte.fit();
+    karte.render();
+    if (actions?.loadLines && !(leg.geometry?.length > 1)) {
+      await actions.loadLines({ legs: [leg] }).catch(() => {});
+      if (box.isConnected && leg.geometry?.length > 1) karte.render();
+    }
+  });
 }
 
 /** Reiter "Zuglauf": der ganze Lauf, der eigene Abschnitt hervorgehoben. */
