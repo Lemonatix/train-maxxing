@@ -26,7 +26,9 @@ const WINDOW_MIN = 60;
 
 const GROUPS = [
   { id: 'all', label: 'Alle' },
-  { id: 'fern', label: 'Fernverkehr' },
+  { id: 'fern', label: 'Fernverkehr', immer: true },
+  // Alles außer Fernverkehr: Regionalzüge, S-Bahn, U-Bahn, Tram, Bus.
+  { id: 'nah', label: 'Nahverkehr', immer: true },
   { id: 'regio', label: 'Regional' },
   { id: 'S', label: 'S-Bahn' },
   { id: 'U', label: 'U-Bahn' },
@@ -51,6 +53,13 @@ const hhmm = (iso) => {
 const pad = (n) => String(n).padStart(2, '0');
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const localTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** Passt ein Eintrag zur gewählten Gruppe? "nah" ist alles außer Fernverkehr. */
+export function inGroup(entry, group) {
+  if (group === 'all') return true;
+  const g = groupOf(entry);
+  return group === 'nah' ? g !== 'fern' : g === group;
+}
 
 /** Zu welcher Filtergruppe gehört ein Eintrag? */
 export function groupOf(entry) {
@@ -180,11 +189,13 @@ export function initBoard(root) {
   const filterBox = $('#board-filter');
   const renderFilter = () => {
     filterBox.replaceChildren();
-    // Nur Gruppen zeigen, die in der Tafel auch vorkommen - am Hauptbahnhof
-    // Zürich gibt es keine U-Bahn, und ein toter Knopf verwirrt.
+    // Die feinen Gruppen nur, wenn sie in der Tafel vorkommen - am
+    // Hauptbahnhof Zürich gibt es keine U-Bahn, und ein toter Knopf
+    // verwirrt. Fernverkehr und Nahverkehr stehen IMMER da: man will sie
+    // gezielt wählen, auch um zu sehen, dass in der Stunde kein ICE fährt.
     const da = new Set(s.entries.map(groupOf));
     for (const g of GROUPS) {
-      if (g.id !== 'all' && !da.has(g.id)) continue;
+      if (g.id !== 'all' && !g.immer && !da.has(g.id)) continue;
       const b = el('button', 'board__chip' + (s.group === g.id ? ' is-active' : ''), g.label);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(s.group === g.id));
@@ -290,7 +301,7 @@ export function initBoard(root) {
         + (s.fromCache ? ' · offline, gespeicherter Stand' : '');
     }
 
-    const shown = s.entries.filter((e) => s.group === 'all' || groupOf(e) === s.group);
+    const shown = s.entries.filter((e) => inGroup(e, s.group));
     list.replaceChildren(...shown.map(renderRow));
     if (!s.loading && !s.error && shown.length === 0) {
       list.append(el('li', 'board__empty', s.entries.length
