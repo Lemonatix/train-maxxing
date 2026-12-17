@@ -17,6 +17,7 @@ import { api } from './api.js';
 import { setupAutocomplete, renderFavoriteChips, isStation } from './autocomplete.js';
 import { places } from './favorites.js';
 import { trainLabel } from './map.js';
+import { gleisNr } from './render.js';
 import { typeOf } from './data/trains.js';
 
 const BOARD_KEY = 'train-maxxing:board';
@@ -337,7 +338,7 @@ export function initBoard(root) {
     main.append(richtung);
 
     if (e.platform) {
-      const g = el('span', 'dep__plat' + (e.platformChanged ? ' is-changed' : ''), `Gl. ${e.platform}`);
+      const g = el('span', 'dep__plat' + (e.platformChanged ? ' is-changed' : ''), `Gl. ${gleisNr(e.platform)}`);
       if (e.platformChanged) g.title = 'Gleiswechsel';
       main.append(g);
     }
@@ -417,7 +418,7 @@ export function initBoard(root) {
       li.append(el('span', 'dep__stop-time', p));
       if (r && r !== p) li.append(el('span', 'dep__stop-real', r));
       li.append(el('span', 'dep__stop-name', x.name));
-      if (x.platform) li.append(el('span', 'dep__stop-plat', `Gl. ${x.platform}`));
+      if (x.platform) li.append(el('span', 'dep__stop-plat', `Gl. ${gleisNr(x.platform)}`));
       ol.append(li);
     }
     const frag = document.createDocumentFragment();
