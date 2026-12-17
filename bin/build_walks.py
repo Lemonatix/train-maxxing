@@ -203,9 +203,12 @@ for r in d['elements']:
         continue
     if tuple(tracks_of(r['tags'])) in schon:
         continue
+    # Auch die INNEREN Ringe: das sind die Aussparungen für Treppen und
+    # Aufzüge - genau dort schließen die Wege an. In Spiez hingen die
+    # Bahnsteige 2/3 und 4/5 sonst an keinem Weg.
     knoten = []
     for m in r.get('members', []):
-        if m['type'] == 'way' and m.get('role', 'outer') in ('outer', '') and m['ref'] in weg_nach_id:
+        if m['type'] == 'way' and m.get('role', 'outer') in ('outer', 'inner', '') and m['ref'] in weg_nach_id:
             knoten.extend(weg_nach_id[m['ref']]['nodes'])
     if knoten:
         plat_ways.append({'id': r['id'], 'tags': r['tags'], 'nodes': knoten})
