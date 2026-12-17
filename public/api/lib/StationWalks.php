@@ -871,7 +871,7 @@ final class StationWalks
      *
      * @return array{punkte: ?list<array{0:float,1:float,2:mixed}>, ziel: ?array}
      */
-    private function bahnsteigKnick(string $track, array $g, array $seite, array $ziel, ?array $weiter, float $mx, float $my): array
+    private function bahnsteigKnick(string $track, array $g, array $seite, array $ziel, ?array $weiter, float $mx, float $my, bool $gebogen = false): array
     {
         $kx = cos(deg2rad((float) $g[0]));
         $w = deg2rad((float) $seite[0]);
@@ -921,6 +921,26 @@ final class StationWalks
         $breit ??= max(2 * $mitte, 8.0);
         $innen = 1.5;
         $aussen = max($innen + 0.5, $breit - 1.5);
+
+        // GEBOGENER BAHNSTEIG (Zug, Gleis 6): Die Richtung am Gleispunkt
+        // hält nicht über 100 m - am Abgang lag die gerade Spur 20 m
+        // daneben, jenseits der Gleise; der Weg lief quer darüber und im
+        // Haken zurück. Liegt der Abgang weit vorn und weit neben jeder
+        // Spur, richtet sich die Achse nach ihm: vom Gleispunkt auf den
+        // Bahnsteig, dann geradewegs (der Sehne nach) zum Abgang.
+        if (!$gebogen && abs($tS) >= 40 && abs($qS) > max($aussen, 15.0) + 3) {
+            $kxg = cos(deg2rad((float) $g[0]));
+            $dx = ((float) $ziel[1] - (float) $g[1]) * 111320 * $kxg;
+            $dy = ((float) $ziel[0] - (float) $g[0]) * 111320;
+            $neu = fmod(rad2deg(atan2($dx, $dy)) + 360, 360);
+            $alt = (float) $seite[0];
+            if (abs(fmod($neu - $alt + 540, 360) - 180) > 90) {
+                $neu = fmod($neu + 180, 360);
+            }
+            if (abs(fmod($neu - $alt + 540, 360) - 180) <= 35) {
+                return $this->bahnsteigKnick($track, $g, [$neu, $seite[1] ?? ''], $ziel, $weiter, $mx, $my, true);
+            }
+        }
 
         // DIE HINDERNISSE: Treppen, Rolltreppen, Aufzüge mit einem Ende auf
         // dieser Ebene, als Strecken (Aufzug: ein Punkt). Ohne den Abgang
