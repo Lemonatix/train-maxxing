@@ -45,6 +45,9 @@
   Gleise ist jetzt über den ganzen Bahnsteig gemittelt statt an einer
   Stelle gemessen (in Karlsruhe bis zu 12 Grad daneben), und nach einer
   Treppe geht es geradeaus weiter statt mit kleinem Versatz.
+- Laufwege werden mit rechten Winkeln gezeichnet: geradeaus, dann um 90
+  Grad - leichter zu lesen als die schrägen Stücke aus der Karte. Nur
+  wirklich schräge Gänge bleiben schräg.
 - Nach einer Korrektur an einem fest hinterlegten Bahnhof zeigte die Karte
   bis zu einer Woche lang die alten Gleispunkte und zog eine Linie dorthin.
 
