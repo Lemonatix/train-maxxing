@@ -151,7 +151,19 @@ def compute(d, lat0):
             else:
                 rechts += 1
         seite = 'L' if links >= MEHRHEIT * rechts else 'R' if rechts >= MEHRHEIT * links else 'B'
-        out[gleis] = [round(r0), seite]
+        # DIE RICHTUNG ALS MITTEL ALLER STIMMEN, nicht die der ersten: Die
+        # erste ist das Gleisstück neben EINEM Bahnsteigpunkt - liegt der an
+        # einer Weiche oder im Bogen am Bahnsteigende, war sie schief. In
+        # Karlsruhe lagen die Gleise 2 bis 6 zwischen 236 und 256 Grad, die
+        # Schienen laufen alle mit 248,6. Gemittelt über die doppelten
+        # Winkel (Richtung und Gegenrichtung zählen gleich), dann zurück auf
+        # die Seite von r0 - dazu gehört die Bahnsteigseite.
+        sx = sum(math.cos(math.radians(2 * r)) for r, _ in stimmen)
+        sy = sum(math.sin(math.radians(2 * r)) for r, _ in stimmen)
+        mittel = (math.degrees(math.atan2(sy, sx)) / 2) % 180
+        if abs((mittel - r0 + 180) % 360 - 180) > 90:
+            mittel = (mittel + 180) % 360
+        out[gleis] = [round(mittel), seite]
     return out
 
 
