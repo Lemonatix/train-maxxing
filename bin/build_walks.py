@@ -126,6 +126,14 @@ for w in ways:
         continue
     lv = lv_list(t) or [0.0]
     ns = w['nodes']
+    # TREPPE MIT NUR EINER EBENE: In Baden (CH) tragen die Bahnsteigtreppen
+    # nur level=-1 (dazu incline), nicht level=-1;0. Beide Enden landeten so
+    # in der Unterführung, kein Bahnsteig hing am Netz. Liegt das andere Ende
+    # an einem Weg einer anderen Ebene, verbindet die Treppe beide.
+    if k in ('steps', 'escalator') and len(lv) == 1:
+        andere = (node_lv.get(ns[0], set()) | node_lv.get(ns[-1], set())) - set(lv)
+        if len(andere) == 1:
+            lv = sorted(set(lv) | andere)
     if k in ('steps', 'escalator') and len(lv) >= 2:
         # Ende oben/unten über die anschließenden Wege.
         a, b = ns[0], ns[-1]
