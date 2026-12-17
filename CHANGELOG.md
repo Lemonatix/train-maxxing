@@ -36,6 +36,12 @@
 - Laufwege am Bahnsteig: Der Weg vom Zug zur Treppe zählt bei der Wahl des
   Abgangs mit - vorher nahm die Suche mitunter die Treppe am anderen Ende
   des Bahnsteigs (in Berlin Hbf bis zu 490 m kürzer).
+- Laufwege nehmen Rolltreppen nur noch in ihrer Fahrtrichtung - in Basel
+  SBB ging es an Gleis 4 die Abwärts-Rolltreppe hinauf.
+- Laufwege am Bahnsteig laufen gerade und rechtwinklig: Die Richtung der
+  Gleise ist jetzt über den ganzen Bahnsteig gemittelt statt an einer
+  Stelle gemessen (in Karlsruhe bis zu 12 Grad daneben), und nach einer
+  Treppe geht es geradeaus weiter statt mit kleinem Versatz.
 - Nach einer Korrektur an einem fest hinterlegten Bahnhof zeigte die Karte
   bis zu einer Woche lang die alten Gleispunkte und zog eine Linie dorthin.
 
