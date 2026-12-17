@@ -15,6 +15,9 @@
   Zuges.
 - „Route auf der Karte“ steht jetzt an jeder Verbindung, nicht erst an der
   angetippten - auch an den gemerkten Reisen im Reiter „Reisen“.
+- Genauere Routen auf der Karte: lange Strecken folgen den Gleisen jetzt so
+  fein wie kurze, und Verbindungen ohne mitgelieferten Verlauf bekommen ihn
+  für alle angezeigten Treffer nachgeladen statt nur für den gewählten.
 - Ein zweiter Zwischenhalt bei „Über eine bestimmte Stadt“: die Route führt
   in dieser Reihenfolge über beide.
 - „Günstiger an einem anderen Tag?“ ersetzt den Knopf „Flexibel? Andere
