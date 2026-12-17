@@ -2194,7 +2194,7 @@ function handleTrainLine(Http $http, array $config, Cache $cache): void
         fail('Parameter "from", "to", "num" und "dep" sind erforderlich.', 400);
     }
 
-    $key = 'tl:' . implode('|', [$from, $to, $num, substr($dep, 11)]);
+    $key = 'tl2:' . implode('|', [$from, $to, $num, substr($dep, 11)]);
     $cached = $cache->get($key, 7 * 86400);
     if ($cached !== null) {
         ok(['geometry' => $cached, 'cached' => true]);
