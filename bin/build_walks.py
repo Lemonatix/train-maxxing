@@ -115,6 +115,21 @@ for w in ways:
         for n in w['nodes']:
             node_lv[n].add(0.0)
 
+# Ebene der Bahnsteigumrisse - auch der Ringe von Multipolygonen, deren
+# Ebene an der Relation steht. Würzburg Gleis 1: ein Fußweg der
+# Unterführung (level=-1) endet am Ring um die Treppe, die Treppe galt
+# darum an beiden Enden als unten, der Bahnsteig hing an keinem Weg.
+plat_lv = defaultdict(set)
+_weg = {w['id']: w for w in ways}
+for e in d['elements']:
+    t = e.get('tags', {})
+    if kind_of(t) != 'platform' or not lv_list(t) or len(lv_list(t)) != 1:
+        continue
+    ns = e.get('nodes', []) if e['type'] == 'way' else [
+        n for m in e.get('members', []) if m['type'] == 'way' and m['ref'] in _weg for n in _weg[m['ref']]['nodes']]
+    for n in ns:
+        plat_lv[n].add(lv_list(t)[0])
+
 edges = []      # (a, b, kind, via, osmid)
 conveying = {}  # (a, b) -> forward|backward
 def key(n, lv):
@@ -135,13 +150,22 @@ for w in ways:
         andere = (node_lv.get(ns[0], set()) | node_lv.get(ns[-1], set())) - set(lv)
         if len(andere) == 1:
             lv = sorted(set(lv) | andere)
-    if k in ('steps', 'escalator') and len(lv) >= 2:
+    # RAMPE: ein Fußweg über zwei Ebenen (level=-1;0) verbindet sie wie
+    # eine Treppe - in Würzburg der einzige Weg in die alte Unterführung
+    # zu Gleis 1.
+    if k in ('steps', 'escalator', 'walk') and len(lv) >= 2:
         # Ende oben/unten über die anschließenden Wege.
         a, b = ns[0], ns[-1]
         la = node_lv.get(a, set()) & set(lv)
         lb = node_lv.get(b, set()) & set(lv)
         hi, lo = max(lv), min(lv)
-        if la and lb and la != lb:
+        pa = plat_lv.get(a, set()) & set(lv)
+        pb = plat_lv.get(b, set()) & set(lv)
+        if pa and not pb:
+            ea = max(pa); eb = lo if ea == hi else hi
+        elif pb and not pa:
+            eb = max(pb); ea = lo if eb == hi else hi
+        elif la and lb and la != lb:
             ea, eb = max(la), max(lb)
         elif la:
             ea = max(la); eb = lo if ea == hi else hi
@@ -179,7 +203,7 @@ for a, b, *_ in edges:
 
 def tracks_of(t):
     ref = t.get('local_ref') or t.get('ref') or ''
-    return [x.strip() for x in ref.replace(',', ';').split(';') if x.strip()]
+    return [x.strip() for x in ref.replace(',', ';').replace('/', ';').split(';') if x.strip()]
 
 tracks = {}
 # Nur Bahnsteige der Eisenbahn: Tram- und Bussteige tragen eigene Nummern
@@ -201,7 +225,7 @@ schon = {tuple(tracks_of(w['tags'])) for w in plat_ways}
 for r in d['elements']:
     if r['type'] != 'relation' or not eisenbahn(r.get('tags', {})):
         continue
-    if tuple(tracks_of(r['tags'])) in schon:
+    if tracks_of(r['tags']) and tuple(tracks_of(r['tags'])) in schon:
         continue
     # Auch die INNEREN Ringe: das sind die Aussparungen für Treppen und
     # Aufzüge - genau dort schließen die Wege an. In Spiez hingen die
@@ -227,9 +251,32 @@ if VON_HAND:
                       for n in weg_nach_id[m['ref']]['nodes']]
                 plat_ways.append({'id': oid, 'tags': {**r.get('tags', {}), '_gleis': g}, 'nodes': kn})
     gesehen = {}
+# BAHNSTEIG OHNE NUMMER (ÖBB: Wien Hbf, Wels, Bregenz): Gleise, die kein
+# Bahnsteig mit ref nennt, gehören zum nächsten Bahnsteig ohne ref - wenn
+# er höchstens 12 m neben dem Gleispunkt liegt.
+if not VON_HAND:
+    genannt = {tr for w in plat_ways for tr in tracks_of(w['tags'])}
+    ohne = [w for w in plat_ways if not tracks_of(w['tags']) and all(n in pos for n in w['nodes'])]
+    def abstand(p, w):
+        kx = math.cos(math.radians(p[0]))
+        best = float('inf')
+        for u, v in zip(w['nodes'], w['nodes'][1:]):
+            ax, ay = (pos[u][1] - p[1]) * 111320 * kx, (pos[u][0] - p[0]) * 111320
+            bx, by = (pos[v][1] - p[1]) * 111320 * kx, (pos[v][0] - p[0]) * 111320
+            dx, dy = bx - ax, by - ay
+            l = dx * dx + dy * dy
+            f = 0 if l == 0 else max(0, min(1, -(ax * dx + ay * dy) / l))
+            best = min(best, math.hypot(ax + f * dx, ay + f * dy))
+        return best
+    for tr, p in st['trackPoints'].items():
+        if tr in genannt or not ohne:
+            continue
+        d_, w = min((abstand(p, w), i) for i, w in enumerate(ohne)), None
+        if d_[0] <= 12:
+            ohne[d_[1]]['tags'] = {**ohne[d_[1]]['tags'], '_gleise': ohne[d_[1]]['tags'].get('_gleise', []) + [tr]}
 for w in plat_ways:
     t = w['tags']
-    trs = [t['_gleis']] if '_gleis' in t else tracks_of(t)
+    trs = [t['_gleis']] if '_gleis' in t else (t.get('_gleise') or tracks_of(t))
     lv = (lv_list(t) or [0.0])[0]
     anschluss = [n for n in w["nodes"] if key(n, lv) in adj_nodes.get(str(n), set())]
     for tr in trs:
