@@ -116,6 +116,7 @@ for w in ways:
             node_lv[n].add(0.0)
 
 edges = []      # (a, b, kind, via, osmid)
+conveying = {}  # (a, b) -> forward|backward
 def key(n, lv):
     return f'{n}@{lv:g}'
 
@@ -150,6 +151,10 @@ for w in ways:
             continue  # nicht angebunden
         via = [pos[n] for n in ns[1:-1]]
         edges.append((key(a, ea), key(b, eb), k, via, w['id']))
+        # Fahrtrichtung der Rolltreppe, relativ zu a -> b (siehe
+        # bin/add_conveying.py und StationWalks::route()).
+        if k == 'escalator' and t.get('conveying') in ('forward', 'backward'):
+            conveying[(key(a, ea), key(b, eb))] = t['conveying']
         continue
     if len(lv) != 1:
         continue
@@ -287,6 +292,12 @@ for start in behalten:
         kind = next((x for x in ('board', 'elevator', 'escalator', 'steps') if x in kinds), 'walk')
         out_edges.append({'a': start, 'b': nxt, 'via': [[round(p[0], 7), round(p[1], 7)] for p in via],
                           'kind': kind, 'reviewed': False})
+for e in out_edges:
+    if e['kind'] == 'escalator':
+        c = conveying.get((e['a'], e['b']))
+        r = conveying.get((e['b'], e['a']))
+        if c or r:
+            e['conveying'] = c or ('backward' if r == 'forward' else 'forward')
 used = {e['a'] for e in out_edges} | {e['b'] for e in out_edges}
 json.dump({'eva': EVA, 'name': NAME,
            'source': '© OpenStreetMap-Mitwirkende (ODbL), von Hand geprüft',
