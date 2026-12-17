@@ -23,7 +23,7 @@
   mit kurzer Begründung.
 - Abfahrten: Knöpfe „Fernverkehr“ und „Nahverkehr“ (alles außer
   Fernverkehr) neben Alle, S-Bahn, Tram …
-- Laufwege beim Umsteigen in Baden (CH), vorerst als Entwurf zur Prüfung.
+- Laufwege beim Umsteigen in Baden (CH).
 
 ### Behoben
 
