@@ -1947,13 +1947,15 @@ async function sequenceInto(body, leg, actions) {
   }
   const wagen = el('div', 'wagen');
   // Der Streckenverlauf für die Fahrtrichtung - wie im Reiter "Karte".
-  if (seq.sectorGeo && !(leg.geometry?.length > 1) && actions?.loadLines) {
+  if (!seq.awayFromZero && seq.sectorGeo && !(leg.geometry?.length > 1) && actions?.loadLines) {
     await actions.loadLines({ legs: [leg] }).catch(() => {});
   }
   const richtung = travelDirection(leg, seq);
+  const woher = seq.awayFromZero
+    ? ' Kopfbahnhof: Der Zug fährt vom Prellbock weg.'
+    : ' Fahrtrichtung aus der Lage der Sektorschilder (OpenStreetMap) und dem Streckenverlauf.';
   wagen.append(renderSequence(`Ab ${leg.from?.name || ''}`.trim() + ' ·', leg, seq, richtung),
-    el('p', 'wagen__source', sequenceSource(seq) + (richtung
-      ? ' Fahrtrichtung aus der Lage der Sektorschilder (OpenStreetMap) und dem Streckenverlauf.' : '')));
+    el('p', 'wagen__source', sequenceSource(seq) + (richtung ? woher : '')));
   body.replaceChildren(wagen);
 }
 
@@ -1971,6 +1973,8 @@ async function sequenceInto(body, leg, actions) {
  * @returns {?'links'|'rechts'}
  */
 export function travelDirection(leg, seq) {
+  // Kopfbahnhof: Meter 0 (links) ist der Prellbock, der Zug fährt nach rechts.
+  if (seq?.awayFromZero) return 'rechts';
   const g = seq?.sectorGeo;
   if (!g?.first || !g?.last || !leg?.from) return null;
   const kx = Math.cos((g.first[0] * Math.PI) / 180);
