@@ -468,12 +468,52 @@ final class StationWalks
         return (string) ($this->data['trackNames'][$track] ?? $track);
     }
 
-    /** Richtung eines Gleises in Grad (exit_sides.json), wo bekannt. */
+    /**
+     * Richtung eines Gleises in Grad: aus exit_sides.json, sonst aus den
+     * Anschlüssen seines Bahnsteigs (die zwei, die am weitesten
+     * auseinanderliegen), sonst die eines anderen Gleises des Bahnhofs.
+     * Ohne Richtung gäbe es keine rechten Winkel - so in Wien Hbf, Villach
+     * und Bregenz, die (noch) nicht in exit_sides.json stehen.
+     */
     private function achse(string $track): ?float
     {
         $s = $this->seiten[$track] ?? null;
-        return is_array($s) && is_numeric($s[0] ?? null) ? (float) $s[0] : null;
+        if (is_array($s) && is_numeric($s[0] ?? null)) {
+            return (float) $s[0];
+        }
+        $g = $this->data['tracks'][$track] ?? null;
+        $pts = [];
+        foreach ($this->data['edges'] as $e) {
+            if (($e['kind'] ?? '') === 'board' && $g !== null && ($e['a'] === $g || $e['b'] === $g)) {
+                $pts[] = $this->data['nodes'][$e['a'] === $g ? $e['b'] : $e['a']];
+            }
+        }
+        $best = 0.0;
+        $grad = null;
+        foreach ($pts as $i => $p) {
+            foreach (array_slice($pts, $i + 1) as $q) {
+                $kx = cos(deg2rad((float) $p[0]));
+                $dx = ((float) $q[1] - (float) $p[1]) * 111320 * $kx;
+                $dy = ((float) $q[0] - (float) $p[0]) * 111320;
+                if (hypot($dx, $dy) > $best) {
+                    $best = hypot($dx, $dy);
+                    $grad = fmod(rad2deg(atan2($dx, $dy)) + 360, 360);
+                }
+            }
+        }
+        if ($grad !== null && $best >= 30) {
+            return $grad;
+        }
+        foreach ($this->seiten as $v) {
+            if (is_array($v) && is_numeric($v[0] ?? null)) {
+                return (float) $v[0];
+            }
+        }
+        return $grad;
     }
+
+    /** Weiter als so weit neben dem Weg läge die Ecke: der Gang bleibt schräg. */
+    public const ECKE_MAX_M = 40.0;
 
     /**
      * RECHTE WINKEL: Ein Weg mit Ecken von 90 Grad liest sich am leichtesten
@@ -485,10 +525,10 @@ final class StationWalks
      *   - fast parallel oder fast quer (bis 25 Grad, höchstens 4 m daneben):
      *     genau parallel bzw. quer;
      *   - sonst über eine Ecke - erst in der bisherigen Richtung weiter,
-     *     dann um 90 Grad -, wenn die Ecke höchstens 8 m neben dem
-     *     ursprünglichen Weg liegt;
-     *   - ein wirklich schräger Gang (Ecke weiter weg) bleibt schräg: lieber
-     *     schräg als quer durch eine Wand.
+     *     dann um 90 Grad. So gut wie immer: erst ein Gang, dessen Ecke
+     *     mehr als ECKE_MAX_M neben dem ursprünglichen Weg läge, bleibt
+     *     schräg (vorher schon ab 8 m - Villach, Zug und Hamburg blieben
+     *     so schräg).
      *
      * Fest bleiben die Enden jedes Stücks: die Ebenenwechsel (Treppen,
      * Rolltreppen, Aufzüge) und Anfang und Ende des Wegs, an denen die
@@ -510,13 +550,39 @@ final class StationWalks
                 continue;
             }
             $stueck = array_slice($punkte, $start, $i - $start);
-            $g = $i === $n && $gradZiel !== null ? $gradZiel : $grad;
+            // Das erste Stück folgt dem Startgleis, das letzte dem Zielgleis.
+            // Dazwischen (Wien Hbf: von der S-Bahn unten, schräg zu den
+            // Fernbahnsteigen, durch die Halle) die Achse, an der die Wege
+            // des Stücks schon am ehesten entlanglaufen.
+            if ($i === $n && $gradZiel !== null) {
+                $g = $gradZiel;
+            } elseif ($start > 0 && $gradZiel !== null && $gradZiel != $grad) {
+                $g = self::schraeg($stueck, $gradZiel) < self::schraeg($stueck, $grad) ? $gradZiel : $grad;
+            } else {
+                $g = $grad;
+            }
             foreach (self::rechtwinkligStueck($stueck, $g) as $p) {
                 $out[] = $p;
             }
             $start = $i;
         }
         return $out;
+    }
+
+    /** Wie schräg ein Stück zur Achse liegt: Meter quer zur nächsten rechtwinkligen Richtung. */
+    private static function schraeg(array $ps, float $grad): float
+    {
+        $w = deg2rad($grad);
+        $summe = 0.0;
+        for ($k = 1; $k < count($ps); $k++) {
+            $kx = cos(deg2rad((float) $ps[$k][0]));
+            $x = ((float) $ps[$k][1] - (float) $ps[$k - 1][1]) * 111320 * $kx;
+            $y = ((float) $ps[$k][0] - (float) $ps[$k - 1][0]) * 111320;
+            $t = abs($x * sin($w) + $y * cos($w));
+            $q = abs($x * cos($w) - $y * sin($w));
+            $summe += min($t, $q);
+        }
+        return $summe;
     }
 
     private static function rechtwinkligStueck(array $ps, float $grad): array
@@ -563,7 +629,7 @@ final class StationWalks
                 // Am Ende ein Rest unter anderthalb Metern: keine Mini-Ecke.
                 $neu[] = $p;
                 $richtung = abs($dt) >= abs($dq) ? 't' : 'q';
-            } elseif (abs($dt) * abs($dq) / hypot($dt, $dq) <= 8) {
+            } elseif (abs($dt) * abs($dq) / hypot($dt, $dq) <= self::ECKE_MAX_M) {
                 $erst = $richtung ?? (abs($dt) >= abs($dq) ? 't' : 'q');
                 $neu[] = $erst === 't' ? [$p[0], $c[1]] : [$c[0], $p[1]];
                 $neu[] = $p;
@@ -586,7 +652,11 @@ final class StationWalks
                 [$a, $b] = [$glatt[$m - 2], $glatt[$m - 1]];
                 $kreuz = ($b[0] - $a[0]) * ($p[1] - $b[1]) - ($b[1] - $a[1]) * ($p[0] - $b[0]);
                 $vor = ($b[0] - $a[0]) * ($p[0] - $b[0]) + ($b[1] - $a[1]) * ($p[1] - $b[1]);
-                if (abs($kreuz) < 0.05 * hypot($b[0] - $a[0], $b[1] - $a[1]) * hypot($p[0] - $b[0], $p[1] - $b[1]) && $vor > 0) {
+                // Auf einer Geraden - weiter (vor > 0) oder als Kehre zurück
+                // (vor < 0, ein Haken hin und wieder her): der mittlere
+                // Punkt fällt weg.
+                $ll = hypot($b[0] - $a[0], $b[1] - $a[1]) * hypot($p[0] - $b[0], $p[1] - $b[1]);
+                if (abs($kreuz) < ($vor > 0 ? 0.05 : 0.35) * $ll) {
                     $glatt[$m - 1] = $p;
                     continue;
                 }
