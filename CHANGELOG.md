@@ -5,10 +5,12 @@
 ### Neu
 
 - Fahrtrichtung in der Wagenreihung: ein Pfeil über dem Zug zeigt, zu
-  welchem Sektor er abfährt. Bestimmt aus der Lage der Sektorschilder in
-  OpenStreetMap und dem Streckenverlauf - deshalb nur an Bahnhöfen, deren
-  Schilder dort erfasst sind (etwa Stuttgart und Mannheim, nicht München
-  oder Berlin).
+  welchem Sektor er abfährt. In Kopfbahnhöfen (München, Stuttgart,
+  Frankfurt, Leipzig, Wiesbaden, Kiel, Hamburg-Altona) steht sie fest - der
+  Zug fährt vom Prellbock weg. Sonst kommt sie aus der Lage der
+  Sektorschilder in OpenStreetMap und dem Streckenverlauf, also nur dort,
+  wo die Schilder erfasst sind (etwa Mannheim, Köln, Hannover, Karlsruhe,
+  nicht Berlin).
 - In den Infos zu einem Zug ein Reiter „Karte“ mit genau der Strecke dieses
   Zuges.
 - „Route auf der Karte“ steht jetzt an jeder Verbindung, nicht erst an der
@@ -34,6 +36,8 @@
 - Laufwege am Bahnsteig: Der Weg vom Zug zur Treppe zählt bei der Wahl des
   Abgangs mit - vorher nahm die Suche mitunter die Treppe am anderen Ende
   des Bahnsteigs (in Berlin Hbf bis zu 490 m kürzer).
+- Nach einer Korrektur an einem fest hinterlegten Bahnhof zeigte die Karte
+  bis zu einer Woche lang die alten Gleispunkte und zog eine Linie dorthin.
 
 ## 1.7.2 (Dezember 2026)
 
