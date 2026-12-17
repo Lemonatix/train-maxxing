@@ -30,6 +30,17 @@
 
 ### Behoben
 
+- „Gl. Gleis 2“: Liefert eine Auskunft das Gleis schon mit Wort (Garching,
+  U6), steht jetzt nur noch „Gl. 2“ da.
+- „Günstiger an einem anderen Tag?“: Statt „ab 44 € – 23 € günstiger“
+  (las sich wie eine Rechnung) steht da „ab 44 €, 23 € weniger als an
+  deinem Reisetag“. Als Grund kommen jetzt auch Feiertage vor: rund um
+  Weihnachten, Ostern oder Pfingsten sind die Sparpreise schneller weg, am
+  Feiertag selbst länger da.
+- Wetter: Die Quelle steht jetzt unter „ⓘ Infos“, dazu warum zwei nahe
+  Halte ein paar Grad auseinanderliegen können (Stadt- gegen
+  Stadtrandstation).
+
 - Die Enden der Züge in der Wagenreihung haben eine abgerundete Spitze
   statt einer Pillenform; der Satz unter der Reihung nennt den Sektor, der
   wirklich links steht (in Stuttgart Hbf ist das G, nicht A).
