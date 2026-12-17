@@ -8,7 +8,7 @@
 
 import { api } from './api.js';
 import { rank, highlights, setFxRates, spliceJourney, bridgeOption, mergeAlternatives, money, convertAmount, displayCurrency } from './scoring.js';
-import { renderResults, renderNotices, renderTripPair, kmLabel, setWalkPace, delayChart, punctualitySwitch } from './render.js';
+import { renderResults, renderNotices, renderTripPair, kmLabel, setWalkPace, delayChart, punctualitySwitch, gleisNr } from './render.js';
 import { RouteMap, setMapTheme, trainLabel, lineKey, nextOnLine, geoErrorText, legGeometryFromRun, TRACKED_JID } from './map.js';
 import { TRAIN_MODELS } from './data/trains.js';
 import { pendingLoads } from './prefetch.js';
@@ -3041,6 +3041,40 @@ function kurzPreis(v) {
 }
 
 /**
+ * Bundesweite Feiertage (und Heiligabend, Silvester) eines Jahres als
+ * 'YYYY-MM-DD' -> Name. Ostern nach der Gaußschen Osterformel.
+ */
+function feiertage(jahr) {
+  const a = jahr % 19, b = Math.floor(jahr / 100), c = jahr % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const monat = Math.floor((h + l - 7 * m + 114) / 31), tag = ((h + l - 7 * m + 114) % 31) + 1;
+  const ostern = Date.UTC(jahr, monat - 1, tag);
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const plus = (n) => iso(ostern + n * 86_400_000);
+  return new Map([
+    [`${jahr}-01-01`, 'Neujahr'], [plus(-2), 'Karfreitag'], [plus(0), 'Ostern'], [plus(1), 'Ostermontag'],
+    [`${jahr}-05-01`, '1. Mai'], [plus(39), 'Christi Himmelfahrt'], [plus(49), 'Pfingsten'], [plus(50), 'Pfingstmontag'],
+    [`${jahr}-10-03`, 'Tag der Deutschen Einheit'], [`${jahr}-12-24`, 'Heiligabend'],
+    [`${jahr}-12-25`, 'Weihnachten'], [`${jahr}-12-26`, 'Weihnachten'], [`${jahr}-12-31`, 'Silvester'],
+  ]);
+}
+
+/** Der Feiertag am Tag selbst bzw. bis zu zwei Tage davor oder danach - oder null. */
+function feiertagAm(t, spanne = 0) {
+  const ms = Date.parse(`${t}T12:00:00Z`);
+  for (let n = 0; n <= spanne; n++) {
+    for (const v of n === 0 ? [0] : [-n, n]) {
+      const tag = new Date(ms + v * 86_400_000).toISOString().slice(0, 10);
+      const name = feiertage(Number(tag.slice(0, 4))).get(tag);
+      if (name) return name;
+    }
+  }
+  return null;
+}
+
+/**
  * EMPFEHLUNG: welcher Tag und wann buchen - je ein Satz mit Begründung.
  *
  * Grundlage sind die Preise oben und die Regeln der DB-Sparpreise: Es sind
@@ -3066,11 +3100,21 @@ function bookingAdvice(tage, ergebnis, reisetag, heute, maxHeute = null) {
   // 1. WELCHER TAG
   if (eigen != null && besterTag !== reisetag && eigen - min >= 2) {
     const ruhig = [2, 3, 4, 6].includes(wd(besterTag));
+    // FEIERTAGE: Davor und danach (Brückentage, Heimfahrten) sind viele
+    // unterwegs, am Feiertag selbst wenige.
+    const amFeiertag = feiertagAm(besterTag);
+    const umFeiertag = feiertagAm(reisetag, 2);
+    // "ab 44 € – 23 € günstiger" las sich wie eine Rechnung (gemeldet):
+    // jetzt in Worten.
     out.push({
-      kurz: `Am ${name(besterTag)} ab ${kurzPreis(min)} – ${kurzPreis(eigen - min)} günstiger.`,
-      warum: ruhig
-        ? 'Dienstag bis Donnerstag und samstags fahren weniger Pendler und Wochenendreisende, deshalb sind dort länger Sparpreise übrig.'
-        : 'An diesem Tag sind auf der Strecke noch mehr günstige Kontingente frei.',
+      kurz: `Am ${name(besterTag)} ab ${kurzPreis(min)}, ${kurzPreis(eigen - min)} weniger als an deinem Reisetag.`,
+      warum: amFeiertag && !feiertagAm(reisetag)
+        ? `Am Feiertag selbst (${amFeiertag}) fahren wenige Leute, deshalb sind dort länger Sparpreise übrig.`
+        : umFeiertag
+          ? `Rund um ${/^(1\.|Tag)/.test(umFeiertag) ? 'den ' : ''}${umFeiertag} sind viele unterwegs, an deinem Reisetag sind die günstigen Kontingente deshalb schneller weg.`
+          : ruhig
+            ? 'Dienstag bis Donnerstag und samstags fahren weniger Pendler und Wochenendreisende, deshalb sind dort länger Sparpreise übrig.'
+            : 'An diesem Tag sind auf der Strecke noch mehr günstige Kontingente frei.',
     });
   } else if (eigen != null && max - min >= 2) {
     out.push({
@@ -3638,7 +3682,7 @@ function renderTrainPanel(panel, head, t) {
     if (s.platform) {
       const pl = document.createElement('span');
       pl.className = 'train-panel__platform';
-      pl.textContent = 'Gl. ' + s.platform;
+      pl.textContent = 'Gl. ' + gleisNr(s.platform);
       li.append(pl);
     }
     if (typeof s.delay === 'number' && s.delay > 0) {
