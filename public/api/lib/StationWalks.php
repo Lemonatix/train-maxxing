@@ -1010,8 +1010,13 @@ final class StationWalks
 
     private function seconds(array $e): float
     {
+        // EINSTEIGEN kostet den halben Gang vom Gleispunkt (Zugmitte) zum
+        // Einstiegspunkt: Man kann an jeder Tür aussteigen, aber der Weg auf
+        // dem Bahnsteig zählt mit. Vorher kostete es nichts - die Suche nahm
+        // gleichgültig den Abgang am anderen Ende des Bahnsteigs (Baden CH:
+        // 280 m Bahnsteig statt der Unterführung gleich nebenan).
         if (($e['kind'] ?? '') === 'board') {
-            return 0.0;
+            return 0.5 * $this->length($e) / self::SPEED;
         }
         $s = $this->length($e) / self::SPEED;
         return $s + (self::LEVEL_CHANGE_S[$e['kind'] ?? 'walk'] ?? 0);
