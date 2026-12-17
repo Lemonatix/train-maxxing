@@ -354,6 +354,10 @@ export function initTrips(root, actions) {
         r.map.setData([{ journey: r.journey }], 0, null);
         r.map.fit();
         r.map.render();
+        // Abschnitte ohne Verlauf (DB) nachladen, wie bei den Verbindungen.
+        Promise.resolve(actions.loadLines?.(r.journey)).then((neu) => {
+          if (neu && huelle.open) r.map.render();
+        }).catch(() => {});
       });
       routen.set(t.key, r);
     }
