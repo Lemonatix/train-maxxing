@@ -9,7 +9,7 @@
  */
 import { trips, arrivalOf, isPast } from './trips.js';
 import { LiveTracker, GRUND_RE } from './live.js';
-import { trainLabel } from './map.js';
+import { trainLabel, RouteMap } from './map.js';
 import { renderJourneyCard } from './render.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
@@ -206,6 +206,9 @@ function dayLabel(iso) {
 export function initTrips(root, actions) {
   const live = new Map(); // key -> {at, delay, cancelled, error}
   const offen = new Set(); // Reisen mit aufgeklapptem Streckenverlauf
+  // "Route auf der Karte" je Reise: Hülle und Karte bleiben über das Neu-
+  // zeichnen erhalten (die Echtzeit zeichnet die Liste immer wieder neu).
+  const routen = new Map(); // key -> {huelle, map, journey}
   // "Vergangen" bleibt offen, wenn die Liste neu gezeichnet wird - etwa nach
   // dem Löschen einer alten Reise. Vorher klappte es dabei jedes Mal zu.
   let vergangenOffen = false;
@@ -324,8 +327,38 @@ export function initTrips(root, actions) {
     if (weg) weg.before(neu); else knoepfe.append(neu);
     if (!knoepfe.parentNode) karte.querySelector('.chain')?.after(knoepfe);
 
+    // ROUTE AUF DER KARTE, wie bei den Verbindungen: zugeklappt, die Karte
+    // wird erst beim Aufklappen gebaut.
+    const vor = karte.querySelector(':scope > .card-actions, :scope > .journey__details');
+    karte.insertBefore(routeKarte(t), vor);
+
     li.append(karte);
     return li;
+  }
+
+  function routeKarte(t) {
+    let r = routen.get(t.key);
+    if (!r) {
+      const huelle = el('details', 'journey__details journey__route');
+      huelle.append(el('summary', null, 'Route auf der Karte'));
+      huelle.addEventListener('click', (e) => e.stopPropagation());
+      r = { huelle, map: null, journey: null };
+      huelle.addEventListener('toggle', () => {
+        if (!huelle.open) return;
+        if (!r.map) {
+          const box = el('div', 'map journey__map');
+          huelle.append(box);
+          r.map = new RouteMap(box);
+        }
+        // Erst offen im Dokument messen - zugeklappt ist die Karte null Pixel breit.
+        r.map.setData([{ journey: r.journey }], 0, null);
+        r.map.fit();
+        r.map.render();
+      });
+      routen.set(t.key, r);
+    }
+    r.journey = t.journey;
+    return r.huelle;
   }
 
   /**
