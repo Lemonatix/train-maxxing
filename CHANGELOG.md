@@ -32,6 +32,8 @@
   Feldkirch, Biel, Thun, Spiez, Brig, Zug und Lugano.
 
 ### Behoben
+- Züge, die in einem Bahnhof Kopf machen (etwa die S 36 in Koblenz CH), endeten
+  auf der Karte vor dem Bahnhof.
 
 - „Gl. Gleis 2“: Liefert eine Auskunft das Gleis schon mit Wort (Garching,
   U6), steht jetzt nur noch „Gl. 2“ da.
