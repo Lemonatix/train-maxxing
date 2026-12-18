@@ -2,6 +2,18 @@
 
 ## Nächste Version
 
+## 1.7.3 (Dezember 2026)
+
+Vom Server und damit auch für ältere Apps: die Laufwege in 17 weiteren
+Bahnhöfen, rechtwinklig gezeichnet und mit Rolltreppen nur in Fahrtrichtung,
+die richtigen Zubringer bei „Kommt vermutlich als …“, die feineren Linien
+langer Strecken und Züge, die im Bahnhof Kopf machen. Mit dem Update kommen
+die Fahrtrichtung in der Wagenreihung, der Reiter „Karte“ beim Zug, „Route
+auf der Karte“ an jeder Verbindung und gemerkten Reise, der zweite
+Zwischenhalt, „Günstiger an einem anderen Tag?“, die Knöpfe Fernverkehr und
+Nahverkehr bei den Abfahrten, „Gl. 2“ statt „Gl. Gleis 2“ und die
+Wetter-Infos.
+
 ### Neu
 
 - Fahrtrichtung in der Wagenreihung: ein Pfeil über dem Zug zeigt, zu
@@ -32,8 +44,6 @@
   Feldkirch, Biel, Thun, Spiez, Brig, Zug und Lugano.
 
 ### Behoben
-- Züge, die in einem Bahnhof Kopf machen (etwa die S 36 in Koblenz CH), endeten
-  auf der Karte vor dem Bahnhof.
 
 - „Gl. Gleis 2“: Liefert eine Auskunft das Gleis schon mit Wort (Garching,
   U6), steht jetzt nur noch „Gl. 2“ da.
@@ -70,6 +80,8 @@
   fallen weg. Gilt jetzt auch an Bahnhöfen ohne bekannte Gleisrichtung.
 - Nach einer Korrektur an einem fest hinterlegten Bahnhof zeigte die Karte
   bis zu einer Woche lang die alten Gleispunkte und zog eine Linie dorthin.
+- Züge, die in einem Bahnhof Kopf machen (etwa die S 36 in Koblenz CH),
+  endeten auf der Karte vor dem Bahnhof.
 
 ## 1.7.2 (Dezember 2026)
 
