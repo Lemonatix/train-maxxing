@@ -1,0 +1,118 @@
+<div class="dl-details">
+          <details open>
+            <summary>What's new in V1.7.3</summary>
+            <div class="dl-details__body">
+              <p><strong>V1.7.3</strong></p>
+              <ul class="dl-changes">
+                <li><strong>Direction of travel in the coach sequence</strong> – an arrow above the train shows which sector it leaves towards; fixed at terminus stations (Munich, Stuttgart, Frankfurt, Leipzig …), elsewhere from the sector signs in OpenStreetMap where they are mapped</li>
+                <li><strong>„Route on the map“ everywhere</strong> – on every connection, not only the one you tapped, and on every saved trip under „Trips“; a new „Map“ tab in the train info shows that train's route</li>
+                <li><strong>More accurate routes</strong> – long lines now follow the tracks as finely as short ones, and connections without a route get it loaded for all results shown, not only the selected one</li>
+                <li><strong>A second via station</strong> – „Via a specific city“ now takes two stops, in that order</li>
+                <li><strong>„Cheaper on another day?“</strong> – the prices of the neighbouring days load by themselves as you scroll, with a short recommendation of when to book and why, now also around public holidays</li>
+                <li><strong>Long-distance and regional buttons</strong> on the departure board, next to All, S-Bahn, Tram …</li>
+                <li><strong>Transfer walks at 17 more stations</strong> – Hamburg Hbf, Würzburg, Bonn, Vienna Hbf and Westbahnhof, St. Pölten, Villach, Klagenfurt, Bregenz, Feldkirch, Baden, Biel, Thun, Spiez, Brig, Zug and Lugano</li>
+                <li><strong>Easier-to-read walking routes</strong> – straight lines with right-angled turns, escalators only in their running direction, and the walk along the platform counts when choosing the stairs (Berlin Hbf: up to 490 m shorter)</li>
+                <li><strong>„Probably arrives as …“</strong> – feeder trains must be the same kind of train: an ICE no longer „arrives as IC 2044“</li>
+                <li><strong>Fixes</strong> – „Pl. Platform 2“ is now „Pl. 2“; „€23 cheaper“ no longer reads like a sum; the weather source moved into „ⓘ Infos“; trains reversing in a station (S 36 at Koblenz CH) no longer end before it on the map; rounded train ends in the coach sequence; class and age as tall as date and time</li>
+              </ul>
+              <p class="dl-changes__more">
+                <a href="https://github.com/Lemonatix/train-maxxing/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Full changelog on GitHub →</a>
+              </p>
+            </div>
+          </details>
+          <details>
+            <summary>Changes in V1.7 – V1.7.2</summary>
+            <div class="dl-details__body">
+              <p><strong>V1.7.2</strong></p>
+              <ul class="dl-changes">
+                <li><strong>Age group in the settings</strong> – DB has its own saver fares for ages 15–26 and 65+. Search, best prices and fares now use the age group you choose</li>
+                <li><strong>Reasons for delays</strong> – if the train run gives no reason, live tracking takes it from the departure board once a train is five minutes late („Delayed staff from previous trip“), also under „Important for your trips“</li>
+                <li><strong>Live map Netherlands</strong> – trains are shown in punctuality colours straight away instead of grey until tapped, from the open OVapi real-time feed</li>
+                <li><strong>Transfers in the station plan</strong> – walking routes first step off the track onto the platform, then run along it, and go around stairs, escalators and lifts instead of through them. The distance now includes the walk along the platforms (Erfurt, platform 4 to 10: 240 m instead of 70 m)</li>
+                <li><strong>Clearer station maps</strong> – on levels above the street the map stays bright, so the platforms are easy to see; in-between levels such as 0.5 count as the nearest whole level</li>
+                <li><strong>Train type per weekday</strong> – the learned train type now applies per day type (Mon–Fri, Sat, Sun) and is learned straight from the coach sequence (ICE 594 as ICE 4 instead of ICE 1)</li>
+                <li><strong>Engineering works in Switzerland</strong> – major works such as Sonceboz–Moutier and Palézieux–Romont now appear in the list</li>
+                <li><strong>U-Bahn platforms in Munich</strong> – also for connections more than three hours ahead</li>
+                <li><strong>Tracking delayed trains</strong> – a train that should already have arrived but is still running can be tracked again</li>
+                <li><strong>Server briefly overloaded</strong> – if the server answers with an error page, the app quietly tries again once</li>
+                <li><strong>Fixes</strong> – the comfort value only appears once, the subscription boxes and the header buttons no longer overlap on phones, the fog symbol shows properly, and „Step-free“ no longer has a wheelchair symbol</li>
+              </ul>
+              <p><strong>V1.7.1</strong></p>
+              <ul class="dl-changes">
+                <li><strong>Choose your currency</strong> – in the settings under „Prices“: euro, Swiss franc or pound. All prices are shown in that currency, converted at the ECB reference rate and marked with „≈“; the original price is in the tooltip. The extra „≈ … CHF“ line under euro prices is gone</li>
+                <li><strong>Open DB connections</strong> – paste a shared link from DB Navigator or bahn.de into „From“ or „To“ and the app searches the same connection (start, destination, day and time)</li>
+                <li><strong>Live map Switzerland and Germany</strong> – S-Bahn and regional trains now show their delay where only the timetable was known before (Swiss real-time feed; in Germany Berlin, Stuttgart, Cologne, Hamburg and more via gtfs.de)</li>
+                <li><strong>Punctuality for Austrian trains</strong> – the delay chart now covers trains in Austria, from ÖBB infrastructure data (weekly, about two weeks old)</li>
+                <li><strong>Platform changes while tracking</strong> – clearly shown at the top of the live window and coloured in the stop list, now also for the arrival platform; they appear under „Important for your trips“ and as a notification, even if the trip isn't saved. „7“ and „7 A-C“ no longer count as a change</li>
+                <li><strong>Same times everywhere</strong> – live times and platforms of the tracked train also go into the connection and the saved trip, which used to keep the state of the search</li>
+                <li><strong>Missing platforms added</strong> – for coupled trains (RJ/RJX, EN), where ÖBB only gives the platform for one part, and for trains passing through Swiss stations (e.g. ICE to Basel SBB)</li>
+                <li><strong>Levels in the station plan</strong> – switching the level with ▲ ▼ shows that level's walkways while the street map fades; transfers name the levels in words („level −4 (4th basement)“)</li>
+                <li><strong>Unified punctuality</strong> – U-Bahn, S-Bahn and tram from MVG get the same per-line estimate as the same line from DB</li>
+                <li><strong>Major works map</strong> – messages about a single train („this train is diverted between Nuremberg and Linz“) no longer appear as works from Nuremberg to Vienna; the map now loads without a search, too</li>
+                <li><strong>Smaller things</strong> – weather as emoji again, also with a moon at night, and rain shown as rain from 50 % (snow when freezing); access notes (lift or escalator out of order) moved to the „Access“ tab under „Info“; „on time“ no longer drops to its own line in the train header on phones</li>
+              </ul>
+              <p><strong>V1.7</strong></p>
+              <ul class="dl-changes">
+                <li><strong>New icon</strong> – a train front coming out of the picture on a track, with headlight beams – in the app, the browser tab, on the home screen and in notifications; a clean outline in the status bar and a larger splash screen</li>
+                <li><strong>Settings</strong> behind the gear at the top: normal/nerd mode, sync by code (formerly at the bottom of „Trips“) with the list of devices using it, and when reminders arrive before departure and getting off</li>
+                <li><strong>„Works out 92 %“</strong> – every connection with a change shows how likely it is that all connections hold and no train is cancelled; a tap shows the parts, e.g. „Change at Augsburg Hbf 83 %“</li>
+                <li><strong>Transfer walks step by step</strong> – below the site plan the route unfolds as a short list („Stairs down → approx. 85 m through the underpass → stairs up to platform 10“), plus whether the exit is at the front or back of the train</li>
+                <li><strong>Step-free</strong> – where the shortest route has stairs, a button shows the route via the lifts, with its own map and steps</li>
+                <li><strong>Better walking routes</strong> – first along the middle of the platform, then across, instead of over the neighbouring track; around stairs on the platform, no more kinks at escalators (e.g. Mannheim 2 → 4, Stuttgart 8 → 4, Cologne, Aschaffenburg, Graz, Duisburg); stairs and escalators fade into the colour of the other level</li>
+                <li><strong>Punctuality over 30 days</strong> – switch between the last week and the last 30 days, with share on time, median and cancellations; also when you tap a train on the live map. Cancelled days get a red ✕, days the train doesn't run a –, gaps in the archive a ?</li>
+                <li><strong>Punctuality for Swiss trains</strong> – daily chart, 30 days and transfer estimate for IC, IR, RE, S-Bahn and more in Switzerland, from opentransportdata.swiss</li>
+                <li><strong>Transfers from real data</strong> – every change shows on how many of the last days it would have worked, not just the tight ones</li>
+                <li><strong>Real-time in Great Britain</strong> – actual and expected times from National Rail, the platform and cancellations with reason, e.g. London Kings Cross – Cambridge; British trains on the live map are coloured by their delay</li>
+                <li><strong>Prices in Great Britain</strong> – National Rail fares under connections with a British part: Anytime, Off-Peak and Super Off-Peak, single and return</li>
+                <li><strong>Next trip at the top</strong> of „Trips“: departure, platform, delay and time left; platform changes also appear on the trip's map</li>
+                <li><strong>„Important for your trips“</strong> now covers all trains of trips in the next twelve hours, not just the first one</li>
+                <li><strong>Exit side in Freiburg (Breisgau)</strong> – „exit left/right“ now also shows there</li>
+                <li><strong>Calmer live map</strong> – buses only appear when zoomed in, no longer between the ICEs</li>
+                <li><strong>Smaller things</strong> – weather icons as drawings instead of emoji (the moon was a white box on some devices), info badges all the same size, the coloured bar of a train starts at departure</li>
+                <li><strong>Fixes</strong> – the U6 at Klinikum Großhadern now has an arrival platform; a stuck delay at the border (RJX 366 at Buchs SG showed +261) is discarded; „Past“ no longer collapses when you delete an old trip there; the 7-day punctuality bars were missing for some trains</li>
+              </ul>
+            </div>
+          </details>
+          <details>
+            <summary>Changes in V1.6 – V1.6.2</summary>
+            <div class="dl-details__body">
+              <p><strong>V1.6.2</strong></p>
+              <ul class="dl-changes">
+                <li><strong>Exit left or right</strong> – at the end of every train ride you see which side the platform is on in the direction of travel, e.g. „Pl. 13 · exit right“, in the connection, in live tracking and in the reminder before a change or arrival; worked out from OpenStreetMap, and left out where the direction isn't certain</li>
+                <li><strong>Arrive earlier when the train binding is lifted</strong> – live tracking looks for routes that arrive at least 5 minutes earlier, first staying on board to the change station and taking another connection there instead of waiting 45 minutes; getting off earlier is only suggested if it saves another 5 minutes. One tap switches to it</li>
+                <li><strong>Important for your trips</strong> – at the top of „Trips“: cancellations, missed or tight changes, platform changes, delays from 5 minutes and disruptions on your own section, with the reason right next to it, e.g. „ICE 517 cancelled – line closure“; a tap jumps to the trip</li>
+                <li><strong>„Board from …“</strong> – if the train is already waiting before departure, live tracking shows from when you can get on</li>
+                <li><strong>Changes to Zurich HB's lower platforms</strong> – platforms 31–34 and 41–44 now have walking routes, e.g. 16 → 31 in 150 m (still being tested)</li>
+                <li><strong>Delay push whenever it changes</strong> – every change of 5 minutes or more, also when the train makes up time (+12, then +6), in the Android app and the web app</li>
+                <li><strong>Departure reminder 15 minutes before</strong> instead of 10 or 5</li>
+                <li><strong>„2 min stop“ next to the new time</strong> – with a delay, the stop time sits level with the delayed time</li>
+                <li><strong>Fix</strong> – a fully booked train showed „level 99“ instead of „fully booked“</li>
+              </ul>
+              <p><strong>V1.6.1</strong></p>
+              <ul class="dl-changes">
+                <li><strong>Punctuality on the live map in Belgium, France and the Netherlands</strong> – trains there are coloured by their delay from SNCB, SNCF and NS instead of grey timetable dots; the train panel shows their real-time stops</li>
+                <li><strong>A more even live map</strong> – zoomed far out it shows long-distance trains, then regional trains and S-Bahn, and buses and trams only up close, so busy bus networks no longer crowd out the trains (e.g. around Innsbruck)</li>
+                <li><strong>Transfer walks in Zurich</strong> – Swiss platforms with sectors („7AB“) now match the station's path network, and both platforms are highlighted again</li>
+                <li><strong>Platform across</strong> – a small arrow in the site plan shows which way to cross, e.g. 2 → 3</li>
+                <li><strong>Clearer site plan colours</strong> – stairs, escalators and lifts in grey and white instead of amber, so the yellow walking route stands out on every level; purple replaced by a muted steel blue</li>
+                <li><strong>Calmer expanding sections</strong> on iPhone and iPad; „bike reservation required“ now only in the train info, not on every IC in the connection</li>
+                <li><strong>Compact saved trips</strong> – no price, fares or „Book at“ in „Trips“ any more (use „Search again“ to buy), and an ✕ to remove instead of „Saved“</li>
+                <li><strong>Fix</strong> – on iPhone a saved trip grew wider than the screen when „Infos“ was opened</li>
+              </ul>
+              <p><strong>V1.6</strong></p>
+              <ul class="dl-changes">
+                <li><strong>Live data in Belgium, France and the Netherlands</strong> – real-time departures, cancellations and platform changes from SNCB, SNCF (TGV, OUIGO, Intercités, TER) and NS; Dutch trains appear on the map at their GPS position</li>
+                <li><strong>Walking routes at about 70 more stations</strong> – paths between platforms from OpenStreetMap, now also in Austria (Graz, Innsbruck, Salzburg, Vienna Meidling, Wörgl) and Switzerland (Basel, Bern, Chur, Lausanne, Lucerne, Olten, St. Gallen, Winterthur, Zurich Airport and Oerlikon and more)</li>
+                <li><strong>Walking routes with direction</strong> – a solid line with arrows towards your next platform, all lines the same width</li>
+                <li><strong>Brighter map in dark mode</strong> – streets and tracks are easier to make out, especially on tablets</li>
+                <li><strong>Platforms in Switzerland</strong> – German trains now show their platform at Swiss stations too (e.g. the IC Schaffhausen–Stuttgart at Schaffhausen), taken from the SBB departure board</li>
+              </ul>
+              <p class="dl-changes__more">
+                <a href="https://github.com/Lemonatix/train-maxxing/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Full changelog on GitHub →</a>
+              </p>
+            </div>
+          </details>
+        </div>
+      </article>
+    </section>
+  </main>
