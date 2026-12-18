@@ -1647,7 +1647,7 @@ final class OebbHafas
      * Abstandsprüfung zu fangen. Ein echter Zug fährt eine Strecke nicht
      * zweimal. AUSNAHME Kopfbahnhof: Dort fährt er tatsächlich hinein und
      * auf demselben Gleis wieder hinaus. Deshalb gilt das Ergebnis nur, wenn
-     * danach jeder Halt höchstens 1,5 km von der Linie entfernt liegt -
+     * danach jeder Halt höchstens 300 m von der Linie entfernt liegt -
      * sonst bleibt der Linienzug, wie er war.
      *
      * @param array<int,array{0:float,1:float}> $points
@@ -1684,7 +1684,12 @@ final class OebbHafas
         foreach ($stops as $h) {
             $nah = false;
             for ($i = 1, $n = count($ohne); $i < $n && !$nah; $i++) {
-                $nah = self::segmentMeters($h, $ohne[$i - 1], $ohne[$i]) <= 1500;
+                // 300 m, nicht 1,5 km: Die Halte sind Stützpunkte der Linie
+                // (thin()), liegen also auf ihr. Mit 1,5 km fiel in Koblenz
+                // (CH) die Einfahrt weg - die S 36 aus Waldshut fährt dort
+                // hinein und auf demselben Gleis wieder hinaus, der Halt lag
+                // 650 m neben dem Rest und galt als "nah genug".
+                $nah = self::segmentMeters($h, $ohne[$i - 1], $ohne[$i]) <= 300;
             }
             if (!$nah && count($ohne) > 1) {
                 return $points;
