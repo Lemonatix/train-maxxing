@@ -1943,5 +1943,13 @@ pruefe('DB-Link: Start, Ziel über zwei Abschnitte, Abfahrt des ersten Zuges',
     ['8000105', '8000261', 'München Hbf', '2026-12-20', '08:57']);
 pruefe('DB-Link: ohne Orte im ctxRecon nichts', DbVendo::parseShared(['hinfahrtRecon' => '¶HKI¶¶KC¶']), null);
 
+// S 36 Waldshut - Bad Zurzach macht in Koblenz (CH) Kopf: hinein und auf
+// demselben Gleis wieder hinaus. Der Halt lag 650 m neben dem Rest - mit
+// 1,5 km Toleranz fiel die Einfahrt weg und die Linie endete davor.
+$koblenz = [[47.61406, 8.22705], [47.60889, 8.23479], [47.60562, 8.23164], [47.6049, 8.23051], [47.60181, 8.22794],
+    [47.6003, 8.22722], [47.60181, 8.22794], [47.6049, 8.23051], [47.60562, 8.23164], [47.60942, 8.24013], [47.61131, 8.24452]];
+pruefe('Kopfmachen in Koblenz (CH): Einfahrt bleibt', in_array([47.6003, 8.22722],
+    OebbHafas::cleanLine($koblenz, [[47.61406, 8.22705], [47.600337, 8.227054], [47.609389, 8.24016]]), true), true);
+
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
