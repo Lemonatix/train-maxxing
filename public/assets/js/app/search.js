@@ -408,18 +408,9 @@ export function draw() {
   scheduleLiveTrains();
   ensureFallbacks();
   loadWalks(ranked[state.selectedIndex]?.journey);
-  // Erst die gewählte, dann die übrigen sichtbaren der Reihe nach: auf der
-  // großen Karte waren sonst nur die gewählten Routen genau, die anderen
-  // gerade Striche zwischen den Halten. Nacheinander, nicht alle auf
-  // einmal - der Server fragt dafür die ÖBB (und merkt es sich eine Woche).
-  const sichtbar = ranked.slice(0, state.visible).map((e) => e.journey);
-  (async () => {
-    await loadLines(ranked[state.selectedIndex]?.journey);
-    for (const j of sichtbar) {
-      if (state.ranked !== ranked) return;   // inzwischen neu gesucht
-      await loadLines(j);
-    }
-  })().catch(() => {});
+  // Alle sichtbaren in einer Anfrage: auf der großen Karte waren sonst nur
+  // die gewählten Routen genau, die anderen gerade Striche zwischen den Halten.
+  loadLines(ranked.slice(0, state.visible).map((e) => e.journey)).catch(() => {});
   // Die Liste ist neu gebaut, die Vorschau hing an der alten Karte.
   if (previewJourney) {
     const i = ranked.findIndex((e) => e.journey === previewJourney);
@@ -486,58 +477,79 @@ export async function loadWalks(journey) {
  *
  * Treffer, die nur die DB kennt, und Verbindungen aus einem geteilten Link
  * kommen ohne Linie; die Karte zog dann Geraden zwischen den Halten - bei
- * München-Augsburg im ICE ohne Halt dazwischen ein einziger Strich. Der
- * Zuglauf von HAFAS bringt den Verlauf mit, siehe legGeometryFromRun().
+ * München-Augsburg im ICE ohne Halt dazwischen ein einziger Strich.
+ *
+ * EIN WEG, EINE ANFRAGE (v2.0): Alle Abschnitte mit Zugnummer zwischen zwei
+ * Bahnhöfen gehen zusammen an action=lines; der Server sucht denselben Zug
+ * bei der ÖBB, für alle gleichzeitig, und merkt sich das eine Woche. Nur was
+ * so nicht zu finden ist und eine jid hat, holt danach noch seinen Zuglauf
+ * (legGeometryFromRun). U-Bahn, Tram und Bus haben keine Nummer im Sinne der
+ * ÖBB und bleiben bei den Geraden.
+ *
+ * @param {object|object[]} journeys eine Verbindung oder mehrere
+ * @returns {Promise<boolean>} ob sich ein Verlauf geändert hat
  */
-export async function loadLines(journey) {
-  if (!journey) return false;
-  // OHNE JID: Verbindungen ab einer Adresse in München kommen von der DB,
-  // und die liefert keine Linie. Für Züge zwischen zwei Bahnhöfen mit
-  // Zugnummer sucht der Server denselben Zug bei der ÖBB (trainline).
-  // U-Bahn, Tram und Bus haben keine Nummer im Sinne der ÖBB.
-  const perNummer = (l) => !l.jid && /^\d{1,6}$/.test(l.trainNumber || '')
+export async function loadLines(journeys) {
+  const liste = (Array.isArray(journeys) ? journeys : [journeys]).filter(Boolean);
+  const perNummer = (l) => /^\d{1,6}$/.test(l.trainNumber || '')
     && /^\d{7}$/.test(l.from?.id || '') && /^\d{7}$/.test(l.to?.id || '') && l.departure;
-  const offen = (journey.legs || []).filter((l) => l.mode === 'train' && (l.jid || perNummer(l))
-    && !(l.geometry?.length > 1) && !l.lineTried);
+  const offen = liste.flatMap((j) => j.legs || []).filter((l) => l.mode === 'train'
+    && (l.jid || perNummer(l)) && !(l.geometry?.length > 1) && !l.lineTried);
   if (offen.length === 0) return false;
+  offen.forEach((l) => { l.lineTried = true; });
 
+  // Derselbe Zug kommt in mehreren Treffern vor: einmal fragen, allen geben.
+  const schluessel = (l) => `${l.from.id}|${l.to.id}|${l.trainNumber}|${l.departure}`;
+  const gruppen = new Map();
+  for (const l of offen.filter(perNummer)) {
+    const k = schluessel(l);
+    if (!gruppen.has(k)) gruppen.set(k, []);
+    gruppen.get(k).push(l);
+  }
   let geaendert = false;
-  await Promise.all(offen.slice(0, 6).map(async (leg) => {
-    leg.lineTried = true;
+  const keys = [...gruppen.keys()];
+  for (let i = 0; i < keys.length; i += 24) {
+    const teil = keys.slice(i, i + 24);
     try {
-      const perZugnummer = async () => {
-        const res = await api.trainLine({ from: leg.from.id, to: leg.to.id, num: leg.trainNumber, dep: leg.departure });
-        if (!(res.geometry?.length > 1)) return;
-        leg.geometry = res.geometry;
+      const res = await api.lines(teil.map((k) => {
+        const l = gruppen.get(k)[0];
+        return { from: l.from.id, to: l.to.id, num: l.trainNumber, dep: l.departure };
+      }));
+      teil.forEach((k, n) => {
+        const linie = res.lines?.[n];
+        if (!(linie?.length > 1)) return;
+        for (const l of gruppen.get(k)) l.geometry = linie;
         geaendert = true;
-      };
-      if (!leg.jid) {
-        await perZugnummer();
-        return;
-      }
-      const res = await api.trainDetails(leg.jid);
-      const linie = legGeometryFromRun(leg, res.train);
+      });
+    } catch {
+      // Dann versucht es unten der Zuglauf, sonst bleiben die Geraden.
+    }
+  }
+
+  // Übrig: ohne Treffer bei der ÖBB, aber mit jid - der Zuglauf bringt den
+  // Verlauf vielleicht mit (geteilte Links, gemerkte Reisen).
+  await Promise.all(offen.filter((l) => l.jid && !(l.geometry?.length > 1)).slice(0, 6).map(async (leg) => {
+    try {
+      const linie = legGeometryFromRun(leg, (await api.trainDetails(leg.jid)).train);
       if (linie) {
         leg.geometry = linie;
         geaendert = true;
-        return;
       }
-      // DER ZUGLAUF DER DB HAT KEINEN VERLAUF: Treffer von der DB (auch die
-      // Schweizer Abschnitte darin) blieben deshalb gerade Striche zwischen
-      // den Halten. Dann denselben Zug per Nummer bei der ÖBB suchen.
-      if (perNummer({ ...leg, jid: '' })) await perZugnummer();
     } catch {
       // Dann bleibt es bei den Geraden zwischen den Halten.
     }
   }));
+
   if (geaendert) {
     map.render();
     routePreview?.render();
     // Mit dem Streckenverlauf stimmt auch die Kilometerzahl an der Karte.
-    const index = state.ranked.findIndex((e) => e.journey === journey);
-    const alt = $('#results-list')?.querySelector(`.journey[data-index="${index}"] .journey__km`);
-    const neu = kmLabel(journey);
-    if (alt && neu) alt.replaceWith(neu);
+    for (const journey of liste) {
+      const index = state.ranked.findIndex((e) => e.journey === journey);
+      const alt = $('#results-list')?.querySelector(`.journey[data-index="${index}"] .journey__km`);
+      const neu = kmLabel(journey);
+      if (alt && neu) alt.replaceWith(neu);
+    }
   }
   return geaendert;
 }
