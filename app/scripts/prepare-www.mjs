@@ -76,9 +76,14 @@ if (i < 0) {
 const gradle = await readFile(path.join(appDir, 'android', 'app', 'build.gradle'), 'utf8').catch(() => '');
 const version = gradle.match(/versionName\s+"([^"]+)"/)?.[1] || '';
 const build = Number(gradle.match(/versionCode\s+(\d+)/)?.[1] || 0);
-const kennung = `<script>window.TRAIN_MAXXING_APP = ${JSON.stringify({ site: siteUrl, version, build })};`
+// Version der Oberfläche: aus app.json (web.version), sonst die der APK.
+// Mit ihr vergleicht der Updater (public/assets/js/update.js), ob es eine
+// neuere Oberfläche gibt.
+const appJson = JSON.parse(await readFile(path.resolve(appDir, '..', 'public', 'api', 'data', 'app.json'), 'utf8').catch(() => '{}'));
+const webVersion = String(appJson.web?.version || version);
+const kennung = `<script>window.TRAIN_MAXXING_APP = ${JSON.stringify({ site: siteUrl, version, build, webVersion })};`
   + "document.documentElement.classList.add('in-app');</script>\n  ";
 html = html.slice(0, i) + kennung + html.slice(i);
 await writeFile(indexPfad, html);
 
-console.log(`www/ erzeugt aus public/ - Daten von ${siteUrl}api/, App ${version} (Build ${build})`);
+console.log(`www/ erzeugt aus public/ - Daten von ${siteUrl}api/, App ${version} (Build ${build}), Oberfläche ${webVersion}`);
