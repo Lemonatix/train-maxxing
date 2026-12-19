@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v83';
+const VERSION = 'train-maxxing-v84';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -111,7 +111,7 @@ const SHELL_FILES = [
  */
 const CACHED_ACTIONS = new Set([
   'journeys', 'traindetails', 'departures', 'locations', 'catalogue',
-  'platforms', 'works', 'offers', 'fxrate', 'disruptions', 'nextconnection', 'localroute', 'trainline',
+  'platforms', 'works', 'offers', 'fxrate', 'disruptions', 'nextconnection', 'localroute', 'trainline', 'lines',
   // Eine geteilte Fahrt soll sich auch im Funkloch wieder öffnen lassen.
   'shared',
   // Fußwege ändern sich nicht - der von vorhin taugt auch offline.
