@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v81';
+const VERSION = 'train-maxxing-v82';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -56,10 +56,39 @@ const SHELL_FILES = [
   'assets/js/favorites.js',
   'assets/js/inbound.js',
   'assets/js/live.js',
+  'assets/js/live/journeyState.js',
+  'assets/js/live/liveTracker.js',
+  'assets/js/live/notify.js',
+  'assets/js/live/options.js',
+  'assets/js/live/position.js',
+  'assets/js/live/sources.js',
+  'assets/js/live/util.js',
+  'assets/js/live/view.js',
   'assets/js/map.js',
+  'assets/js/map/gestures.js',
+  'assets/js/map/layers.js',
+  'assets/js/map/liveLayer.js',
+  'assets/js/map/location.js',
+  'assets/js/map/routeMap.js',
+  'assets/js/map/station.js',
+  'assets/js/map/util.js',
+  'assets/js/map/worksLayer.js',
   'assets/js/mvgTicker.js',
   'assets/js/prefetch.js',
   'assets/js/render.js',
+  'assets/js/render/card.js',
+  'assets/js/render/fares.js',
+  'assets/js/render/legs.js',
+  'assets/js/render/platform.js',
+  'assets/js/render/punctuality.js',
+  'assets/js/render/results.js',
+  'assets/js/render/sequence.js',
+  'assets/js/render/stops.js',
+  'assets/js/render/trainInfo.js',
+  'assets/js/render/transfers.js',
+  'assets/js/render/util.js',
+  'assets/js/render/walk.js',
+  'assets/js/render/weather.js',
   'assets/js/scoring.js',
   'assets/js/trips.js',
   'assets/js/tripsView.js',
