@@ -182,6 +182,65 @@ final class CityTrips
     }
 
     /**
+     * Eine zweite Quelle ERGÄNZT die erste, statt mit ihr zu konkurrieren.
+     *
+     * Für Zürich: DB und opendata.ch kennen dieselbe Tram 11 um 9:00. Die der
+     * DB behält ihren Preis und ihre Kennung, bekommt aber die Prognose von
+     * opendata.ch - die DB hat für Schweizer Trams keine. Was nur die zweite
+     * Quelle kennt (Bellevue -> Stadelhofen fand weder HAFAS noch die DB),
+     * kommt dazu. Gleich heißt wie in merge(): dieselben Züge, siehe
+     * sameTrainsKey().
+     *
+     * Übernommen wird nur, was der ersten fehlt - eine Prognose der DB
+     * überschreibt opendata.ch nicht.
+     */
+    public static function complement(array $primary, array $secondary): array
+    {
+        $zweite = [];
+        foreach ($secondary as $j) {
+            $zweite[self::sameTrainsKey($j)] ??= $j;
+        }
+        foreach ($primary as $pi => $j) {
+            $k = self::sameTrainsKey($j);
+            if (!isset($zweite[$k])) {
+                continue;
+            }
+            $quelle = array_values(array_filter(
+                $zweite[$k]['legs'] ?? [],
+                static fn($l) => ($l['mode'] ?? '') === 'train'
+            ));
+            $n = 0;
+            foreach ($j['legs'] ?? [] as $li => $l) {
+                if (($l['mode'] ?? '') !== 'train') {
+                    continue;
+                }
+                $q = $quelle[$n++] ?? null;
+                if ($q === null) {
+                    break;
+                }
+                foreach (['departureReal', 'arrivalReal'] as $f) {
+                    if (($l[$f] ?? null) === null && ($q[$f] ?? null) !== null) {
+                        $primary[$pi]['legs'][$li][$f] = $q[$f];
+                    }
+                }
+                foreach (['from', 'to'] as $e) {
+                    if (($l[$e]['platform'] ?? null) === null && ($q[$e]['platform'] ?? null) !== null) {
+                        $primary[$pi]['legs'][$li][$e]['platform'] = $q[$e]['platform'];
+                    }
+                }
+            }
+            $enden = self::realEnds($primary[$pi]);
+            if ($enden !== null) {
+                [$primary[$pi]['departureReal'], $primary[$pi]['arrivalReal']] = $enden;
+            }
+            unset($zweite[$k]);
+        }
+        $out = array_merge($primary, array_values($zweite));
+        usort($out, static fn($a, $b) => strcmp((string) ($a['departure'] ?? ''), (string) ($b['departure'] ?? '')));
+        return $out;
+    }
+
+    /**
      * Gleiche Halte gleich schreiben. Die DB nennt U-Bahn-Halte "Hauptbahnhof,
      * München" und kennt kein Gleis, die MVG schreibt "München Hbf" mit
      * Gleis 1. Stehen beide in derselben Liste, sah dieselbe Fahrt zweimal

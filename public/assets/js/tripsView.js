@@ -10,6 +10,7 @@
 import { trips, arrivalOf, isPast } from './trips.js';
 import { LiveTracker, GRUND_RE } from './live.js';
 import { trainLabel, RouteMap } from './map.js';
+import { journeyToIcs, icsFileName, downloadIcs } from './ics.js';
 import { renderJourneyCard } from './render.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
@@ -322,9 +323,27 @@ export function initTrips(root, actions) {
     neu.type = 'button';
     neu.title = 'Dieselbe Strecke zur selben Zeit suchen - mit aktuellen Preisen und Alternativen.';
     neu.addEventListener('click', (e) => { e.stopPropagation(); actions.search(t); });
-    // Das ✕ bleibt ganz rechts (margin-left: auto), "Neu suchen" davor.
+
+    // In den Kalender - nur für Reisen, die noch kommen. Eine vergangene
+    // Reise nachträglich einzutragen braucht niemand.
+    const kalender = vorbei ? null : el('button', 'live-btn', 'In den Kalender');
+    if (kalender) {
+      kalender.type = 'button';
+      kalender.title = 'Als Termin speichern (.ics) - mit Zügen, Umstiegen und Gleisen.';
+      kalender.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // Fahrplanzeiten, nicht die Ist-Zeiten von eben: der Termin soll
+        // stehen, was gebucht ist; die Lage zeigt die App.
+        const text = journeyToIcs(t.journey, { uid: `${t.key}@train-maxxing`, label: trainLabel });
+        if (text) downloadIcs(icsFileName(t.journey), text);
+      });
+    }
+
+    // Das ✕ bleibt ganz rechts (margin-left: auto), die Knöpfe davor.
     const weg = knoepfe.querySelector('.trip__remove');
-    if (weg) weg.before(neu); else knoepfe.append(neu);
+    for (const b of [kalender, neu].filter(Boolean)) {
+      if (weg) weg.before(b); else knoepfe.append(b);
+    }
     if (!knoepfe.parentNode) karte.querySelector('.chain')?.after(knoepfe);
 
     // ROUTE AUF DER KARTE, wie bei den Verbindungen: zugeklappt, die Karte

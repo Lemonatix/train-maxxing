@@ -2,6 +2,32 @@
 
 ## Nächste Version
 
+- **Gemerkte Reisen in den Kalender**: „In den Kalender" an jeder
+  kommenden Reise lädt eine `.ics`-Datei — Abfahrt bis Ankunft als ein
+  Termin, Gleis im Ort, jeder Zug mit Gleisen in der Beschreibung. Geht ohne
+  Server und offline (`ics.js`).
+- **Schweizer Adressen auch ohne DB**: Fällt die DB aus, schlug die ÖBB für
+  „Dorfstrasse 5 Wädenswil" Going am Wilden Kaiser vor. Dann fragt die
+  Ortssuche transport.opendata.ch, mit dem Ort nach vorn gestellt
+  („Zürich, Bahnhofstrasse 1" — nur so findet die Schnittstelle die Adresse
+  exakt). Bei erreichbarer DB keine einzige zusätzliche Anfrage.
+- **Zürcher Stadtfahrten mit Prognose**: Die DB kennt die Zürcher Trams,
+  aber ohne jede Prognose, und Bellevue → Stadelhofen fand weder sie noch
+  HAFAS. Liegen Start und Ziel als Schweizer Halte höchstens 30 km
+  auseinander, fragt die Suche zusätzlich transport.opendata.ch: gleiche
+  Fahrten behalten Preis und Kennung der DB und bekommen Prognose und Kante
+  dazu, fehlende kommen hinzu (`CityTrips::complement()`). Eine Minute
+  gemerkt; Zürich – Bern und alles mit Adresse fragen dort nicht.
+- **Kein „Durch Abo gedeckt" mehr ohne Abo**: Eine Fahrt unter einem halben
+  Kilometer (eine Haltestelle Tram) kostete 0 € und galt als gedeckt. Jetzt
+  gilt der Mindestpreis; mit GA bleibt sie frei.
+- README „Bekannte Grenzen" neu geprüft: Schweizer Adressen findet die DB
+  längst selbst, Halbtax und reine Schweizer Strecken haben mit
+  OJP-Fare-Schlüssel den Preis der SBB, und eine geöffnete U-Bahn zeigt ihre
+  Verspätung. Stadtfahrten gibt es nicht nur in München, sondern überall,
+  wo die DB den Nahverkehr kennt — Freiburg etwa samt Echtzeit und
+  Live-Verfolgung.
+
 ## 1.7.3 (Dezember 2026)
 
 Vom Server und damit auch für ältere Apps: die Laufwege in 17 weiteren
