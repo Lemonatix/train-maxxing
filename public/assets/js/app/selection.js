@@ -1,0 +1,171 @@
+/**
+ * Auswahl einer Verbindung und die kleine Routenkarte darin.
+ *
+ * Teil der Startseite, aufgeteilt aus app.js (v2.0). Die Funktionen sind
+ * dieselben wie vorher; was mehrere Teile brauchen, wird importiert.
+ */
+import { RouteMap } from '../map.js';
+import { $, PAGE_SIZE, map, state } from './state.js';
+import { draw, loadLines, loadWalks } from './search.js';
+import { drawTripTabs } from './controls.js';
+import { showLiveMap } from './livemap.js';
+
+/** Die kleine Karte in der gewählten Verbindung, siehe showRoutePreview(). */
+export let routePreview = null;
+/** Für welche Verbindung sie gerade steht - überlebt das Neuzeichnen der Liste. */
+export let previewJourney = null;
+
+/** Auswahl wechseln - egal ob per Klick auf Karte oder Liste. */
+export function select(index) {
+  // Dieselbe noch einmal: nichts umzuschalten, aber der Ausschnitt soll
+  // trotzdem zu ihr zurückfinden - man hat inzwischen vielleicht
+  // weggeschoben.
+  if (index === state.selectedIndex) {
+    map.focusJourney(index);
+    showRoutePreview(index);
+    return;
+  }
+  state.selectedIndex = index;
+  // Auswahl per Karte oder geteiltem Link kann hinter dem Ausklapppunkt
+  // liegen - dann klappen wir so weit auf, dass die Karte sichtbar wird.
+  if (index >= state.visible) {
+    state.visible = Math.min(
+      Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE,
+      state.ranked.length
+    );
+    draw();
+  } else {
+    // NUR DIE AUSWAHL UMSCHALTEN. An der Karte einer Verbindung hängt von
+    // der Auswahl nur die Hervorhebung - die ganze Liste dafür neu zu bauen,
+    // kostete auf schwächeren Telefonen bei jedem Antippen spürbar Zeit.
+    for (const c of $('#results-list').querySelectorAll('.journey[data-index]')) {
+      c.classList.toggle('is-selected', Number(c.dataset.index) === index);
+    }
+    map.setData(state.ranked.slice(0, state.visible), state.selectedIndex, select);
+    loadWalks(state.ranked[index]?.journey);
+    loadLines(state.ranked[index]?.journey);
+    drawTripTabs();
+  }
+
+  // Auf die gewählte Route zoomen. Der Ausschnitt über allen Treffern zeigt
+  // sie als eine Linie unter vielen; gewählt hat man sie, um sie anzusehen.
+  map.focusJourney(index);
+  showRoutePreview(index);
+
+  const card = $('#results-list').querySelector(`.journey[data-index="${index}"]`);
+  if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/**
+ * Die Route der gewählten Verbindung gleich in ihrer Karte zeigen.
+ *
+ * Seit die große Karte im eigenen Tab liegt, schaltete ein Tipp auf eine
+ * Verbindung nur die Hervorhebung dort um - zu sehen war davon nichts, bis
+ * man den Tab wechselte. Jetzt klappt in der Verbindung eine kleine Karte
+ * mit genau dieser Route auf. Es gibt nur eine: sie wandert mit der Auswahl.
+ */
+export function showRoutePreview(index) {
+  const entry = state.ranked[index];
+  const card = $('#results-list')?.querySelector(`.journey[data-index="${index}"]`);
+  if (!entry || !card) return;
+
+  if (!routePreview) {
+    // AUSKLAPPBAR, wie der Streckenverlauf darunter. Wer sie zuklappt, will
+    // sie auch bei der nächsten Verbindung nicht offen sehen - der Zustand
+    // gilt für alle und übersteht ein Neuladen.
+    const huelle = document.createElement('details');
+    huelle.className = 'journey__details journey__route';
+    huelle.open = readPreviewOpen();
+    huelle.append(Object.assign(document.createElement('summary'), { textContent: 'Route auf der Karte' }));
+    // Ziehen und Tippen auf der Karte soll nicht die Verbindung neu wählen.
+    huelle.addEventListener('click', (e) => e.stopPropagation());
+
+    const box = document.createElement('div');
+    box.className = 'map journey__map';
+    const gross = document.createElement('button');
+    gross.type = 'button';
+    gross.className = 'journey__map-open';
+    gross.textContent = 'Auf der großen Karte zeigen ›';
+    gross.addEventListener('click', () => showLiveMap());
+    huelle.append(box, gross);
+
+    routePreview = new RouteMap(box);
+    routePreview.huelle = huelle;
+    huelle.addEventListener('toggle', () => {
+      writePreviewOpen(huelle.open);
+      // Zugeklappt ist die Karte null Pixel breit - erst offen passt der
+      // Ausschnitt.
+      if (huelle.open && previewJourney) {
+        routePreview.fit();
+        routePreview.render();
+      }
+    });
+  }
+
+  const huelle = routePreview.huelle;
+  const neu = previewJourney !== entry.journey || !card.contains(huelle);
+  if (!card.contains(huelle)) {
+    const vor = card.querySelector(':scope > .card-actions, :scope > .journey__details');
+    card.insertBefore(huelle, vor);
+  }
+  previewJourney = entry.journey;
+  // Erst im Dokument messen - außerhalb ist die Karte null Pixel groß.
+  routePreview.setData([entry], 0, null);
+  if (neu && huelle.open) {
+    routePreview.fit();
+    routePreview.render();
+  }
+  addRouteStubs();
+}
+
+export function hideRoutePreview() {
+  previewJourney = null;
+  routePreview?.huelle.remove();
+  addRouteStubs();
+}
+
+/**
+ * "ROUTE AUF DER KARTE" AN JEDER VERBINDUNG, nicht erst an der gewählten.
+ *
+ * Die Karte selbst gibt es nur einmal (sie wandert mit der Auswahl). Die
+ * übrigen Verbindungen bekamen deshalb gar keinen Eintrag - dass es die
+ * Karte gibt, sah man erst nach dem Antippen einer Verbindung. Jetzt steht
+ * an jeder ein zugeklappter Eintrag; ein Tipp wählt die Verbindung und
+ * klappt ihre Karte auf.
+ */
+export function addRouteStubs() {
+  const liste = $('#results-list');
+  if (!liste) return;
+  for (const card of liste.querySelectorAll('.journey[data-index]')) {
+    const echt = routePreview?.huelle && card.contains(routePreview.huelle);
+    const stub = card.querySelector(':scope > .journey__route--stub');
+    if (echt) {
+      stub?.remove();
+      continue;
+    }
+    if (stub) continue;
+    const d = document.createElement('details');
+    d.className = 'journey__details journey__route journey__route--stub';
+    d.append(Object.assign(document.createElement('summary'), { textContent: 'Route auf der Karte' }));
+    d.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      writePreviewOpen(true);
+      if (routePreview?.huelle) routePreview.huelle.open = true;
+      select(Number(card.dataset.index));
+    });
+    const vor = card.querySelector(':scope > .card-actions, :scope > .journey__details');
+    card.insertBefore(d, vor);
+  }
+}
+
+export const PREVIEW_OPEN_KEY = 'train-maxxing:route-preview';
+
+/** Ist die Routenkarte aufgeklappt? Ohne gespeicherte Wahl: ja. */
+export function readPreviewOpen() {
+  try { return localStorage.getItem(PREVIEW_OPEN_KEY) !== 'closed'; } catch { return true; }
+}
+
+export function writePreviewOpen(open) {
+  try { localStorage.setItem(PREVIEW_OPEN_KEY, open ? 'open' : 'closed'); } catch { /* dann nur bis zum Neuladen */ }
+}
