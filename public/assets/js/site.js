@@ -33,4 +33,10 @@ export function siteUrl(path = '') {
 }
 
 /** Version und Build-Nummer der App (aus build.gradle), im Browser null. */
-export const APP_VERSION = IN_APP ? { version: String(app.version || ''), build: Number(app.build) || 0 } : null;
+export const APP_VERSION = IN_APP ? {
+  version: String(app.version || ''),
+  build: Number(app.build) || 0,
+  // Version der Oberfläche. Mit dem Updater (update.js) kann sie neuer sein
+  // als die APK; ohne Angabe ist es die der APK.
+  web: String(app.webVersion || app.version || ''),
+} : null;
