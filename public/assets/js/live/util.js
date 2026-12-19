@@ -1,0 +1,184 @@
+/**
+ * Hilfen der Live-Verfolgung: Konstanten, Benachrichtigungs-Einstellung, nativer Push, kleine DOM- und Zeit-Helfer.
+ *
+ * Teil von live.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
+ * was mehrere Teile brauchen, wird importiert.
+ */
+
+
+export const REFRESH_MS = 30_000;
+
+/**
+ * Ab wie vielen Minuten Restumsteigezeit wir Entwarnung geben.
+ *
+ * Unter zwei Minuten ist ein Umstieg auch bei bestem Willen Glückssache —
+ * dann werden Alternativen gezeigt, ohne dass der Anschluss rechnerisch
+ * schon weg sein muss.
+ */
+export const SAFE_TRANSFER_MIN = 2;
+/**
+ * So kurz vor der Abfahrt wird in München nachgefragt, wenn die DB für
+ * einen Abschnitt keine Ist-Zeiten hat. Der Server fragt die Auskunft des
+ * MVV, sonst die MVG-Tafel (siehe MvvEfa.php). Weiter voraus ist auch
+ * deren Prognose nur der Fahrplan.
+ */
+export const MVG_FALLBACK_MIN = 30;
+
+/** Nur solange die Verbindung noch läuft, ist Auffrischen sinnvoll. */
+export const STALE_AFTER_ARRIVAL_MS = 15 * 60_000;
+
+/**
+ * Fahrgastrechte, nachgelesen bei DB und SBB (2026-09):
+ *
+ *   - Entschädigung ab 60 Minuten Verspätung am Ziel 25 %, ab 120 Minuten
+ *     50 % des Fahrpreises. So in der EU (DB, ÖBB) und in der Schweiz.
+ *   - Zugbindung aufgehoben (DB): bei erwarteter Verspätung am Ziel ab 20
+ *     Minuten auf innerdeutschen Reisen, ab 60 Minuten auf internationalen.
+ */
+export const RIGHTS = [
+  { min: 120, share: 50 },
+  { min: 60, share: 25 },
+];
+export const RIGHTS_LINKS = {
+  de: ['DB', 'https://www.bahn.de/service/informationen-buchung/fahrgastrechte'],
+  at: ['ÖBB', 'https://www.oebb.at/de/reiseplanung-services/nach-ihrer-reise/fahrgastrechte'],
+  ch: ['SBB', 'https://www.sbb.ch/de/hilfe-und-kontakt/erstattung-entschaedigung/rueckerstattung/entschaedigung-bei-verspaetung.html'],
+};
+
+/** Ob Benachrichtigungen gewünscht sind - gilt über die einzelne Fahrt hinaus. */
+export const NOTIFY_KEY = 'train-maxxing:notify';
+
+/**
+ * Ab welcher Verspätung eine Benachrichtigung kommt, und in welchen Stufen.
+ *
+ * Jede Minute zu melden wäre Lärm: bei einer Verspätung, die langsam
+ * anwächst, klingelte das Telefon im Halbminutentakt. Gemeldet wird deshalb
+ * erst ab fünf Minuten und danach, sobald sie sich um mindestens fünf
+ * Minuten geändert hat - nach oben wie nach unten (+5, +12, wieder +3).
+ */
+export const DELAY_STEP_MIN = 5;
+
+/**
+ * Wie viele Alternativen sofort dastehen. Der Rest ist einen Tipp entfernt -
+ * vier Vorschläge mit je drei Zeilen füllten auf dem Telefon den ganzen
+ * Bildschirm, bevor man überhaupt sah, welcher Zug betroffen ist.
+ */
+export const OPTIONS_VISIBLE = 2;
+
+export function readNotifyPref() {
+  try { return localStorage.getItem(NOTIFY_KEY) === '1'; } catch { return false; }
+}
+
+export function writeNotifyPref(on) {
+  try { localStorage.setItem(NOTIFY_KEY, on ? '1' : '0'); } catch { /* privat */ }
+}
+
+/** Base64url -> Uint8Array, für den VAPID-Schlüssel beim Anmelden. */
+export function b64uBytes(s) {
+  const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+/**
+ * PUSH IN DER ANDROID-APP. Im WebView gibt es weder Notification noch
+ * PushManager; die App meldet sich über das Capacitor-Plugin bei Firebase an
+ * und gibt dem Server das Token als Endpunkt "fcm:<token>" (lib/Fcm.php).
+ */
+export const pushPlugin = () => (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()
+  ? window.Capacitor.Plugins?.PushNotifications : null) || null;
+export const nativePush = () => Boolean(pushPlugin());
+
+export let tokenPromise = null;
+/** Das FCM-Token dieses Geräts; einmal je Start geholt. */
+export function nativeToken() {
+  const pn = pushPlugin();
+  if (!pn) return Promise.reject(new Error('kein Push-Plugin'));
+  tokenPromise ??= new Promise((ok, fehler) => {
+    const zeit = setTimeout(() => { tokenPromise = null; fehler(new Error('kein Token von Firebase')); }, 15000);
+    pn.addListener('registration', (t) => { clearTimeout(zeit); ok(t.value); });
+    pn.addListener('registrationError', (e) => { clearTimeout(zeit); tokenPromise = null; fehler(new Error(e?.error || 'Firebase-Anmeldung fehlgeschlagen')); });
+    // Eigener Kanal mit hoher Wichtigkeit, damit die Meldung aufpoppt.
+    Promise.resolve(pn.createChannel?.({ id: 'reise', name: 'Reise', description: 'Umstiege, Verspätungen, Gleiswechsel', importance: 5, vibration: true }))
+      .catch(() => {})
+      .then(() => pn.register());
+  });
+  return tokenPromise;
+}
+
+/** Erlaubnis in der App, in den Werten der Notification-API. */
+export async function nativePermission() {
+  const pn = pushPlugin();
+  let r = await pn.checkPermissions();
+  if (r.receive === 'prompt' || r.receive === 'prompt-with-rationale') r = await pn.requestPermissions();
+  return r.receive === 'granted' ? 'granted' : 'denied';
+}
+
+/** iPhone/iPad - und läuft die Seite als App vom Home-Bildschirm? */
+export const IS_IOS = typeof navigator !== 'undefined'
+  && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+export const IS_STANDALONE = typeof window !== 'undefined'
+  && (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
+
+/**
+ * Eine Meldung, zugeklappt auf ihre Überschrift.
+ *
+ * DIE GELBEN KÄSTEN WAREN ZU LANG. Die MVG schickt zu jeder Störung einen
+ * Fließtext mit - Ursache, betroffene Halte, Ersatzverkehr, Umleitungen,
+ * oft mehrere Absätze. Der stand vollständig in der Verfolgung, und auf dem
+ * Telefon schob eine einzige Meldung die Zugabschnitte aus dem Bild. Jetzt
+ * steht nur die Überschrift da (höchstens zwei Zeilen); der Rest ist einen
+ * Tipp entfernt.
+ *
+ * @param {string} cls    CSS-Klasse des Kastens
+ * @param {string} title  immer sichtbar
+ * @param {string} [body] aufklappbar
+ */
+export function messageBox(cls, title, body) {
+  const text = (body || '').trim();
+  if (!text || text === title) {
+    const p = el('p', cls);
+    p.append(el('span', 'live__msg-title', title));
+    return p;
+  }
+  const box = el('details', `${cls} live__msg--more`);
+  const sum = el('summary', null);
+  sum.append(el('span', 'live__msg-title', title));
+  box.append(sum);
+  box.append(el('p', 'live__msg-text', text));
+  return box;
+}
+
+export const el = (tag, className, text) => {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+export const fmtTime = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? null
+    : d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+};
+
+/** Entfernung zweier Punkte in Metern. */
+export function distance(aLat, aLon, bLat, bLon) {
+  const R = 6371000;
+  const dLat = ((bLat - aLat) * Math.PI) / 180;
+  const dLon = ((bLon - aLon) * Math.PI) / 180;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
+
+/**
+ * Woran man einen VERSPÄTUNGS- ODER AUSFALLGRUND erkennt ("Reparatur am
+ * Zug", "Verspätung eines vorausfahrenden Zuges"). Auch tripsView.js.
+ */
+export const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung/iu;
+
+/** Gründe von der Abfahrtstafel, je Zug fünf Minuten gemerkt. */
+export const tafelGruende = new Map();
