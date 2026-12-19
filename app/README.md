@@ -109,6 +109,40 @@ Quelle zulassen" für den Browser erlauben.
 Wer die alte Fassung hat, installiert die neue einfach darüber; gemerkte
 Reisen und Einstellungen bleiben.
 
+## Neue Oberfläche ohne neue APK (ab v2.0)
+
+Die App bringt ihre Oberfläche mit, sieht aber beim Start auf dem Server
+nach, ob es eine neuere gibt (`public/assets/js/update.js`). Wenn ja, lädt
+sie die ZIP im Hintergrund und nimmt sie beim nächsten Wechsel in den
+Hintergrund. Das macht das Plugin `@capgo/capacitor-updater` - **nur mit
+unserem Server**: Update-Prüfung, Statistik und Kanäle von Capgo sind in
+`capacitor.config.json` abgeschaltet (leere Adressen), das Schüttel-Menü
+auch.
+
+- **Absicherung:** Die neue Oberfläche meldet am Ende des Starts
+  `confirmStart()`. Kommt das nicht binnen zehn Sekunden (Fehler beim
+  Start), nimmt das Plugin wieder die vorige.
+- **Prüfsumme:** Die ZIP wird nur genommen, wenn ihre SHA-256 zu `app.json`
+  passt.
+- **Neue APK gewinnt:** Wird eine neuere APK installiert, verwirft das Plugin
+  die geladenen Oberflächen (`resetWhenUpdate`) - die APK bringt ihre eigene,
+  neuere mit.
+
+**Eine neue Oberfläche veröffentlichen:**
+
+1. In `public/api/data/app.json` unter `web` die `version` erhöhen (z. B.
+   `"2.0.1"`). `minBuild` ist die kleinste APK-Build-Nummer, die diese
+   Oberfläche tragen kann: die erste APK mit Updater, oder später die erste
+   mit einer nativen Änderung, die die Oberfläche braucht.
+2. `npm run web` - baut `www/`, packt `public/downloads/train-maxxing-web-<version>.zip`
+   und trägt Adresse und Prüfsumme in `app.json` ein.
+3. Hochladen: **erst die ZIP** nach `/downloads/files/`, **dann** `app.json`.
+
+Apps, deren Build kleiner als `minBuild` ist, laden nichts und zeigen wie
+bisher den Hinweis auf eine neue APK. Eine APK zur Sicherheit gibt es
+weiterhin bei jedem Release (siehe oben): sie enthält dieselbe Oberfläche
+und funktioniert auch ohne Updater.
+
 ## Ordner
 
 ```
