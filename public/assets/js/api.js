@@ -194,6 +194,13 @@ export const api = {
   trainLine: (params, opts) =>
     call('trainline', { from: params.from, to: params.to, num: params.num, dep: params.dep }, opts),
 
+  /**
+   * Dasselbe für viele Abschnitte in einer Anfrage (v2.0): `legs` ist eine
+   * Liste aus {from, to, num, dep}, höchstens 24. Antwort `{ lines: [...] }`
+   * in derselben Reihenfolge, [] wo sich der Zug nicht finden ließ.
+   */
+  lines: (legs, opts) => call('lines', { legs: JSON.stringify(legs) }, opts),
+
   /** Vermutliche Zubringer der Züge, die an diesem Bahnhof beginnen - siehe inbound.js. */
   inbound: (station, time, opts) => call('inbound', { station, time }, opts),
 
