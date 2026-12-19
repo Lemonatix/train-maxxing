@@ -1,7 +1,7 @@
 <?php
 /**
  * Holt die Bahnsteige der großen Bahnhöfe einmal aus OpenStreetMap und legt
- * sie fest ab - für den Umstiegsplan (siehe stationData() in api/index.php).
+ * sie fest ab - für den Umstiegsplan (siehe stationData() in api/lib/Handlers/Stations.php).
  *
  *   php bin/build_platforms.php            alle Bahnhöfe aus stations.js
  *   php bin/build_platforms.php 8000261    nur diese (EVA-Nummern)
