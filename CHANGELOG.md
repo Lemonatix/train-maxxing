@@ -2,6 +2,10 @@
 
 ## Nächste Version
 
+- **Zug und Zuglauf in einem Reiter**: In den Infos zu einem Zug stehen
+  Fahrzeug (samt Herkunft der Angabe), Auslastung, Komfort (Nerd-Modus) und
+  Ausstattung jetzt oben im Zuglauf - sofort, während der Lauf noch lädt.
+  Der eigene Reiter „Zug" bleibt nur, wo die Quelle keinen Lauf kennt.
 - **Gemerkte Reisen in den Kalender**: „In den Kalender" an jeder
   kommenden Reise lädt eine `.ics`-Datei — Abfahrt bis Ankunft als ein
   Termin, Gleis im Ort, jeder Zug mit Gleisen in der Beschreibung. Geht ohne

@@ -2768,8 +2768,11 @@ function modelSource(leg, comfortEntry) {
 function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   const reiter = [];
   if (canSequence(leg, actions)) reiter.push(['reihung', 'Wagenreihung']);
-  if (actions?.loadRun && actions.canRun?.(leg)) reiter.push(['lauf', 'Zuglauf']);
-  reiter.push(['zug', 'Zug']);
+  // Zug und Zuglauf in einem: Fahrzeug, Auslastung und Komfort stehen oben
+  // im Zuglauf. Einen eigenen Reiter "Zug" gibt es nur noch, wenn die
+  // Quelle keinen Lauf kennt.
+  const mitLauf = Boolean(actions?.loadRun && actions.canRun?.(leg));
+  reiter.push(mitLauf ? ['lauf', 'Zuglauf'] : ['zug', 'Zug']);
   if (accessNotes(leg).length) reiter.push(['zugang', 'Zugang']);
   if (historyOf(journey, leg)) reiter.push(['puenktlich', 'Pünktlichkeit']);
   if (actions?.loadWeather && legWeatherPoints(leg).length) reiter.push(['wetter', 'Wetter']);
@@ -2809,7 +2812,7 @@ function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
     body.setAttribute('role', 'tabpanel');
     panel.replaceChildren(leiste, body);
     if (aktiv === 'reihung') sequenceInto(body, leg, actions);
-    else if (aktiv === 'lauf') runInto(body, leg, state, actions);
+    else if (aktiv === 'lauf') runInto(body, leg, state, actions, trainFacts(journey, leg, comfortEntry, state, true));
     else if (aktiv === 'puenktlich') punctualityInto(body, journey, leg, actions);
     else if (aktiv === 'wetter') weatherInto(body, leg, actions);
     else if (aktiv === 'karte') legMapInto(body, journey, leg, actions);
@@ -2861,9 +2864,20 @@ function legMapInto(body, journey, leg, actions) {
   });
 }
 
-/** Reiter "Zuglauf": der ganze Lauf, der eigene Abschnitt hervorgehoben. */
-async function runInto(body, leg, state, actions) {
-  body.replaceChildren(el('p', 'fahrt__muted', 'Lade Zuglauf …'));
+/**
+ * Reiter "Zuglauf": oben der Zug (Fahrzeug, Auslastung, Komfort - siehe
+ * trainFacts), darunter der ganze Lauf, der eigene Abschnitt hervorgehoben.
+ * Die Angaben zum Zug stehen sofort da; nur der Lauf muss nachladen.
+ */
+async function runInto(body, leg, state, actions, facts = []) {
+  const typ = typeOf(leg);
+  const kopf = (rest) => el('p', 'fahrt__head',
+    [trainLabel(leg), typ.long, rest].filter(Boolean).join(' · '));
+  const zug = facts.length ? el('div', 'fahrt__facts') : null;
+  if (zug) zug.append(...facts);
+  const vorab = (text) => [kopf(leg.direction ? `Richtung ${leg.direction}` : null), zug, el('p', 'fahrt__muted', text)].filter(Boolean);
+
+  body.replaceChildren(...vorab('Lade Zuglauf …'));
   let run;
   try {
     run = (await loadRunCached(leg, actions))?.train;
@@ -2872,7 +2886,7 @@ async function runInto(body, leg, state, actions) {
   }
   const stops = run?.stops || [];
   if (stops.length < 2) {
-    body.replaceChildren(el('p', 'fahrt__muted', 'Den Zuglauf liefert die Quelle für diesen Zug gerade nicht.'));
+    body.replaceChildren(...vorab('Den Zuglauf liefert die Quelle für diesen Zug gerade nicht.'));
     return;
   }
 
@@ -2888,8 +2902,8 @@ async function runInto(body, leg, state, actions) {
   if (ein < 0) ein = 0;
   if (aus < 0) aus = stops.length - 1;
 
-  out.push(el('p', 'fahrt__head',
-    `${trainLabel(leg)} · ${stops[0].name} → ${stops[stops.length - 1].name}`));
+  out.push(kopf(`${stops[0].name} → ${stops[stops.length - 1].name}`));
+  if (zug) out.push(zug);
 
   // Wo ist der Zug gerade? Der letzte Halt mit Ist-Zeit in der Vergangenheit.
   const jetzt = Date.now();
@@ -3153,7 +3167,7 @@ export function delayChart(days, heute = new Date(), n = 7) {
 }
 
 /** Reiter "Zug": was über das Fahrzeug und diese Zugnummer bekannt ist. */
-function trainFacts(journey, leg, comfortEntry, state) {
+function trainFacts(journey, leg, comfortEntry, state, imLauf = false) {
   const out = [];
   const zeile = (label, text, title) => {
     const p = el('p', 'fahrt__fact');
@@ -3162,8 +3176,9 @@ function trainFacts(journey, leg, comfortEntry, state) {
     out.push(p);
   };
 
+  // Im Zuglauf steht der Zug schon in der Kopfzeile darüber.
   const typ = typeOf(leg);
-  zeile('Zug', [trainLabel(leg), typ.long, leg.direction ? `Richtung ${leg.direction}` : null].filter(Boolean).join(' · '));
+  if (!imLauf) zeile('Zug', [trainLabel(leg), typ.long, leg.direction ? `Richtung ${leg.direction}` : null].filter(Boolean).join(' · '));
   if (comfortEntry?.model) {
     zeile('Fahrzeug', comfortEntry.model.label);
     out.push(el('p', 'fahrt__muted', modelSource(leg, comfortEntry)));
@@ -3183,7 +3198,7 @@ function trainFacts(journey, leg, comfortEntry, state) {
     out.push(box);
   }
 
-  if (out.length === 1) out.push(el('p', 'fahrt__muted', 'Mehr ist über diesen Zug gerade nicht bekannt.'));
+  if (!imLauf && out.length === 1) out.push(el('p', 'fahrt__muted', 'Mehr ist über diesen Zug gerade nicht bekannt.'));
   return out;
 }
 
