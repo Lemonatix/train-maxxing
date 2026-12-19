@@ -1462,5 +1462,16 @@ console.log('\nWährung');
 }
 
 // ---------------------------------------------------------------------
+// Updater: welche Oberfläche ist neuer?
+{
+  const { isNewer } = await import('../public/assets/js/update.js');
+  pruefe('2.0.1 neuer als 2.0', isNewer('2.0.1', '2.0'), true);
+  pruefe('2.0.10 neuer als 2.0.9', isNewer('2.0.10', '2.0.9'), true);
+  pruefe('gleiche Version nicht neuer', isNewer('2.0', '2.0.0'), false);
+  pruefe('ältere nicht neuer', isNewer('1.9.4', '2.0'), false);
+  pruefe('ohne Angabe nicht neuer', isNewer('', '1.7.3'), false);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
