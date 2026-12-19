@@ -245,6 +245,8 @@ const RATE_COST = [
     'traindetails'   => 2,
     // Eine Verbindungssuche bei der ÖBB, aber eine Woche gecacht.
     'trainline'      => 2,
+    // Bis zu 24 Abschnitte auf einmal, gecacht wie trainline.
+    'lines'          => 4,
     'trainsearch'    => 2,
     'works'          => 4,
     'platforms'      => 4,
@@ -362,6 +364,9 @@ try {
         case 'trainline':
             handleTrainLine($http, $config, $cache);
             break;
+        case 'lines':
+            handleLines($http, $config, $cache);
+            break;
         case 'trainsearch':
             handleTrainSearch($http, $config, $cache);
             break;
@@ -435,7 +440,7 @@ try {
             handleSync($config);
             break;
         default:
-            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, bestprices, nextconnection, localroute, offers, chfare, gbfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
+            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, trainline, lines, bestprices, nextconnection, localroute, offers, chfare, gbfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
     }
 } catch (Throwable $e) {
     // Details bleiben im Log, der Client bekommt nur eine generische Meldung.
