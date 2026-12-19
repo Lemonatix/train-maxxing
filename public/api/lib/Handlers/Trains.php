@@ -816,17 +816,84 @@ function handleTrainLine(Http $http, array $config, Cache $cache): void
         ok(['geometry' => [], 'error' => $res['error']]);
     }
 
-    $linie = [];
-    foreach ($res['data'] as $j) {
+    $linie = lineOfTrain($res['data'], $num);
+    $cache->set($key, $linie);
+    ok(['geometry' => $linie, 'cached' => false]);
+}
+
+/** Der Streckenverlauf des Zuges mit dieser Nummer aus ÖBB-Treffern, sonst []. */
+function lineOfTrain(array $journeys, string $num): array
+{
+    foreach ($journeys as $j) {
         foreach ($j['legs'] ?? [] as $leg) {
             if ((string) ($leg['trainNumber'] ?? '') === $num && count($leg['geometry'] ?? []) > 1) {
-                $linie = $leg['geometry'];
-                break 2;
+                return $leg['geometry'];
             }
         }
     }
-    $cache->set($key, $linie);
-    ok(['geometry' => $linie, 'cached' => false]);
+    return [];
+}
+
+/**
+ * Streckenverlauf für viele Zugabschnitte auf einmal (action=lines, v2.0).
+ *
+ * Wie trainline, aber für eine ganze Trefferliste in einer Anfrage: vorher
+ * fragte die App je Abschnitt einzeln und nacheinander - bei sechs Treffern
+ * mit Umstieg ein Dutzend Anfragen, bis die große Karte überall genau war.
+ * Jetzt gehen die Suchen bei der ÖBB gleichzeitig raus (Http::record/
+ * prefetch), und was schon bekannt ist, kommt aus demselben Cache wie bei
+ * trainline (eine Woche).
+ *
+ * Parameter `legs`: JSON-Liste aus {from, to, num, dep}, höchstens 24.
+ * Antwort `lines`: je Abschnitt in derselben Reihenfolge der Verlauf, oder []
+ * wenn sich der Zug nicht finden ließ. trainline bleibt für ältere Apps.
+ */
+function handleLines(Http $http, array $config, Cache $cache): void
+{
+    $roh = json_decode((string) ($_GET['legs'] ?? ''), true);
+    if (!is_array($roh) || $roh === [] || count($roh) > 24 || !array_is_list($roh)) {
+        fail('Parameter "legs": Liste aus {from, to, num, dep}, höchstens 24.', 400);
+    }
+    $out = [];
+    $offen = [];
+    foreach ($roh as $i => $l) {
+        $out[$i] = [];
+        $from = trim((string) ($l['from'] ?? ''));
+        $to   = trim((string) ($l['to'] ?? ''));
+        $num  = trim((string) ($l['num'] ?? ''));
+        $dep  = wallClock(trim((string) ($l['dep'] ?? '')));
+        if (!preg_match('/^\d{7}$/', $from) || !preg_match('/^\d{7}$/', $to)
+            || !preg_match('/^\d{1,6}$/', $num) || $dep === null) {
+            continue;
+        }
+        // Derselbe Schlüssel wie bei trainline: beide teilen sich den Cache.
+        $key = 'tl2:' . implode('|', [$from, $to, $num, substr($dep, 11)]);
+        $cached = $cache->get($key, 7 * 86400);
+        if ($cached !== null) {
+            $out[$i] = $cached;
+            continue;
+        }
+        $offen[$i] = [$from, $to, $num, $dep, $key];
+    }
+
+    if ($offen !== []) {
+        $oebb = new OebbHafas($http, $config['providers']['oebb']);
+        $suche = static fn(array $l) => $oebb->journeys($l[0], $l[1], substr($l[3], 0, 10), substr($l[3], 11, 5), false, 3);
+        Http::prefetch(Http::record(static function () use ($offen, $suche) {
+            foreach ($offen as $l) {
+                $suche($l);
+            }
+        }), 10.0);
+        foreach ($offen as $i => $l) {
+            $res = $suche($l);
+            if (!$res['ok']) {
+                continue;   // nicht cachen: beim nächsten Mal klappt es vielleicht
+            }
+            $out[$i] = lineOfTrain($res['data'], $l[2]);
+            $cache->set($l[4], $out[$i]);
+        }
+    }
+    ok(['lines' => $out]);
 }
 
 /**
