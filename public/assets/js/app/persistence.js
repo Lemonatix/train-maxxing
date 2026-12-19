@@ -33,12 +33,8 @@ export function loadSettings() {
     if (state.from?.here) state.from = null;
     if (state.to?.here) state.to = null;
 
-    // Früher war die Voreinstellung 5 Minuten bzw. "egal" (null). Beides
-    // einmalig auf den kürzestmöglichen Umstieg ziehen - wer bewusst
-    // umgestellt hat, behält seinen Wert.
-    if (!saved.minChangeMigrated) {
-      if (state.minChange == null || state.minChange === 5) state.minChange = 1;
-    }
+    // "egal" (null) gibt es als Wert nicht mehr: dann der kürzestmögliche.
+    if (state.minChange == null) state.minChange = 1;
   } catch {
     // Defekter oder gesperrter Storage darf das Tool nicht blockieren.
   }
@@ -108,7 +104,7 @@ export function saveSettings() {
         // stehen. Sie zu schreiben legte nur eine tote Uhrzeit im Storage ab.
         mode: state.mode, from: state.from, to: state.to, via: state.via, via2: state.via2,
         arrival: state.arrival, travelClass: state.travelClass, ageGroup: state.ageGroup,
-        minChange: state.minChange, minChangeMigrated: true, walkPace: state.walkPace,
+        minChange: state.minChange, walkPace: state.walkPace,
         discounts: state.discounts, products: state.products,
         modelPrefs: state.modelPrefs, routePrefs: state.routePrefs,
         speedWeight: state.speedWeight, liveTrains: state.liveTrains,
