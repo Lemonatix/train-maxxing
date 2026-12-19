@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v80';
+const VERSION = 'train-maxxing-v81';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -36,6 +36,18 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'assets/css/style.css',
   'assets/js/app.js',
+  'assets/js/app/state.js',
+  'assets/js/app/tabs.js',
+  'assets/js/app/persistence.js',
+  'assets/js/app/controls.js',
+  'assets/js/app/form.js',
+  'assets/js/app/search.js',
+  'assets/js/app/fallback.js',
+  'assets/js/app/livemap.js',
+  'assets/js/app/prices.js',
+  'assets/js/app/trainpanel.js',
+  'assets/js/app/selection.js',
+  'assets/js/app/share.js',
   'assets/js/api.js',
   'assets/js/autocomplete.js',
   'assets/js/board.js',
