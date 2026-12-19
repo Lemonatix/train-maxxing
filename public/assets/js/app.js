@@ -8,7 +8,7 @@
 
 import { RouteMap, TRACKED_JID } from './map.js';
 import { initMvgTicker } from './mvgTicker.js';
-import { checkForUpdate } from './update.js';
+import { checkForUpdate, confirmStart } from './update.js';
 import { initWorks } from './works.js';
 import { LiveTracker } from './live.js';
 import { setupInfoButton } from './info.js';
@@ -232,6 +232,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Ein mitgeteilter Zuglauf hängt nicht an der Trefferliste - er braucht
   // nur seine jid und darf deshalb sofort aufgehen, parallel zur Suche.
   if (state.trainJid) showTrainDetails({ jid: state.trainJid });
+
+  // Bis hierher ohne Fehler: die Oberfläche läuft. Erst jetzt dem Updater
+  // Bescheid geben - wirft der Start vorher, nimmt er die vorige Oberfläche.
+  confirmStart();
 });
 
 // ======================================================================
