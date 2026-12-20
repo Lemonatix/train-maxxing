@@ -209,6 +209,8 @@ function sideMapSlot() {
 BREIT?.addEventListener?.('change', () => {
   const i = state.ranked.findIndex((e) => e.journey === previewJourney);
   if (i >= 0) showRoutePreview(i);
+  // Erst breit gezogen, nachdem die Liste schon stand: die Spalte nicht leer lassen.
+  else if (BREIT.matches && state.ranked.length) showRoutePreview(Math.min(state.selectedIndex, state.ranked.length - 1));
 });
 
 export function hideRoutePreview() {
