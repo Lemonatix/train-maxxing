@@ -32,7 +32,7 @@ BG_SVG="resources/icon-background.svg"
 WEB_SVG="resources/icon-web.svg"
 BADGE_SVG="resources/icon-badge.svg"
 RES="android/app/src/main/res"
-APP_BG="#0a0e17"    # Hintergrund der App (manifest.webmanifest)
+APP_BG="#0a0c10"    # Hintergrund der App (manifest.webmanifest)
 
 for f in "$FG_SVG" "$BG_SVG" "$WEB_SVG" "$BADGE_SVG"; do [ -f "$f" ] || { echo "Vorlage fehlt: $f" >&2; exit 1; }; done
 [ -d "$RES" ] || { echo "Kein Android-Projekt - erst: npx cap add android" >&2; exit 1; }
