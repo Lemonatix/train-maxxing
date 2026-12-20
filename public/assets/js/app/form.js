@@ -433,6 +433,7 @@ export async function loadCatalogue() {
     p.textContent = 'Abo-Liste konnte nicht geladen werden: ' + err.message;
     box.append(p);
   }
+  formSummary();
 }
 
 /**
@@ -504,4 +505,35 @@ export function renderProducts(products) {
     for (const cb of document.querySelectorAll('#products input')) cb.checked = true;
     saveSettings();
   });
+}
+
+/**
+ * Was in „Reiseprofil“ und „Optionen“ eingestellt ist, als kurze Zeile
+ * neben der zugeklappten Überschrift (v2.0). So sieht man, womit gesucht
+ * wird, ohne die selten geänderten Felder dauernd im Blick zu haben.
+ */
+export function formSummary() {
+  const chips = (box, teile) => {
+    if (!box) return;
+    box.replaceChildren(...teile.filter(Boolean).map((t) => Object.assign(document.createElement('span'), { className: 'opt-chip', textContent: t })));
+  };
+  const abos = [...document.querySelectorAll('#abos input:checked')]
+    .map((i) => i.parentElement?.querySelector('span')?.textContent?.trim()).filter(Boolean);
+  const alter = { jugend: '15–26 J.', senior: 'ab 65' }[state.ageGroup] || '';
+  const tempo = { langsam: 'gemütlich', zuegig: 'zügig' }[state.walkPace] || '';
+  chips($('#profile-sum'), [
+    `${state.travelClass || 2}. Kl.`,
+    ...abos.slice(0, 3),
+    abos.length > 3 ? `+${abos.length - 3}` : '',
+    abos.length === 0 ? 'ohne Abo' : '',
+    alter,
+    tempo,
+  ]);
+  const via = [state.via?.name, state.via2?.name].filter(Boolean);
+  chips($('#options-sum'), [
+    state.minChange > 1 ? `Umstieg ab ${state.minChange} min` : 'kürzester Umstieg',
+    state.products?.length ? `${state.products.length} Verkehrsmittel` : 'alle Verkehrsmittel',
+    via.length ? `über ${via.join(', ')}` : '',
+    state.nightValue > 0 ? `Hotelnacht ${state.nightValue} €` : '',
+  ]);
 }
