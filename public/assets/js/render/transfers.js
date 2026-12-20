@@ -5,12 +5,12 @@
  * was mehrere Teile brauchen, wird importiert.
  */
 import { typeOf } from '../data/trains.js';
-import { trainLabel } from '../map.js';
+import { trainLabel, walkText } from '../map.js';
 import { formatDuration, formatTime } from '../scoring.js';
 import { RISK_HIGH } from '../prefetch.js';
 import { el } from './util.js';
 import { isUBahn } from './platform.js';
-import { transferPlanBody } from './walk.js';
+import { transferPlanBody, walkMeters, walkMinutes } from './walk.js';
 import { lateBy } from './stops.js';
 
 /**
@@ -390,6 +390,7 @@ export function renderTransferPlan(journey, leg, actions) {
             body.replaceChildren(...transferPlanBody(res, from, to, leg.from?.name, zeichnen));
           };
           zeichnen(Boolean(res?._ohneTreppen));
+          fussweg(res);
           return;
         }
 
@@ -407,13 +408,33 @@ export function renderTransferPlan(journey, leg, actions) {
     }
   };
 
+  // DIESELBEN METER WIE IM LAGEPLAN. Geht man vor dem Umstieg zwischen zwei
+  // Haltestellen, stand in der Zeile „Zu Fuß“ die Länge aus der Auskunft
+  // (300 m), im Lageplan der gezeichnete Weg samt Bahnsteig (610 m). Liegt
+  // der gezeichnete Weg vor, gilt er auch für die Zeile.
+  const vorher = legs[at - 1]?.mode === 'walk' ? legs[at - 1] : null;
+  const fussweg = (res) => {
+    if (!vorher || !res?.walk || res.samePlatform) return;
+    const m = walkMeters(res.walk);
+    if (!(m > 0)) return;
+    vorher.distance = m;
+    vorher.distanceEstimated = false;
+    vorher.durationMin = walkMinutes(res.walk);
+    vorher.durationEstimated = false;
+    if (vorher._walkTextEl && vorher.from?.name && vorher.to?.name) {
+      vorher._walkTextEl.textContent = `Zu Fuß: ${vorher.from.name} → ${vorher.to.name} · ${walkText(vorher)}`;
+    }
+  };
+
   // Offen bleibt offen, auch wenn die Liste neu gezeichnet wird.
   box.open = Boolean(leg._xferOpen);
   box.addEventListener('toggle', () => {
     leg._xferOpen = box.open;
     if (box.open) laden();
   });
-  if (box.open) laden();
+  // Mit Fußweg davor gleich laden: dessen Meter sollen schon stimmen, bevor
+  // jemand den Lageplan aufklappt.
+  if (box.open || vorher) laden();
 
   return box;
 }
