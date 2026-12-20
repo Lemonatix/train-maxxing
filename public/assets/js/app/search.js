@@ -13,6 +13,7 @@ import { isStation } from '../autocomplete.js';
 import { places } from '../favorites.js';
 import { trips, tripKey } from '../trips.js';
 import { $, PAGE_SIZE, live, map, state } from './state.js';
+import { showTab } from './tabs.js';
 import { addRouteStubs, hideRoutePreview, previewJourney, routePreview, select, showRoutePreview } from './selection.js';
 import { saveSettings } from './persistence.js';
 import { applyMode, drawTripTabs, showSortBar } from './controls.js';
@@ -414,7 +415,8 @@ export function draw() {
   // Bestenzeichen über ALLE Treffer bestimmen, nicht nur die sichtbaren:
   // sonst wandert das Label "günstigste" beim Ausklappen weiter.
   renderResults($('#results-list'), ranked, highlights(ranked), state, select, showMore, {
-    toggle: (journey) => live.start(journey),
+    // Die Verfolgung steht im Reisen-Tab (v2.0) - dorthin, sobald sie läuft.
+    toggle: (journey) => { live.start(journey); if (live.isTracking(journey)) showTab('trips'); },
     isTracking: (journey) => live.isTracking(journey),
     trackable: (journey) => LiveTracker.trackableLegs(journey).length > 0,
     tracked: () => live.journey,
