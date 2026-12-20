@@ -148,6 +148,20 @@ export const journeyStateStatics = {
       const treffer = (res.departures || []).find((d) => zug(d.name) === name
         && Date.parse(d.planned) === Date.parse(leg.departure));
       gruende = (treffer?.remarks || []).map((r) => (typeof r === 'string' ? r : r?.text) || '').filter(Boolean);
+      // AUCH AM AUSSTIEG: Die Verspätung kommt oft erst unterwegs dazu,
+      // und dann steht der Grund nur auf der Ankunftstafel (ICE 592 nach
+      // Frankfurt: "Technischer Defekt an einem anderen Zug", in München
+      // noch nichts).
+      const an = String(leg.arrival || '');
+      if (!gruende.length && leg.to?.id && an.length >= 16) {
+        const resAn = await api.departures({
+          station: leg.to.id, lat: leg.to.lat, lon: leg.to.lon,
+          date: an.slice(0, 10), time: an.slice(11, 16), type: 'arr', duration: 10,
+        });
+        const t2 = (resAn.departures || resAn.arrivals || []).find((d) => zug(d.name) === name
+          && Date.parse(d.planned) === Date.parse(leg.arrival));
+        gruende = (t2?.remarks || []).map((r) => (typeof r === 'string' ? r : r?.text) || '').filter(Boolean);
+      }
     } catch { /* dann ohne Grund */ }
     tafelGruende.set(key, { at: Date.now(), gruende });
     return gruende;
