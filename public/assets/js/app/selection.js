@@ -202,10 +202,21 @@ function sidePanel(seite, entry, card, { gross = false } = {}) {
     if (d && !d.open) d.querySelector('summary')?.click();
     card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
-  const stern = el('button', 'live-btn', '☆');
+  const stern = el('button', 'live-btn side-map__star', '☆');
   stern.type = 'button';
-  stern.title = 'Merken';
-  stern.addEventListener('click', () => card.querySelector('.save-btn')?.click());
+  // Der Stern zeigt, was der Merken-Knopf der Verbindung zeigt, und folgt
+  // ihm - egal, wo gemerkt wird (vorher blieb er leer).
+  const merk = card.querySelector('.save-btn');
+  const spiegeln = () => {
+    const an = merk?.getAttribute('aria-pressed') === 'true';
+    stern.textContent = an ? '★' : '☆';
+    stern.classList.toggle('is-on', an);
+    stern.setAttribute('aria-pressed', String(an));
+    stern.title = an ? 'Gemerkt – aus „Reisen“ entfernen' : 'Unter „Reisen“ merken';
+  };
+  spiegeln();
+  if (merk) new MutationObserver(spiegeln).observe(merk, { attributes: true, attributeFilter: ['aria-pressed'] });
+  stern.addEventListener('click', () => { merk?.click(); spiegeln(); });
   knoepfe.append(live, details, stern);
   box.append(knoepfe);
   if (gross) {
