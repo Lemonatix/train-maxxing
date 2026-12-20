@@ -153,7 +153,11 @@ export function flexibleDays(minHeute = null, maxHeute = null) {
       const preis = document.createElement('span');
       preis.className = 'bp__day-price';
       preis.textContent = v == null ? '–' : kurzPreis(v);
-      b.append(kopf, preis);
+      // Säule (v2.0): Höhe nach Preis, der teuerste Tag ganz hoch.
+      const saeule = document.createElement('i');
+      saeule.className = 'bp__day-bar';
+      b.style.setProperty('--h', v == null ? '0' : (v / Math.max(...preise)).toFixed(3));
+      b.append(preis, saeule, kopf);
       b.disabled = v == null;
       b.title = v == null ? 'Kein Preis' : `ab ${money(v, 'EUR')} — antippen, um an diesem Tag zu suchen`;
       b.addEventListener('click', () => {
