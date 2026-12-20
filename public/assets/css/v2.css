@@ -839,8 +839,13 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 .journey__times { align-items: baseline; gap: 0.35rem; }
 
 /* Ein- und Ausstieg: zwei saubere Zeilen, ohne hängenden Pfeil */
-.journey__stations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
-.journey__stations > .journey__arrow { display: none; }
+/* In einer Zeile: "München Hbf Gl. 17 → Hamburg Hbf Gl. 5". Passt es
+   nicht, bricht die Zeile nach dem Pfeil um, nicht mitten im Namen. Das
+   "ab"/"an" davor sagt der Pfeil schon. */
+.journey__stations { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.4rem; }
+.journey__stations > .journey__station { white-space: nowrap; }
+.journey__stations .journey__station-dir { display: none; }
+.journey__stations > .journey__arrow { display: inline; color: var(--text-muted); }
 
 /* Gleis: "Gl." und Nummer dicht beieinander, die Nummer rechtsbündig in
    fester Breite - ein- und zweistellig stehen trotzdem in einer Flucht. */
