@@ -154,7 +154,7 @@
         <ul class="ac" id="from-list" role="listbox" hidden></ul>
       </div>
 
-      <button type="button" id="swap" class="swap" title="Start und Ziel tauschen" aria-label="Start und Ziel tauschen">⇅</button>
+      <button type="button" id="swap" class="swap" title="Start und Ziel tauschen" aria-label="Start und Ziel tauschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg></button>
 
       <div class="field field--grow">
         <div class="field__head">
@@ -172,26 +172,24 @@
          Vorschlagsliste. Siehe favorites.js. -->
     <div id="fav-chips" class="fav-chips" hidden></div>
 
-    <div class="row row--options">
-      <div class="field field--date">
-        <label for="date">Datum</label>
+    <!-- v2.0: Tag und Uhrzeit in einem Feld, rechts darin "ab"/"an"
+         (Abfahrt oder Ankunft), daneben "Jetzt" - wie im Entwurf. -->
+    <div class="row row--when">
+      <div class="when">
+        <label for="date" class="sr-only">Datum</label>
         <input type="date" id="date">
-      </div>
-      <div class="field">
-        <div class="field__head">
-          <label for="time">Uhrzeit</label>
-          <!-- Setzt Datum und Uhrzeit auf jetzt und sucht, wenn Start und
-               Ziel schon stehen - wie "jetzt" an der Abfahrtstafel. -->
-          <button type="button" id="time-now" class="here-btn" title="Ab jetzt suchen">Jetzt</button>
-        </div>
+        <span class="when__sep" aria-hidden="true">·</span>
+        <label for="time" class="sr-only">Uhrzeit</label>
         <input type="time" id="time" value="08:00">
-      </div>
-      <div class="field field--check">
-        <label class="check">
+        <label class="when__mode" title="Abfahrt (ab) oder Ankunft (an) – tippen zum Umschalten">
           <input type="checkbox" id="arrival">
-          <span>als Ankunftszeit</span>
+          <span class="when__ab" aria-hidden="true">ab</span><span class="when__an" aria-hidden="true">an</span>
+          <span class="sr-only">als Ankunftszeit</span>
         </label>
       </div>
+      <!-- Setzt Datum und Uhrzeit auf jetzt und sucht, wenn Start und
+           Ziel schon stehen - wie "jetzt" an der Abfahrtstafel. -->
+      <button type="button" id="time-now" class="btn btn--ghost when__now" title="Ab jetzt suchen">Jetzt</button>
     </div>
 
     <!-- v2.0: was man selten ändert, in zwei Ausklappern. Die Zeile darunter
