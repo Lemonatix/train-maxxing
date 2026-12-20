@@ -377,3 +377,25 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
   0% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
   70%, 100% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 14px transparent; }
 }
+
+/* ---------- 13. Desktop: Liste links, Karte rechts ---------------------- */
+
+.side-map:empty { display: none; }
+@media (min-width: 1180px) {
+  .wrap { max-width: 1440px; }
+  #view-search:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 1.5rem; align-items: start;
+  }
+  #view-search > * { grid-column: 1; }
+  #view-search > .side-map {
+    grid-column: 2; grid-row: 1 / span 60; position: sticky; top: 1rem;
+    display: block; border-radius: var(--radius); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-md);
+  }
+  .side-map .journey__route { margin: 0; }
+  .side-map .journey__route > summary { display: none; }
+  .side-map .journey__map { margin: 0; border-radius: 0; }
+  .side-map .journey__map .map__viewport { height: calc(100vh - 5.5rem); }
+  .side-map .journey__map-open { margin: 0.6rem 1rem 0.8rem; }
+  /* Die Karte steht immer daneben - kein Eintrag „Route auf der Karte“ je Verbindung */
+  #results-list .journey__route--stub { display: none; }
+}
