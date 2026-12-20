@@ -178,7 +178,7 @@ export function distance(aLat, aLon, bLat, bLon) {
  * Woran man einen VERSPÄTUNGS- ODER AUSFALLGRUND erkennt ("Reparatur am
  * Zug", "Verspätung eines vorausfahrenden Zuges"). Auch tripsView.js.
  */
-export const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung/iu;
+export const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung|defekt|technisch|ausfall eines|zugfolge|warten auf/iu;
 
 /** Gründe von der Abfahrtstafel, je Zug fünf Minuten gemerkt. */
 export const tafelGruende = new Map();
