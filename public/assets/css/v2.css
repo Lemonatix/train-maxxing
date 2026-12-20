@@ -255,8 +255,9 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--leg) 22%, transparent);
 }
 /* Zwischenhalte auf derselben Linie statt einer eigenen gepunkteten */
-.leg[data-mode] .stops { border-left: 0; margin-left: 0; padding-left: 0; }
-.leg[data-mode] .stop::before {
+/* Nur die eigenen Zwischenhalte des Abschnitts, nicht der Zuglauf in den Infos */
+.leg[data-mode] > .leg__stops .stops { border-left: 0; margin-left: 0; padding-left: 0; }
+.leg[data-mode] > .leg__stops .stop::before {
   left: calc(-1.2rem + 0.5px - 5px); width: 10px; height: 10px; top: calc(0.55em - 1px);
   border: 2.5px solid var(--leg); background: var(--surface-card); background-clip: padding-box;
 }
@@ -435,3 +436,17 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .leg__transfer--ok .leg__transfer-gauge b { color: var(--green); }
 .leg__transfer--tight .leg__transfer-gauge b { color: var(--amber); }
 .leg__transfer--risky .leg__transfer-gauge b { color: var(--rose); }
+
+/* ---------- 16. Zuglauf: eigener Abschnitt hervorgehoben -------------- */
+
+.stops--run > .stop::before { width: 10px; height: 10px; left: calc(-0.85rem - 6px); border: 2.5px solid var(--text-dim);
+  background: var(--surface-card); background-clip: padding-box; }
+.stops--run > .stop:not(:last-child)::after { border-left: 0; background: var(--text-dim); width: 3px; left: calc(-0.85rem - 2.5px); border-radius: 2px; }
+.stops--run > .stop.is-outside:not(:last-child)::after { background: color-mix(in srgb, var(--text-dim) 30%, transparent); }
+/* Nach dem Ausstieg ist die Linie wieder blass */
+.stops--run > .stop.is-mine ~ .stop.is-mine:not(:last-child)::after { background: color-mix(in srgb, var(--text-dim) 30%, transparent); }
+.stop.is-outside { opacity: 0.5; }
+.stop.is-mine::before { width: 14px; height: 14px; left: calc(-0.85rem - 8px); top: calc(0.55em - 2px); border: 0;
+  background: var(--text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent); }
+.stop.is-mine .stop__name { font-weight: 700; }
+.stops--run .stop__meta { color: var(--accent); font-weight: 600; }
