@@ -69,7 +69,10 @@ export function renderLegs(journey, entry, state, actions) {
 
       const row = el('div', 'leg leg--walk');
       if (walksBetween) row.classList.add('leg--walk-between');
-      row.append(el('span', 'leg__walk-text', text));
+      const textEl = el('span', 'leg__walk-text', text);
+      // Für den Lageplan, der die Meter nachträgt (renderTransferPlan).
+      Object.defineProperty(leg, '_walkTextEl', { value: textEl, configurable: true, writable: true, enumerable: false });
+      row.append(textEl);
       wrap.append(row);
       continue;
     }
