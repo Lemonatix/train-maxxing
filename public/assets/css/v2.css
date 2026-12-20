@@ -756,7 +756,6 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 #search-form .swap:hover { background: var(--surface-raise); border-color: var(--surface); color: var(--text-dim); }
 @media (hover: hover) and (pointer: fine) {
   #search-form .swap:hover { color: var(--accent); }
-  #search-form .swap:hover svg { transform: rotate(180deg); }
 }
 #search-form .swap:focus:not(:focus-visible) { outline: none; }
 #search-form .swap:active { transform: translateY(-50%) scale(0.94); }
@@ -1003,3 +1002,4 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 #search-form .when:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 #search-form .when__sep { padding: 0 0.3rem; }
 .side-map__star.is-on { color: var(--amber); }
+
