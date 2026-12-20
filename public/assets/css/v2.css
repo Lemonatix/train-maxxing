@@ -488,3 +488,8 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .train-search { width: 100%; }
 .train-search .train-search__go { flex: 0 0 auto; width: auto; min-width: 0; padding: 0.3rem 0.9rem; }
 .train-search input[type="date"] { flex: 0 0 8.2rem; width: 8.2rem; }
+
+/* ---------- 19. Reisen: keine Karte in der Karte ------------------------ */
+
+#view-trips.panel { background: none; box-shadow: none; padding-left: 0; padding-right: 0; }
+.trips__day { font-weight: 700; color: var(--text-dim); }
