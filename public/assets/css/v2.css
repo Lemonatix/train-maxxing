@@ -526,3 +526,72 @@ dialog.info::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3
 @keyframes v2-von-links { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 body[data-nav="rechts"] [role='tabpanel']:not([hidden]) { animation: v2-von-rechts 380ms var(--ease-out) both; }
 body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links 380ms var(--ease-out) both; }
+
+/* ---------- 22. Näher am Entwurf: Karte, Abzeichen, Knöpfe, Ausklapper -- */
+
+/* Verbindung: Zeiten und Preis in einer Zeile, darunter Züge und Abzeichen */
+.journey { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.05rem; }
+.journey > * { order: 10; margin-top: 0; }
+.journey > .journey__head { order: 1; }
+.journey > .chain { order: 2; margin-top: -0.2rem; }
+.journey > .badges { order: 3; }
+.journey__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.9rem; }
+.journey__price-box { grid-column: 2; grid-row: 1; align-self: start; }
+.journey__time { font-family: var(--font-main); font-size: 1.65rem; font-weight: 750; letter-spacing: -0.035em; }
+.journey__price { font-size: 1.3rem; }
+.journey__meta { font-family: var(--font-main); }
+.journey__stations { font-size: 0.82rem; }
+
+/* Abzeichen: gefüllte Pillen ohne Rand */
+.badge { border: 0; border-radius: 999px; min-height: 24px; padding: 0.12rem 0.62rem; font-family: var(--font-main); font-weight: 600; font-size: 0.74rem; }
+.badge--fact { background: var(--surface-inset); }
+.badge--fact.is-estimate { border-style: none; }
+.badges { gap: 0.35rem; }
+
+/* Knöpfe der Karte: der erste (Live verfolgen) gefüllt in der Hauptfarbe */
+.card-actions .live-btn { border: 0; background: var(--surface-inset); color: var(--text); font-weight: 600; padding: 0.45rem 0.95rem; }
+.card-actions .live-btn:first-child { background: var(--accent); color: var(--accent-text); }
+.card-actions .live-btn.is-on, .card-actions .live-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+/* Ausklapper: Text links, Pfeil rechts, wie im Entwurf */
+.journey__details > summary, .fares__summary, .xfer__summary {
+  list-style: none; display: flex; align-items: center; gap: 0.5rem;
+  font-family: var(--font-main); font-size: 0.82rem; font-weight: 600; color: var(--text-dim); padding: 0.35rem 0;
+}
+.journey__details > summary::-webkit-details-marker, .fares__summary::-webkit-details-marker { display: none; }
+.journey__details > summary::after, .fares__summary::after, .xfer__summary::after {
+  content: ''; flex: none; width: 7px; height: 7px; margin-left: auto;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7;
+  transform: rotate(45deg) translateY(-2px); transition: transform 200ms var(--ease);
+}
+.journey__details[open] > summary::after, .fares[open] > .fares__summary::after, .xfer[open] > .xfer__summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+.fares, .xfer { border: 0; }
+
+/* Infos zum Zug: Kasten als Fläche, Reiter mit Unterstrich in der Hauptfarbe */
+.fahrt { border: 0; border-radius: var(--radius-sm); background: var(--surface-inset); overflow: hidden; }
+.fahrt__tabs { gap: 2px; padding: 0 0.4rem; scrollbar-width: none; }
+.fahrt__tab { border-radius: 0; padding: 0.55rem 0.6rem; font-family: var(--font-main); font-size: 0.8rem; font-weight: 500;
+  border-bottom: 2.5px solid transparent; transition: color 200ms, border-color 200ms; }
+.fahrt__tab.is-active { background: none; box-shadow: none; color: var(--text); font-weight: 650; border-bottom-color: var(--accent); }
+.fahrt__body { padding: 0.75rem 0.8rem 0.85rem; }
+
+/* Umstiegskasten und Lageplan als ruhige Fläche */
+.xfer { border-radius: var(--radius-sm); background: var(--surface-inset); padding: 0 0.75rem; }
+/* Das alte Dreieck vorne fällt weg - der Pfeil steht rechts */
+:is(.journey__details, details.section) > summary::before { content: none; }
+.fares__summary::before { content: none; }
+.fares__summary { flex-wrap: wrap; }
+.fares__hint { font-weight: 400; color: var(--text-muted); font-size: 0.74rem; }
+
+/* Preis rechts schmal: Herkunft unter dem Preis, Zeiten in einer Zeile */
+.journey__price-box { display: flex; flex-direction: column; align-items: flex-end; }
+.journey__price-label { display: block; margin: 0; font-size: 0.68rem; }
+.journey__times { flex-wrap: nowrap; white-space: nowrap; }
+/* Zugeklappt wie im Entwurf: nur Zeiten, Preis, Züge und Abzeichen. Alles
+   Weitere (Karte, Knöpfe, Details, Tarife, Buchen) erscheint an der
+   gewählten Verbindung - ein Tipp genügt, nichts fällt weg. */
+#results-list .journey:not(.is-selected) > :is(.journey__details, .card-actions, .fares, .shops) { display: none; }
+#results-list .journey.is-selected > :is(.journey__details, .card-actions, .fares, .shops) { animation: v2-auf 0.35s var(--ease-out) both; }
+@keyframes v2-auf { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
