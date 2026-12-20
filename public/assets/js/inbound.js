@@ -6,7 +6,9 @@
  * belegung, welcher einfahrende Zug als dieser wieder abfährt (siehe
  * api/lib/Inbound.php); hier wird gefragt und ein Satz daraus gemacht.
  *
- * Eine SCHÄTZUNG, und so steht sie auch da ("vermutlich"). Sie geht nicht in
+ * Eine SCHÄTZUNG, und so steht sie auch da ("vermutlich") - außer am
+ * Reisetag die Wagenreihung bestätigt sie: dieselbe Triebzugnummer in
+ * beiden Zügen (Server: Inbound::confirm). Sie geht nicht in
  * Benachrichtigungen: eine falsche Meldung "dein Zug kommt zwölf Minuten zu
  * spät" wäre schlimmer als gar keine.
  */
@@ -55,28 +57,86 @@ export function wantsInbound(leg, run = null) {
   return !saysSomething(ein?.departure, ein?.departureReal);
 }
 
-/** Der Zubringer zu einem Abschnitt, oder null. Fehler bleiben still. */
-export async function inboundFor(leg) {
-  const ab = Date.parse(leg.departure);
-  const station = String(leg.from.id);
-  const key = `${station}|${Math.floor(ab / BUCKET_MS)}`;
+/** Die Antwort des Servers für einen Bahnhof um eine Zeit, kurz gemerkt. */
+function linksAt(station, ms) {
+  const key = `${station}|${Math.floor(ms / BUCKET_MS)}`;
   let e = cache.get(key);
   if (!e || Date.now() - e.at > TTL_MS) {
     e = {
       at: Date.now(),
-      promise: api.inbound(station, new Date(ab).toISOString()).then((r) => r.links || []).catch(() => []),
+      promise: api.inbound(station, new Date(ms).toISOString()).then((r) => r.links || []).catch(() => []),
     };
     cache.set(key, e);
   }
-  const links = await e.promise;
-  const nr = String(leg.trainNumber || '');
+  return e.promise;
+}
+
+/** Der Zubringer zu einem Abschnitt, oder null. Fehler bleiben still. */
+export function inboundFor(leg) {
+  return inboundAt(String(leg.from.id), leg.departure, leg.trainNumber, leg.line);
+}
+
+/**
+ * Der Zug, als der ein Zug an seinem STARTBAHNHOF ankam - auch wenn man
+ * selbst erst später einsteigt (Zug-Reiter: "kam als ICE 1103").
+ */
+export async function inboundAt(station, departureIso, trainNumber, line = '') {
+  const ab = Date.parse(departureIso || '');
+  if (!/^\d{7}$/.test(String(station || '')) || !Number.isFinite(ab)) return null;
+  const links = await linksAt(String(station), ab);
+  const nr = String(trainNumber || '');
   const minute = Math.floor(ab / 60_000);
   return links.find((l) => nr && l.departure.trainNumber === nr)
     // Ohne passende Nummer (andere Quelle, andere Schreibweise): gleiche
     // Abfahrtsminute und gleiche Linie.
     || links.find((l) => Math.floor(Date.parse(l.departure.planned) / 60_000) === minute
-      && l.departure.line && l.departure.line.replace(/\s/g, '') === String(leg.line || '').replace(/\s/g, ''))
+      && l.departure.line && l.departure.line.replace(/\s/g, '') === String(line || '').replace(/\s/g, ''))
     || null;
+}
+
+/**
+ * WENDET AUF: als welcher Zug es am ZIEL weitergeht - dieselbe Zuordnung
+ * wie beim Zubringer, nur von der anderen Seite. Am Reisetag mit der
+ * Wagenreihung bestätigt (confidence "units"), sonst geschätzt.
+ */
+export async function onwardAt(station, arrivalIso, trainNumber) {
+  const an = Date.parse(arrivalIso || '');
+  const nr = String(trainNumber || '');
+  if (!/^\d{7}$/.test(String(station || '')) || !Number.isFinite(an) || !nr) return null;
+  const links = await linksAt(String(station), an);
+  return links.find((l) => l.inbound?.trainNumber === nr) || null;
+}
+
+/** Am Reisetag bestätigt: dieselben Triebzüge laut Wagenreihung. */
+const sicher = (link) => link?.confidence === 'units';
+const tzTitel = (link) => `Laut Wagenreihung derselbe Triebzug (Tz ${(link.units || []).join(', ')}).`;
+
+/** Der Satz zu "kam als" am Startbahnhof eines Zuges. */
+export function cameAsText(link, station) {
+  const z = link.inbound;
+  const name = trainLabel({ category: z.category, line: z.line, trainNumber: z.trainNumber, name: z.name });
+  const zeit = hhmm(z.real || z.planned);
+  return {
+    text: sicher(link)
+      ? `Kam in ${station} als ${name} aus ${z.from} an (${zeit})`
+      : `Kam in ${station} vermutlich als ${name} aus ${z.from} an (${zeit})`,
+    title: sicher(link) ? tzTitel(link)
+      : 'Geschätzt aus der Gleisbelegung. Am Reisetag prüft die Wagenreihung, ob es dasselbe Fahrzeug ist.',
+  };
+}
+
+/** Der Satz zu "wendet auf". */
+export function onwardText(link, station) {
+  const d = link.departure;
+  const name = trainLabel({ category: d.category, line: d.line, trainNumber: d.trainNumber, name: d.name });
+  const ziel = d.to ? ` nach ${d.to}` : '';
+  return {
+    text: sicher(link)
+      ? `Wendet in ${station} auf ${name}${ziel}, ab ${hhmm(d.planned)}`
+      : `Fährt in ${station} vermutlich weiter als ${name}${ziel}, ab ${hhmm(d.planned)}`,
+    title: sicher(link) ? tzTitel(link)
+      : 'Geschätzt aus der Gleisbelegung: der Zug, der danach an diesem Gleis beginnt. Am Reisetag prüft die Wagenreihung, ob es dasselbe Fahrzeug ist.',
+  };
 }
 
 /**
@@ -102,9 +162,10 @@ export function inboundText(link) {
   const an = z.real || z.planned;
   const schonDa = Date.parse(an) <= Date.now();
   const verspaetung = z.delay > 0 ? ` (+${z.delay})` : '';
+  const verm = sicher(link) ? '' : 'vermutlich ';
   let text = schonDa
-    ? `Steht vermutlich schon da — kam als ${name} aus ${z.from} um ${hhmm(an)}`
-    : `Kommt vermutlich als ${name} aus ${z.from} um ${hhmm(z.planned)}${verspaetung}`;
+    ? `Steht ${verm}schon da — kam als ${name} aus ${z.from} um ${hhmm(an)}`
+    : `Kommt ${verm}als ${name} aus ${z.from} um ${hhmm(z.planned)}${verspaetung}`;
   if (!schonDa && !z.real) text += ' nach Fahrplan';
   if (link.expectedDeparture) text += ` — Abfahrt wohl erst gegen ${hhmm(link.expectedDeparture)}`;
 
@@ -116,10 +177,10 @@ export function inboundText(link) {
   const lange = Date.parse(link.departure?.planned || '') - bereitAb > LONG_WAIT_MIN * 60_000;
   let board;
   if (schonDa) {
-    board = `Steht vermutlich schon am Gleis · kam als ${herkunft}`;
+    board = `Steht ${verm}schon am Gleis · kam als ${herkunft}`;
   } else {
-    board = (lange ? `Zug vermutlich ab ca. ${hhmm(new Date(bereitAb).toISOString())} am Gleis`
-      : `Einsteigen vermutlich ab ca. ${hhmm(new Date(bereitAb).toISOString())}`)
+    board = (lange ? `Zug ${verm}ab ca. ${hhmm(new Date(bereitAb).toISOString())} am Gleis`
+      : `Einsteigen ${verm}ab ca. ${hhmm(new Date(bereitAb).toISOString())}`)
       + ` · kommt als ${herkunft} um ${hhmm(an)}${verspaetung}${z.real ? '' : ' (Fahrplan)'}`;
   }
   if (link.expectedDeparture) board += ` · Abfahrt wohl erst ${hhmm(link.expectedDeparture)}`;
@@ -127,8 +188,9 @@ export function inboundText(link) {
     text,
     board,
     late: Boolean(link.expectedDeparture),
-    title: 'Geschätzt aus der Gleisbelegung: der Zug, der vorher an diesem Gleis ankommt und hier endet. '
-      + 'Die Bahn meldet nicht, welches Fahrzeug welche Fahrt übernimmt.'
+    title: sicher(link) ? tzTitel(link)
+      : 'Geschätzt aus der Gleisbelegung: der Zug, der vorher an diesem Gleis ankommt und hier endet. '
+      + 'Am Reisetag prüft die Wagenreihung, ob es dasselbe Fahrzeug ist.'
       + (link.confidence === 'line' ? ' Ohne Gleisangabe nur über die Linie zugeordnet.' : ''),
   };
 }
