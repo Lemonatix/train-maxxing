@@ -314,3 +314,18 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .delay-chart__axis { font-family: var(--font-main); }
 .delay-chart__bar rect { transform-box: fill-box; transform-origin: bottom; animation: v2-wachsen 0.6s var(--ease-out) both; }
 @keyframes v2-wachsen { from { transform: scaleY(0); } to { transform: none; } }
+
+/* ---------- 10. Wetter-Reiter: untereinander, Emoji groß, Temperatur rechts */
+
+.wx--tab { gap: 0; }
+.wx__row {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-areas: "ico place temp" "ico time temp" "ico what temp";
+  align-items: center; column-gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border);
+}
+.wx__row:last-of-type { border-bottom: 0; }
+.wx__row > .wx__icon { grid-area: ico; font-size: 1.45rem; justify-self: center; }
+.wx__row > .wx__place { grid-area: place; font-weight: 600; }
+.wx__row > .wx__time { grid-area: time; font-size: 0.74rem; }
+.wx__row > .wx__what { grid-area: what; grid-column: auto; font-size: 0.74rem; }
+.wx__row > .wx__temp { grid-area: temp; font-size: 1.1rem; font-weight: 700; }
