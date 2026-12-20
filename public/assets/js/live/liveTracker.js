@@ -315,7 +315,8 @@ export class LiveTracker {
    * Punkt gleitet dorthin statt zu springen.
    */
   renderDeskMap() {
-    const breit = typeof matchMedia === 'function' && matchMedia('(min-width: 1180px)').matches;
+    // Ab 1024 px: auch ein Laptop mit Browser-Zoom 125 % hat dann die Karte.
+    const breit = typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches;
     this.panel.classList.toggle('has-map', breit);
     if (!breit) { this.stopDeskTick(); return; }
     const neu = !this.deskBox;
