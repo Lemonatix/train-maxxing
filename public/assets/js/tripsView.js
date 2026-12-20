@@ -8,6 +8,7 @@
  * "fährt mein Zug pünktlich?" ohne weiteren Tipp beantwortet ist.
  */
 import { trips, arrivalOf, isPast } from './trips.js';
+import { api } from './api.js';
 import { tripAlerts } from './live/alerts.js';
 import { LiveTracker, GRUND_RE } from './live.js';
 import { trainLabel, RouteMap } from './map.js';
@@ -461,10 +462,32 @@ export function initTrips(root, actions) {
     return box;
   }
 
+  // BAUREIHEN DER GEMERKTEN REISEN beim Server nachfragen - höchstens
+  // alle 30 Minuten, nur kommende Reisen. Was sich ändert, schreibt
+  // trips.refreshSeries() und zeichnet über onChange neu.
+  let baureihenAm = 0;
+  function frischeBaureihen(kommend) {
+    if (Date.now() - baureihenAm < 30 * 60_000) return;
+    const liste = [];
+    for (const t of kommend) {
+      for (const l of t.journey.legs || []) {
+        if (l.mode !== 'train' || !l.trainNumber || !/^(ICE|IC|EC|ECE|IR)$/i.test(String(l.category || ''))) continue;
+        liste.push(`${String(l.category).toUpperCase()}${l.trainNumber}@${String(l.departure || '').slice(0, 10)}`);
+      }
+    }
+    if (!liste.length) return;
+    baureihenAm = Date.now();
+    const eindeutig = [...new Set(liste)].slice(0, 40);
+    api.fleet(eindeutig)
+      .then((r) => trips.refreshSeries(eindeutig.map((x) => x.split('@')[0]), r.series || {}))
+      .catch(() => { baureihenAm = 0; });
+  }
+
   function render() {
     const alle = trips.all();
     const jetzt = Date.now();
     const kommend = alle.filter((t) => !isPast(t, jetzt));
+    frischeBaureihen(kommend);
     const vorbei = alle.filter((t) => isPast(t, jetzt)).reverse();
     nachKm(kommend);
 
