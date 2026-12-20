@@ -1542,5 +1542,37 @@ console.log('\nKalender - eine Reise als .ics');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nGemerkte Reisen: Baureihen auffrischen');
+{
+  const speicher = new Map();
+  globalThis.localStorage ??= {
+    getItem: (k) => (speicher.has(k) ? speicher.get(k) : null),
+    setItem: (k, v) => speicher.set(k, String(v)),
+    removeItem: (k) => speicher.delete(k),
+  };
+  const { trips } = await import('../public/assets/js/trips.js');
+  const leg = (nr, extra) => ({ mode: 'train', category: 'ICE', trainNumber: nr, departure: '2099-12-22T15:02:00+01:00',
+    arrival: '2099-12-22T17:00:00+01:00', from: { name: 'A' }, to: { name: 'B' }, ...extra });
+  const reise = { departure: '2099-12-22T15:02:00+01:00', arrival: '2099-12-22T19:00:00+01:00', legs: [
+    leg('562', { series: '412', seriesName: 'ICE 4 (BR 412)', seriesLearned: 52 }),
+    leg('1064', {}),
+    leg('600', { series: '408', seriesName: 'ICE 3neo (BR 408)' }),
+  ] };
+  if (!trips.has(reise)) trips.toggle(reise);
+  trips.refreshSeries(['ICE562', 'ICE1064', 'ICE600'], {
+    ICE562: { series: '403', seriesName: 'ICE 3 (BR 403)', age: 7, sameDay: false },
+    ICE1064: { series: '403', seriesName: 'ICE 3 (BR 403)', age: 7, sameDay: false },
+    ICE600: { series: '412', seriesName: 'ICE 4 (BR 412)', age: 1, sameDay: false },
+  });
+  const legs = trips.all().find((t) => t.journey.legs[0].trainNumber === '562').journey.legs;
+  pruefe('veraltete gelernte Baureihe wird ersetzt', [legs[0].series, legs[0].seriesLearned], ['403', 7]);
+  pruefe('fehlende Baureihe wird ergänzt', legs[1].series, '403');
+  pruefe('gemessene Baureihe (Wagenreihung) bleibt', legs[2].series, '408');
+  trips.refreshSeries(['ICE562'], {});
+  const l2 = trips.all().find((t) => t.journey.legs[0].trainNumber === '562').journey.legs;
+  pruefe('weiß der Server nichts mehr: gelernte Angabe fällt weg', l2[0].series, undefined);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
