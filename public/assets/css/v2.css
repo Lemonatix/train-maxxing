@@ -1000,3 +1000,11 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 /* ---------- 37. Pfeile: größer und auf mittlerer Höhe ------------------ */
 .journey__times > .journey__arrow { font-size: 1.5rem; font-weight: 500; line-height: 1; position: relative; top: -0.12em; margin: 0 0.1rem; color: var(--text-muted); }
 .journey__stations > .journey__arrow { font-size: 1.15rem; font-weight: 500; line-height: 1; position: relative; top: 0.02em; }
+/* Handy: dort passt es nicht immer in eine Zeile - dann lieber sauber
+   untereinander mit "ab" und "an" statt eines Umbruchs nach dem Pfeil. */
+@media (max-width: 640px) {
+  .journey__stations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  .journey__stations > .journey__station { white-space: normal; }
+  .journey__stations .journey__station-dir { display: inline; }
+  .journey__stations > .journey__arrow { display: none; }
+}
