@@ -11,9 +11,9 @@
 /* ---------- 1. Grundwerte ---------------------------------------------- */
 
 :root {
-  --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-main: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Keine eigene Mono-Schrift mehr: dieselbe Schrift mit gleich breiten Ziffern. */
-  --font-mono: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --radius: 22px;
   --radius-sm: 14px;
