@@ -89,11 +89,11 @@ export async function sequenceInto(body, leg, actions) {
     await actions.loadLines({ legs: [leg] }).catch(() => {});
   }
   const richtung = travelDirection(leg, seq);
-  const woher = seq.awayFromZero
-    ? ' Kopfbahnhof: Der Zug fährt vom Prellbock weg.'
-    : ' Fahrtrichtung aus der Lage der Sektorschilder (OpenStreetMap) und dem Streckenverlauf.';
-  wagen.append(renderSequence(`Ab ${leg.from?.name || ''}`.trim() + ' ·', leg, seq, richtung),
-    el('p', 'wagen__source', sequenceSource(seq) + (richtung ? woher : '')));
+  // v2.0: Quelle und Erklärung stehen im Info-Dialog (ⓘ oben), nicht mehr
+  // unter jeder Reihung. Die Quelle bleibt als Hinweis beim Darüberfahren.
+  const zug = renderSequence(`Ab ${leg.from?.name || ''}`.trim() + ' ·', leg, seq, richtung);
+  zug.title = sequenceSource(seq);
+  wagen.append(zug);
   body.replaceChildren(wagen);
 }
 
@@ -163,13 +163,25 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
     box.append(pfeil);
   }
 
-  const len = seq.length || Math.max(...seq.vehicles.map((v) => v.end));
-  const pct = (m) => `${Math.max(0, Math.min(100, (m / len) * 100)).toFixed(2)}%`;
+  // MASSSTAB: der Zug füllt die Breite (v2.0). Vorher war der ganze
+  // Bahnsteig die Breite - ein kurzer Zug an einem 400-m-Bahnsteig war ein
+  // Strich in der Ecke. Die Sektoren gelten weiter in Metern am Bahnsteig
+  // und werden auf das Stück zugeschnitten, an dem der Zug steht.
+  const vonM = Math.min(...seq.vehicles.map((v) => v.start));
+  const bisM = Math.max(...seq.vehicles.map((v) => v.end));
+  const rand = Math.max(1, (bisM - vonM) * 0.015);
+  const lo = vonM - rand;
+  const hi = bisM + rand;
+  const pos = (m) => Math.max(0, Math.min(100, ((m - lo) / (hi - lo)) * 100));
+  const pct = (m) => `${pos(m).toFixed(2)}%`;
+  const breite = (a, b) => `${(pos(b) - pos(a)).toFixed(2)}%`;
   const bar = el('div', 'wagen__bar');
   for (const s of seq.sectors || []) {
+    // Sektoren ganz neben dem Zug fallen weg, angeschnittene bleiben.
+    if (pos(s.end) - pos(s.start) < 2) continue;
     const d = el('span', 'wagen__sector', s.name);
     d.style.left = pct(s.start);
-    d.style.width = pct(s.end - s.start);
+    d.style.width = breite(s.start, s.end);
     bar.append(d);
   }
 
@@ -205,7 +217,7 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
     const c = el('span', cls.join(' '), '');
     if (!v.loco && v.n != null) c.dataset.n = v.n;
     c.style.left = pct(v.start);
-    c.style.width = pct(v.end - v.start);
+    c.style.width = breite(v.start, v.end);
     c.title = v.loco ? 'Triebkopf / Lok'
       : [`Wagen ${v.n}`, v.first && v.second ? '1./2. Klasse' : v.first ? '1. Klasse' : '2. Klasse',
         v.dining ? 'Bordrestaurant' : null, v.bike ? 'Fahrradstellplätze' : null,
