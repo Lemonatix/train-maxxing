@@ -83,10 +83,25 @@ export function archivName(feeder) {
  * "Umstieg hätte an 13 von 14 Tagen gereicht" - die Schätzung steht dann
  * an jedem Umstieg, nicht nur an den knappen.
  */
+/**
+ * Die Einschätzung als Balken mit „x % klappt“ (v2.0) - vorher stand sie nur
+ * im Tooltip, sichtbar war bloß der Satz mit den Tagen.
+ */
+function chanceGauge(risiko) {
+  const klappt = Math.max(0, Math.min(1, 1 - (risiko.chance ?? 0)));
+  const g = el('span', 'leg__transfer-gauge');
+  const bar = el('span', 'leg__transfer-bar');
+  bar.append(el('i'));
+  bar.style.setProperty('--p', klappt.toFixed(3));
+  g.append(bar, el('b', null, risiko.chance >= 1 ? 'klappt nicht' : `${Math.round(klappt * 100)} % klappt`));
+  return g;
+}
+
 export function transferOk(risiko) {
   const d = risiko.days;
   // Grün nur, wenn es fast immer gereicht hätte - "6 von 8" ist kein Grün.
   const box = el('div', 'leg__transfer leg__transfer--' + (risiko.chance < 0.12 ? 'ok' : 'maybe'));
+  box.append(chanceGauge(risiko));
   box.append(el('span', 'leg__transfer-next',
     `${trainLabel(risiko.feeder)}: Umstieg hätte an ${d.ok} von ${d.n} Tagen gereicht`));
   box.title = (d.atStop
@@ -165,6 +180,7 @@ export function renderTransferWarning(leg, risiko = null) {
       + (risiko.avg != null ? ` (Ø +${String(risiko.avg).replace('.', ',')} min)` : '')
       + (risiko.source === 'baseline' ? ', Näherung aus der Jahresstatistik des Betreibers' : ', aus eigenen Messungen')
       + '. Darunter die nächsten Möglichkeiten — übernehmbar, falls es so kommt.';
+    if (risiko.chance < 1) box.append(chanceGauge(risiko));
     box.append(t);
   } else {
     box.append(el('span', 'leg__transfer-next',
