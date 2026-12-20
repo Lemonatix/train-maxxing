@@ -1110,3 +1110,11 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
   .live__map-card .map__viewport { height: 100%; }
 }
 .live:not(.has-map) > .live__map-card { display: none; }
+
+/* ---------- 44. Desktop-Karte passt ins Fenster, Legende in der Karte ---- */
+@media (min-width: 1180px) {
+  /* Spalte = Fensterhöhe minus Abstand; darin Karte plus Knopf darunter */
+  .side-map .journey__map .map__viewport { height: calc(100vh - 2rem - 4.2rem - 12px); }
+  .side-map .journey__map { position: relative; }
+  .side-map .journey__map > .side-map__legend { left: 18px; bottom: 40px; }
+}
