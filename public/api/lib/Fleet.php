@@ -30,8 +30,14 @@
  */
 final class Fleet
 {
-    /** Ältere Beobachtungen als das gelten nicht mehr. */
-    private const MAX_AGE_DAYS = 90;
+    /**
+     * Ältere Beobachtungen als das gelten nicht mehr. Vorher 90 Tage: Der
+     * Lernlauf fragt jeden Zug spätestens nach sieben Tagen neu (FleetLearner),
+     * ein Wert von vor 52 Tagen heißt also, dass ihn niemand mehr bestätigt
+     * hat - und war falsch (ICE 562 stand als ICE 4 da, fährt aber als ICE 3).
+     * Lieber keine Angabe als eine überholte.
+     */
+    private const MAX_AGE_DAYS = 30;
 
     /**
      * Bis zu diesem Alter reicht das Gelernte, ohne noch einmal nachzufragen.
