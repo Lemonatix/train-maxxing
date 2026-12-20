@@ -404,6 +404,9 @@ try {
         case 'sequence':
             handleSequence($http, $config, $cache);
             break;
+        case 'fleet':
+            handleFleet($config);
+            break;
         case 'share':
             handleShare($cache);
             break;
@@ -441,7 +444,7 @@ try {
             handleSync($config);
             break;
         default:
-            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, trainline, lines, bestprices, nextconnection, localroute, offers, chfare, gbfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync', 400);
+            fail('Unbekannte Aktion. Erlaubt: health, catalogue, locations, journeys, livetrains, traindetails, trainline, lines, bestprices, nextconnection, localroute, offers, chfare, gbfare, weather, departures, sequence, share, shared, fxrate, platforms, works, disruptions, walkroute, pushkey, pushsubscribe, pushunsubscribe, pushtick, inbound, sync, fleet', 400);
     }
 } catch (Throwable $e) {
     // Details bleiben im Log, der Client bekommt nur eine generische Meldung.
