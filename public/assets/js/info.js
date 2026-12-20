@@ -14,6 +14,8 @@ const ABSCHNITTE = [
     'Ohne Echtpreis (ÖBB-, SBB- oder Stadtfahrten) wird geschätzt: aus den Kilometern je Land und dem Kilometerpreis des jeweiligen Normaltarifs. Deine Abos ziehen ihren Rabatt auf dem Teil der Strecke ab, für den sie gelten.',
     'Das Deutschlandticket deckt Nahverkehr in Deutschland und einzelne IC-Strecken, auf denen es anerkannt ist (etwa den IC 87 Stuttgart–Singen).',
     'Für den Schweizer Teil fragt „Preis der SBB“ beim Aufklappen die Schweizer Preisauskunft (NOVA über opentransportdata.swiss, Beta): das günstigste Billett für genau diesen Zug, mit Halbtax, wenn du es angehakt hast. Mit GA ist der Teil frei.',
+    'Spar- und Super Sparpreise sind kontingentiert und können beim Buchen schon weg sein. Abos, die die DB nicht kennt (Halbtax, GA, Vorteilscard, KlimaTicket), stecken in ihren Tarifen nicht.',
+    'Sparbillette der SBB gelten nur für den gewählten Zug. In Großbritannien kommen die Tarife von der Rail Delivery Group: Off-Peak und Super Off-Peak gelten nicht zu allen Zeiten, Advance-Tickets und Railcards sind nicht eingerechnet.',
     'Verbindlich ist immer der Preis im Ticketshop.',
   ]],
   ['puenktlich', 'Pünktlichkeit', [
@@ -35,6 +37,11 @@ const ABSCHNITTE = [
   ['komfort', 'Komfort', [
     'Der Komfortwert kommt vom Fahrzeug: aus der Wagenreihung, wenn es eine gibt, sonst aus dem Fahrzeug, mit dem der Zug zuletzt fuhr, oder aus der Strecke. Die Baureihen der Fernzüge lernt der Server laufend im Hintergrund aus der Wagenreihung – so steht „ICE 4“ auch Tage vor der Fahrt da. Im Nerd-Modus steht dabei, woher er kommt.',
   ]],
+  ['wagenreihung', 'Wagenreihung', [
+    'Die Wagenreihung kommt von der DB (deutscher Fernverkehr) und der SBB (Train Formation Service) und gibt es nur am Reisetag, meist erst wenige Stunden vor der Abfahrt. Bei der SBB stehen die Wagen maßstäblich zueinander, aber nicht zum Bahnsteig.',
+    'Gezeigt wird der Zug am Einstieg, so breit wie möglich; darüber die Sektoren des Bahnsteigs. Die dunkle Nase ist der Triebkopf, der gelbe Streifen die 1. Klasse.',
+    'Der Pfeil zeigt die Fahrtrichtung: aus der Lage der Sektorschilder (OpenStreetMap) und dem Streckenverlauf, im Kopfbahnhof vom Prellbock weg. Wo sie sich nicht bestimmen lässt, fehlt er.',
+  ]],
   ['wege', 'Umstiegswege', [
     'Die Lagepläne zeigen Bahnsteige aus OpenStreetMap. An großen Bahnhöfen gibt es ein eigenes, geprüftes Wegenetz mit Metern und Minuten; „Probe“ heißt, dass ein Weg neu ist und noch beobachtet wird.',
     'Die Minuten richten sich nach dem Gehtempo in den Einstellungen.',
@@ -43,7 +50,7 @@ const ABSCHNITTE = [
     'Beim Aufklappen einer Verbindung steht das Wetter am Ziel zur Ankunft – die Vorhersage des Deutschen Wetterdienstes, bis zehn Tage voraus. Amtliche Warnungen vor Sturm, Schnee, Glätte, Starkregen oder Gewitter an Ziel und Umstiegen stehen darunter: Das sind die häufigsten Wetter-Gründe für Störungen im Bahnverkehr.',
   ]],
   ['quellen', 'Datenquellen', [
-    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Live-Karte Deutschland: gtfs.de (DELFI, CC BY-SA 4.0). Live-Karte Niederlande: OVapi (NDOV). Pünktlichkeit Österreich: Datenquelle ÖBB-Infrastruktur AG (CC BY 3.0 AT). Abfahrtstafeln: DB OpenBoards. Wetter: Deutscher Wetterdienst über Bright Sky. Wege im Bahnhof und Gleise nach Jahresfahrplan: DELFI e.V. (CC BY 4.0). Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
+    'Fahrplan: ÖBB (HAFAS) und DB (bahn.de). München: MVG und MVV. Schweiz: opentransportdata.swiss. Live-Karte Deutschland: gtfs.de (DELFI, CC BY-SA 4.0). Live-Karte Niederlande: OVapi (NDOV). Pünktlichkeit Österreich: Datenquelle ÖBB-Infrastruktur AG (CC BY 3.0 AT). Abfahrtstafeln: DB OpenBoards. Wagenreihung: DB und SBB. Preise Schweiz: NOVA über opentransportdata.swiss; Großbritannien: Rail Delivery Group (Rail Data Marketplace). Wetter: Deutscher Wetterdienst über Bright Sky. Wege im Bahnhof und Gleise nach Jahresfahrplan: DELFI e.V. (CC BY 4.0). Baustellen: strecken-info.de, ÖBB, Ereignismeldungen der Schweiz.',
   ]],
 ];
 
