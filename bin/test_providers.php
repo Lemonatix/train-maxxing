@@ -956,6 +956,28 @@ pruefe('U-Bahn wird nicht der S-Bahn am gleichnamigen Gleis zugeordnet', isset($
 pruefe('pünktlicher Zubringer: keine erwartete Verspätung',
     array_key_exists('expectedDeparture', $m['800'] ?? []) ? $m['800']['expectedDeparture'] : 'fehlt', null);
 
+// Am Reisetag: Triebzugnummern aus der Wagenreihung bestätigen oder verwerfen.
+$paar = static fn(string $ab, string $an): array => [
+    'departure' => ['trainNumber' => $ab, 'category' => 'ICE', 'planned' => '2026-12-20T20:45:00+01:00'],
+    'inbound'   => ['trainNumber' => $an, 'category' => 'ICE', 'planned' => '2026-12-20T19:42:00+01:00',
+        'jid' => '2|#VN#1#ST#1#PI#0#ZI#1#TA#0#DA#201226#1S#8002548#1T#1353#LS#8000261#LT#1942#'],
+    'confidence' => 'platform',
+];
+$tz = ['990' => ['9487'], '881' => ['9487'], '520' => ['0352'], '723' => ['0334']];
+$gefragt = [];
+$einheiten = static function (string $kat, string $nr, string $zeit, ?string $eva = null) use ($tz, &$gefragt): ?array {
+    $gefragt[] = "$nr@" . ($eva ?? 'hier');
+    // Der einfahrende Zug endet hier: nur am Startbahnhof bekannt.
+    return ($nr === '881' || $nr === '723') && $eva === null ? null : ($tz[$nr] ?? null);
+};
+$ok = Inbound::confirm([$paar('990', '881'), $paar('520', '723'), $paar('1', '2')], $einheiten);
+pruefe('gleicher Triebzug: bestätigt', [$ok[0]['confidence'] ?? null, $ok[0]['units'] ?? null], ['units', ['9487']]);
+pruefe('verschiedene Triebzüge: Schätzung fällt weg', count($ok), 2);
+pruefe('ohne Reihung bleibt die Schätzung', $ok[1]['confidence'] ?? null, 'platform');
+pruefe('endet hier: am Startbahnhof aus der Fahrtkennung gefragt', in_array('881@8002548', $gefragt, true), true);
+pruefe('Startbahnhof und -zeit aus der Fahrtkennung',
+    Inbound::origin('2|#VN#1#DA#201226#1S#8002548#1T#1353#LS#8000261#'), ['8002548', '2026-12-20T13:53:00+01:00']);
+
 // ---------------------------------------------------------------------
 echo "\nDieselben Züge, anderer Fußweg\n";
 
