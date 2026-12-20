@@ -314,6 +314,8 @@ export class LiveTracker {
     p.append(this.renderHead());
     const eta = this.renderEta();
     if (eta) p.append(eta);
+    const fahrt = this.renderRideTrack();
+    if (fahrt) p.append(fahrt);
 
     if (this.error) {
       p.append(el('p', 'live__error', this.error));
