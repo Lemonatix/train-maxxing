@@ -87,7 +87,15 @@ export function showRoutePreview(index) {
     gross.type = 'button';
     gross.className = 'journey__map-open';
     gross.textContent = 'Auf der großen Karte zeigen ›';
-    gross.addEventListener('click', () => showLiveMap());
+    gross.addEventListener('click', () => {
+      // Auf der großen Karte oben links dasselbe kleine Fenster wie neben
+      // der Desktop-Liste: Zeiten, Züge, Halte, Knöpfe (v2.0).
+      const i = state.ranked.findIndex((e) => e.journey === previewJourney);
+      const k = $('#results-list')?.querySelector(`.journey[data-index="${i}"]`);
+      const gk = document.getElementById('map');
+      if (i >= 0 && k && gk) sidePanel(gk, state.ranked[i], k, { gross: true });
+      showLiveMap();
+    });
     huelle.append(box, gross);
 
     routePreview = new RouteMap(box);
@@ -126,6 +134,9 @@ export function showRoutePreview(index) {
   } else {
     routePreview.setData([entry], 0, null);
   }
+  // Steht das Fenster schon auf der großen Karte, zeigt es die neue Wahl.
+  const gk = document.getElementById('map');
+  if (gk?.querySelector(':scope > .side-map__panel')) sidePanel(gk, entry, card, { gross: true });
   if (neu && huelle.open && ziel.isConnected) {
     routePreview.fit();
     routePreview.render();
@@ -138,9 +149,9 @@ export function showRoutePreview(index) {
  * Halte mit Umstiegen) und eine Legende. Zuklappbar; der Zustand bleibt.
  */
 let sideOffen = true;
-function sidePanel(seite, entry, card) {
-  seite.querySelector('.side-map__panel')?.remove();
-  seite.querySelector('.side-map__legend')?.remove();
+function sidePanel(seite, entry, card, { gross = false } = {}) {
+  seite.querySelector(':scope > .side-map__panel')?.remove();
+  seite.querySelector(':scope > .side-map__legend')?.remove();
   const j = entry.journey;
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
   const box = el('details', 'side-map__panel');
@@ -185,6 +196,8 @@ function sidePanel(seite, entry, card) {
   const details = el('button', 'live-btn', 'Details');
   details.type = 'button';
   details.addEventListener('click', () => {
+    // Von der großen Karte erst zurück zu den Verbindungen.
+    if (gross) document.getElementById('tab-search')?.click();
     const d = [...card.querySelectorAll('details.journey__details')].find((x) => !x.classList.contains('journey__route'));
     if (d && !d.open) d.querySelector('summary')?.click();
     card.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -195,6 +208,19 @@ function sidePanel(seite, entry, card) {
   stern.addEventListener('click', () => card.querySelector('.save-btn')?.click());
   knoepfe.append(live, details, stern);
   box.append(knoepfe);
+  if (gross) {
+    // Auf der großen Karte lässt es sich ganz wegklicken.
+    const zu = el('button', 'live-btn side-map__close', '×');
+    zu.type = 'button';
+    zu.title = 'Fenster schließen';
+    zu.setAttribute('aria-label', 'Fenster schließen');
+    zu.addEventListener('click', () => box.remove());
+    knoepfe.append(zu);
+    box.classList.add('side-map__panel--gross');
+    box.open = true;
+    seite.append(box);
+    return;
+  }
   const legende = el('div', 'side-map__legend');
   legende.append(el('span', 'is-mine', 'gewählte Verbindung'), el('span', 'is-other', 'weitere Treffer'));
   seite.append(box, legende);
@@ -246,8 +272,16 @@ export function addRouteStubs() {
       e.preventDefault();
       e.stopPropagation();
       writePreviewOpen(true);
-      if (routePreview?.huelle) routePreview.huelle.open = true;
+      // Erst zu, dann im nächsten Bild auf: so gleitet die Karte auf wie
+      // jeder andere Ausklapper, statt sofort dazustehen.
+      const h = routePreview?.huelle;
+      if (h) h.open = false;
       select(Number(card.dataset.index));
+      if (h) requestAnimationFrame(() => requestAnimationFrame(() => {
+        h.classList.add('is-opening');
+        h.open = true;
+        setTimeout(() => h.classList.remove('is-opening'), 900);
+      }));
     });
     const vor = card.querySelector(':scope > .card-actions, :scope > .journey__details');
     card.insertBefore(d, vor);
