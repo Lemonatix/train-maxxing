@@ -223,8 +223,9 @@ export function trainFacts(journey, leg, comfortEntry, state) {
   const typ = typeOf(leg);
   zeile('Zug', [trainLabel(leg), typ.long, leg.direction ? `Richtung ${leg.direction}` : null].filter(Boolean).join(' · '));
   if (comfortEntry?.model) {
-    zeile('Fahrzeug', comfortEntry.model.label);
-    out.push(el('p', 'fahrt__muted', modelSource(leg, comfortEntry)));
+    // Woher die Angabe kommt: als Hinweis beim Darüberfahren statt eigener
+    // Zeile (v2.0 - Erklärungen stehen im Info-Dialog).
+    zeile('Fahrzeug', comfortEntry.model.label, modelSource(leg, comfortEntry));
   } else if (leg.seriesName || leg.series) {
     zeile('Fahrzeug', leg.seriesName || `Baureihe ${leg.series}`);
   }
