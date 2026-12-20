@@ -375,8 +375,8 @@ export function buildNerdControls() {
  */
 export function setupTheme() {
   const stored = localStorage.getItem(THEME_KEY);  // 'light' | 'dark' | null
-  const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)');
-  const initial = stored || (systemDark?.matches ? 'dark' : 'light');
+  // v2.0: dunkel ist der Standard - hell nur, wer es umgeschaltet hat.
+  const initial = stored || 'dark';
   applyTheme(initial, { persist: false });
 
   const btn = $('#theme-toggle');
@@ -386,12 +386,6 @@ export function setupTheme() {
       applyTheme(next, { persist: true });
     });
   }
-
-  // Solange keine explizite Wahl gespeichert ist, dem System folgen.
-  systemDark?.addEventListener?.('change', (e) => {
-    if (localStorage.getItem(THEME_KEY)) return;
-    applyTheme(e.matches ? 'dark' : 'light', { persist: false });
-  });
 }
 
 /**
