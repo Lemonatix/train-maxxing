@@ -12,7 +12,7 @@ import { OCCUPANCY_SHORT, el, icon, occupancyOf, zonesLabel } from './util.js';
 import { stationsLine } from './platform.js';
 import { renderBritishFare, renderFares, renderSwissFare } from './fares.js';
 import { naechste, nurTaktGekappt, taktAuffang } from './transfers.js';
-import { journeyBar, kmLabel } from './walk.js';
+import { journeyBar, kmLabel, modeOf } from './walk.js';
 import { appendDayShift, readyLine } from './stops.js';
 import { renderLegs } from './legs.js';
 
@@ -358,6 +358,8 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
     const chip = el('span', 'chip');
     chip.classList.add(type.longDistance ? 'chip--fern' : 'chip--nah');
     if (type.night) chip.classList.add('chip--night');
+    // Farbe des Verkehrsmittels wie im Streckenverlauf (v2.0)
+    chip.dataset.mode = modeOf(leg);
 
     // Beschriftung aus einer Hand: im Nahverkehr die Linie, im Fernverkehr
     // die Zugnummer - siehe trainLabel(). Die Gattung normalisiert es selbst.
