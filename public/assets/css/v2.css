@@ -1069,3 +1069,30 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .wagen__unit { margin: -0.1rem 0 0.45rem; font-size: 0.78rem; font-weight: 600; color: var(--text-dim); }
 /* Die Live-Verfolgung steht nur im Reisen-Tab (tabs.js) */
 .live.is-elsewhere { display: none; }
+
+/* ---------- 42. Punkte genau auf Höhe der Orte, mittig auf der Linie ---- */
+/* Mitte der ersten Textzeile = Polster oben + halbe Zeilenhöhe (1,6). */
+.leg__line > .leg__station { line-height: 1.6; }
+.leg[data-mode] > .leg__line::before { top: calc(0.05rem + 0.72rem - 7px); }
+.leg[data-mode]::before { top: calc(0.05rem + 0.72rem); bottom: calc(0.62rem + 1.6px); }
+.leg[data-mode] > .leg__stops .stop { line-height: 1.6; }
+.leg[data-mode] > .leg__stops .stop::before { top: calc(0.15em + 0.8em - 5px); }
+/* Live: Name oben bündig statt an der Grundlinie der Zeiten - sonst
+   rutschte er je nach Zeitzeile um 2 px, und der Punkt saß daneben. */
+.live__stop { align-items: flex-start; }
+.live__stop-name { line-height: 1.6; padding-top: 0; }
+.live__stop::after { top: calc(0.15em + 0.8em - 5px); }
+.live__stop:first-child::after, .live__stop:last-child::after { top: calc(0.15em + 0.8em - 7px); }
+.live__stop:first-child::before { top: calc(0.15em + 0.8em); }
+.live__stop:last-child::before { bottom: calc(100% - 0.15em - 0.8em); }
+/* Die Linie endet genau im letzten Punkt - auch wenn die letzte Zeile
+   höher ist als der Name (verspätet: zwei Zeiten untereinander, "+1"). Das
+   Stück darunter deckt eine Fläche in der Kartenfarbe ab; der Punkt liegt
+   darüber. */
+.leg[data-mode] > .leg__line::before { z-index: 2; }
+.leg[data-mode] > .leg__line:last-of-type::after {
+  content: ''; position: absolute; z-index: 1;
+  left: calc(var(--t-col) + var(--rail-gap) / 2 - 3px); width: 6px;
+  top: calc(0.05rem + 0.72rem); bottom: 0; background: var(--surface);
+}
+.leg[data-mode] { position: relative; }
