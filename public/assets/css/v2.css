@@ -399,3 +399,24 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
   /* Die Karte steht immer daneben - kein Eintrag „Route auf der Karte“ je Verbindung */
   #results-list .journey__route--stub { display: none; }
 }
+
+/* ---------- 14. Nachbartage als Säulen, Empfehlung als grüne Fläche ---- */
+
+.bp__dayrow { display: flex; gap: 0.35rem; align-items: stretch; height: 132px; }
+.bp__day {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px;
+  padding: 4px 0; border: 0; background: none; color: var(--text-dim); border-radius: var(--radius-sm);
+}
+.bp__day:hover:not(:disabled) { background: var(--surface-inset); }
+.bp__day-bar { display: block; width: 100%; max-width: 28px; height: calc(var(--h) * 70px); min-height: 3px;
+  border-radius: 7px 7px 3px 3px; background: var(--surface-raise); transform-origin: bottom;
+  animation: v2-wachsen 0.6s var(--ease-out) both; }
+.bp__day-price { font-family: var(--font-main); font-size: 0.74rem; font-weight: 700; }
+.bp__day-name { font-size: 0.66rem; white-space: nowrap; color: var(--text-muted); }
+.bp__day.is-current { border: 0; color: var(--text); }
+.bp__day.is-current .bp__day-bar { background: var(--accent); }
+.bp__day.is-current .bp__day-name { color: var(--text); font-weight: 700; }
+.bp__day.is-best { border: 0; color: var(--green); }
+.bp__day.is-best .bp__day-bar { background: var(--green); }
+.bp__advice { padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); background: var(--green-soft); }
+.bp__advice p:last-child { margin-bottom: 0; }
