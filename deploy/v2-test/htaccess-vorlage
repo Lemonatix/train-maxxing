@@ -16,12 +16,13 @@ AuthName "train-maxxing v2 (Test)"
 AuthUserFile /HIER/DEN/PFAD/EINTRAGEN/train-maxxing-v2/.htpasswd
 Require valid-user
 
-# Das Manifest holt der Browser ohne Passwort - ohne diese Ausnahme ließe
-# sich die Seite nicht als App auf den Startbildschirm legen. Es enthält nur
-# Name, Farben und Symbol.
-<Files "manifest.webmanifest">
+# Manifest und App-Symbole holt der Browser ohne Passwort - ohne diese
+# Ausnahme ließe sich die Seite nicht als App auf den Startbildschirm legen,
+# und iOS zeigt statt des Symbols nur den ersten Buchstaben ("T"). Darin
+# stehen nur Name, Farben und das Symbol.
+<FilesMatch "^(manifest\.webmanifest|apple-touch-icon.*\.png|favicon.*\.(png|svg|ico)|icon-.*\.png)$">
     Require all granted
-</Files>
+</FilesMatch>
 
 # Die Passwortdatei und die Schlüssel nie ausliefern.
 <FilesMatch "^(\.htpasswd|config(\.local)?(\.example)?\.php)$">
