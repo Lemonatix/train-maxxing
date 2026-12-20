@@ -100,6 +100,19 @@ export function showRoutePreview(index) {
 
     routePreview = new RouteMap(box);
     routePreview.huelle = huelle;
+    // Ändert sich die Größe (Fenster, Spalte daneben, Aufklappen), neu
+    // zeichnen - sonst blieb ein Streifen ohne Kacheln schwarz.
+    if (typeof ResizeObserver === 'function') {
+      let w = 0;
+      let h = 0;
+      new ResizeObserver(([e]) => {
+        const { width, height } = e.contentRect;
+        if (Math.abs(width - w) < 1 && Math.abs(height - h) < 1) return;
+        w = width;
+        h = height;
+        if (width > 0 && height > 0) routePreview.render();
+      }).observe(box);
+    }
     huelle.addEventListener('toggle', () => {
       writePreviewOpen(huelle.open);
       // Zugeklappt ist die Karte null Pixel breit - erst offen passt der
@@ -151,7 +164,7 @@ export function showRoutePreview(index) {
 let sideOffen = true;
 function sidePanel(seite, entry, card, { gross = false } = {}) {
   seite.querySelector(':scope > .side-map__panel')?.remove();
-  seite.querySelector(':scope > .side-map__legend')?.remove();
+  seite.querySelector('.side-map__legend')?.remove();
   const j = entry.journey;
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
   const box = el('details', 'side-map__panel');
@@ -234,7 +247,10 @@ function sidePanel(seite, entry, card, { gross = false } = {}) {
   }
   const legende = el('div', 'side-map__legend');
   legende.append(el('span', 'is-mine', 'gewählte Verbindung'), el('span', 'is-other', 'weitere Treffer'));
-  seite.append(box, legende);
+  // Die Legende gehört IN die Karte, nicht an den Rand der Spalte - dort
+  // ragte sie über die Karte hinaus (unter ihr steht noch der Knopf).
+  seite.append(box);
+  (seite.querySelector('.journey__map') || seite).append(legende);
 }
 
 /** Die Kartenspalte neben der Liste, wenn das Fenster breit genug ist. */
