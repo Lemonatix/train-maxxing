@@ -17,7 +17,7 @@ import { api } from './api.js';
 import { setupAutocomplete, renderFavoriteChips, isStation } from './autocomplete.js';
 import { places } from './favorites.js';
 import { trainLabel } from './map.js';
-import { gleisNr } from './render.js';
+import { gleisNr, modeOf } from './render.js';
 import { typeOf } from './data/trains.js';
 
 const BOARD_KEY = 'train-maxxing:board';
@@ -332,6 +332,7 @@ export function initBoard(root) {
 
     const typ = typeOf({ ...e, mode: 'train' });
     const chip = el('span', 'dep__line chip ' + (typ.longDistance ? 'chip--fern' : 'chip--nah'), trainLabel(e));
+    chip.dataset.mode = modeOf({ ...e, mode: 'train' });
     main.append(chip);
 
     const richtung = el('span', 'dep__dir', e.direction || '');
