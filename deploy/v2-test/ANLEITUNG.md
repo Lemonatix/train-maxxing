@@ -63,6 +63,11 @@ In ihr steht nur ein Hash, nicht das Passwort selbst.
 3. In `htaccess-vorlage` die Zeile `AuthUserFile` anpassen: der angezeigte
    Pfad, aber mit `/.htpasswd` statt `/public` am Ende, also z. B.
    `AuthUserFile /homepages/12/d123456789/htdocs/train-maxxing-v2/.htpasswd`
+   **Bei IONOS `/kunden` davorsetzen**, also
+   `AuthUserFile /kunden/homepages/12/d123456789/htdocs/train-maxxing-v2/.htpasswd`:
+   PHP sieht den Pfad ohne, Apache braucht ihn mit. Ohne `/kunden` kommt
+   nach der Passworteingabe „Internal Server Error“ – auch bei falschem
+   Passwort.
 4. Als `/train-maxxing-v2/.htaccess` hochladen.
 
 Ab jetzt fragt der Browser nach Benutzername und Passwort.
