@@ -700,3 +700,15 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 .side-map__legend span { display: flex; align-items: center; gap: 0.5rem; }
 .side-map__legend span::before { content: ''; width: 18px; height: 3px; border-radius: 2px; background: var(--accent); }
 .side-map__legend .is-other::before { background: var(--text-muted); opacity: 0.6; }
+
+/* ---------- 28. Suchformular: weniger Luft unter Reiseprofil/Optionen ---- */
+
+.opt-group > summary { padding: 0.55rem 0; }
+.opt-group + .actions, #search-form .actions { margin-top: 0.4rem; padding-top: 0.75rem; }
+.opt-group:last-of-type { border-bottom: 0; }
+.opt-group:not([open]) { padding-bottom: 0; }
+/* Umsteigezeit nicht über die ganze Breite */
+#options-box .row--options { grid-template-columns: minmax(0, 340px); }
+#options-box .row--options .field--wide { grid-column: auto; }
+/* Kein Pfeil im Kartenfenster - ein Tipp auf die Kopfzeile klappt es trotzdem zu */
+.side-map__head::after { content: none; }
