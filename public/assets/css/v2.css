@@ -39,9 +39,10 @@
   --text: #14181f;
   --text-dim: #4b5563;
   --text-muted: #7b8491;
-  --accent: #1d5fd6;
+  /* Hauptfarbe: Rot zum Ausprobieren (vorher Blau #1d5fd6) */
+  --accent: #d52b41;
   --accent-text: #ffffff;
-  --accent-soft: rgba(29, 95, 214, 0.09);
+  --accent-soft: rgba(213, 43, 65, 0.09);
   /* „Info“ ist türkis, damit es sich vom Blau abhebt */
   --purple: #0e7c86;
   --purple-soft: rgba(14, 124, 134, 0.09);
@@ -53,7 +54,7 @@
   --rose-soft: rgba(200, 40, 59, 0.09);
   --db-red: #c8283b;
   --db-red-soft: rgba(200, 40, 59, 0.09);
-  --glow-accent: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(29, 95, 214, 0.18);
+  --glow-accent: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(213, 43, 65, 0.16);
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
   --shadow-md: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 30px rgba(16, 24, 40, 0.07);
   --shadow-lg: 0 14px 40px rgba(16, 24, 40, 0.14), 0 4px 12px rgba(16, 24, 40, 0.06);
@@ -76,9 +77,10 @@
   --text: #eef1f5;
   --text-dim: #a9b2bf;
   --text-muted: #737d8b;
-  --accent: #5b9cff;
-  --accent-text: #071631;
-  --accent-soft: rgba(91, 156, 255, 0.14);
+  /* Hauptfarbe: Rot zum Ausprobieren (vorher Blau #5b9cff) */
+  --accent: #ef4b5f;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(239, 75, 95, 0.14);
   --purple: #3fc1c9;
   --purple-soft: rgba(63, 193, 201, 0.13);
   --green: #3ccf8e;
@@ -89,7 +91,7 @@
   --rose-soft: rgba(255, 107, 107, 0.14);
   --db-red: #ff6b6b;
   --db-red-soft: rgba(255, 107, 107, 0.14);
-  --glow-accent: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(91, 156, 255, 0.22);
+  --glow-accent: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(239, 75, 95, 0.2);
   --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
   --shadow-md: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35);
