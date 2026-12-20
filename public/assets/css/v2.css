@@ -595,3 +595,53 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 #results-list .journey:not(.is-selected) > :is(.journey__details, .card-actions, .fares, .shops) { display: none; }
 #results-list .journey.is-selected > :is(.journey__details, .card-actions, .fares, .shops) { animation: v2-auf 0.35s var(--ease-out) both; }
 @keyframes v2-auf { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 23. Unterwegs: Einstieg-Zeile, Zug bleibt auf der Schiene ---- */
+
+/* Mit „Einstieg ab …“ steht über Zeit und Name eine eigene Zeile - der
+   Punkt gehört zur Zeile mit dem Namen, nicht zu dieser. */
+/* Die Einstieg-Zeile ist 1,27 rem hoch (nachgemessen): um so viel tiefer. */
+.live__stop.has-board::after { top: calc(0.85em + 1.27rem - 5px); }
+.live__stop.has-board:first-child::after, .live__stop.has-board:last-child::after { top: calc(0.85em + 1.27rem - 7px); }
+.live__stop.has-board:first-child::before { top: calc(0.85em + 1.27rem); }
+/* Der Zug fährt auf der Schiene: bei 0 % steht sein Ende am Anfang, bei
+   100 % die Nase am Ende - vorher stand er am Start links neben der Schiene. */
+.live__ride-train { left: calc(var(--ride) * (100% - 46px)); transform: none; }
+.live__ride-done { width: calc(var(--ride) * (100% - 46px) + 40px); }
+
+/* ---------- 24. Kopf: ohne Unterzeile, auf dem Desktop eine Zeile ------- */
+
+.page-head .sub { display: none; }
+@media (min-width: 1120px) {
+  .wrap { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 1.5rem; align-items: center; }
+  .wrap > * { grid-column: 1 / -1; }
+  .page-head { display: contents; }
+  .page-head__title { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1.25rem; }
+  .page-head__title h1 { margin: 0; }
+  .page-head .back { margin: 0; }
+  .wrap > .tabs { grid-column: 2; grid-row: 1; justify-self: start; margin: 0 0 1.25rem; }
+  .page-head__ctl { grid-column: 3; grid-row: 1; justify-self: end; margin-bottom: 1.25rem; }
+  .page-head__icons { position: static; }
+}
+
+/* ---------- 25. Verbindungen: Zeit links der Linie, Ort und Gleis rechts -- */
+
+:root { --t-col: 3.1rem; --rail-gap: 30px; }
+/* Linienmitte: rechts neben der Zeitspalte */
+.legs { padding-left: 0; }
+.leg[data-mode]::before { left: calc(var(--t-col) + var(--rail-gap) / 2 - 2px); }
+.leg__when { flex: 0 0 var(--t-col); margin-right: var(--rail-gap); display: flex; flex-direction: column; line-height: 1.15; }
+.leg__when .leg__time { font-family: var(--font-main); font-weight: 700; font-size: 0.92rem; }
+.leg__when .leg__time--planned { font-size: 0.72rem; font-weight: 500; }
+.leg__when .leg__day { font-size: 0.66rem; }
+.leg[data-mode] > .leg__line::before { left: calc(var(--t-col) + var(--rail-gap) / 2 - 7px); top: calc(0.62rem - 7px); }
+.leg[data-mode]::before { top: 0.62rem; bottom: 0.62rem; }
+.leg__line { align-items: flex-start; }
+.leg__line > .leg__station { padding-top: 0.05rem; font-weight: 600; color: var(--text); }
+/* Alles andere im Abschnitt rückt rechts der Linie ein */
+.leg[data-mode] > :not(.leg__line):not(.leg__stops) { margin-left: calc(var(--t-col) + var(--rail-gap)); }
+.leg[data-mode] > .leg__stops > .leg__stops-sum { margin-left: calc(var(--t-col) + var(--rail-gap)); }
+/* Zwischenhalte: Zeit links, Punkt auf der Linie, Name rechts */
+.leg[data-mode] > .leg__stops { padding-left: 0; }
+.leg[data-mode] > .leg__stops .stop { grid-template-columns: var(--t-col) minmax(0, 1fr); column-gap: var(--rail-gap); }
+.leg[data-mode] > .leg__stops .stop::before { left: calc(var(--t-col) + var(--rail-gap) / 2 - 5px); }
