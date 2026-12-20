@@ -12,6 +12,7 @@ import { LiveTracker, GRUND_RE } from './live.js';
 import { trainLabel, RouteMap } from './map.js';
 import { journeyToIcs, icsFileName, downloadIcs } from './ics.js';
 import { renderJourneyCard } from './render.js';
+import { typeOf } from './data/trains.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
 
@@ -493,23 +494,40 @@ export function initTrips(root, actions) {
 
     const box = el('section', 'trips__next' + (s?.cancelled ? ' is-cancelled' : delay >= 5 ? ' is-late' : ''));
     box.setAttribute('aria-label', 'Nächste Reise');
+
+    // v2.0, aufgebaut wie "Unterwegs" im Entwurf: oben Zug, Richtung und
+    // Lage; darunter groß die Abfahrt links und "noch …" rechts.
     const kopf = el('div', 'trips__next-head');
-    kopf.append(el('span', 'trips__next-kicker', 'Nächste Reise'), el('span', 'trips__next-when', bis));
+    kopf.append(el('span', 'trips__next-kicker', 'Nächste Reise'));
+    if (erster && erster.mode !== 'walk') {
+      const chip = el('span', 'chip ' + (typeOf(erster)?.longDistance ? 'chip--fern' : 'chip--nah'), trainLabel(erster));
+      kopf.append(chip);
+    }
+    kopf.append(el('span', 'trips__next-route', `${von} → ${nach}`));
+    const lage = s?.cancelled ? ['fällt aus', 'is-bad'] : delay >= 5 ? [`+${delay} min`, 'is-warn']
+      : delay > 0 ? [`+${delay} min`, 'is-minor'] : null;
+    if (lage) kopf.append(el('span', `trips__next-badge ${lage[1]}`, lage[0]));
     box.append(kopf);
 
-    const zeile = el('div', 'trips__next-main');
+    const eta = el('div', 'trips__next-main');
+    const links = el('div', 'trips__next-col');
+    links.append(el('span', 'trips__next-label', `Abfahrt ${erster?.from?.name || von}`));
     const zeit = el('span', 'trips__next-time', uhr(ab));
-    if (delay > 0) zeit.append(el('s', 'trips__next-plan', uhr(plan)), el('span', 'trips__next-delay', `+${delay}`));
-    zeile.append(zeit, el('span', 'trips__next-route', `${von} → ${nach}`));
-    box.append(zeile);
+    if (delay > 0) zeit.append(el('s', 'trips__next-plan', uhr(plan)));
+    links.append(zeit);
+    const rechts = el('div', 'trips__next-col trips__next-col--right');
+    // Kurz, damit es groß neben die Abfahrt passt: "45 min", "13:30 h".
+    const bald = min > 0 && min < 24 * 60;
+    const noch = !bald ? bis : min < 60 ? `${min} min` : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`;
+    rechts.append(el('span', 'trips__next-label', bald ? 'noch' : ''), el('span', 'trips__next-when', noch));
+    eta.append(links, rechts);
+    box.append(eta);
 
     const info = [];
-    if (erster && erster.mode !== 'walk') info.push(trainLabel(erster));
     const gl = erster?.from?.platformReal || erster?.from?.platform;
     if (gl) info.push(erster?.from?.platformReal ? `Gleis ${gl} (statt ${erster.from.platform})` : `Gleis ${gl}`);
     const umstiege = j.legs.filter((l) => l.mode !== 'walk').length - 1;
     info.push(umstiege <= 0 ? 'direkt' : `${umstiege} Umstieg${umstiege === 1 ? '' : 'e'}`);
-    if (s?.cancelled) info.unshift('fällt aus');
     box.append(el('p', 'trips__next-info', info.join(' · ')));
 
     const reihe = el('div', 'trips__next-row');
