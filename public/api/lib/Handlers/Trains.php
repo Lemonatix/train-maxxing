@@ -933,8 +933,11 @@ function handleInbound(Http $http, array $config, Cache $cache): void
     // die Zeit kurz nach jeder Ankunft abdecken, und umgekehrt.
     [$dDat, $dZeit] = $at($t - 7200);
     [$aDat, $aZeit] = $at($t - 7200);
-    $ab = $oebb->stationBoard($station, $dDat, $dZeit, false, 210, 200);
-    $an = $oebb->stationBoard($station, $aDat, $aZeit, true, 210, 200);
+    // Bis 400 Einträge: an großen Knoten (München) reichten 200 nur bis
+    // eine Stunde vor dem Ende des Fensters - spätere Abfahrten fanden
+    // keinen Zubringer (ICE 990 ab 20:45, kam als ICE 881).
+    $ab = $oebb->stationBoard($station, $dDat, $dZeit, false, 210, 400);
+    $an = $oebb->stationBoard($station, $aDat, $aZeit, true, 210, 400);
     if (!$ab['ok'] || !$an['ok']) {
         // Beiwerk: ohne Tafel eben keine Angabe, kein Fehler im Panel.
         ok(['links' => [], 'error' => $ab['error'] ?? $an['error']]);
@@ -949,6 +952,19 @@ function handleInbound(Http $http, array $config, Cache $cache): void
             return $d !== false && $d >= $t - 1800 && $d <= $t + 5400;
         }
     ));
+    // Am Reisetag: mit den Triebzugnummern aus der Wagenreihung prüfen.
+    $wr = $config['providers']['wagenreihung'] ?? [];
+    if (($wr['enabled'] ?? false) === true && str_starts_with($station, '80')) {
+        $cs = new CoachSequence($http, $wr, $cache);
+        $links = Inbound::confirm($links, static function (string $kat, string $nr, string $zeit, ?string $eva = null) use ($cs, $station): ?array {
+            if ($eva !== null && !str_starts_with($eva, '80')) {
+                return null;
+            }
+            $seq = $cs->sequence($eva ?? $station, $nr, $kat, $zeit);
+            $e = array_values(array_filter(array_column($seq['trains'] ?? [], 'unit')));
+            return $e === [] ? null : $e;
+        });
+    }
     $cache->set($key, $links);
     ok(['links' => $links, 'cached' => false]);
 }
