@@ -33,6 +33,15 @@ export async function loadBestPrices() {
     if (iv.length < 2) {
       // Heute fast vorbei oder nichts zu holen: Andere Tage gehen trotzdem.
       if (res.ok === false) return;
+      // Statt einer leeren Fläche über der Linie: sagen, warum hier keine
+      // Balken stehen (meist ist der Tag fast vorbei).
+      const head = document.createElement('div');
+      head.className = 'bp__head bp__head--note';
+      const tagName = new Date(`${state.date}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+      head.textContent = iv.length
+        ? `Am ${tagName} gibt es nur noch ein Preisfenster: ab ${iv[0].from} Uhr ab ${money(iv[0].amount, 'EUR')}.`
+        : `Für ${tagName} nennt die DB keine Preise nach Tageszeit mehr – der Tag ist fast vorbei.`;
+      box.append(head);
       box.append(flexibleDays(iv.length ? Math.min(...iv.map((x) => x.amount)) : null));
       box.hidden = false;
       return;
