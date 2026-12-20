@@ -203,6 +203,8 @@ export const api = {
 
   /** Vermutliche Zubringer der Züge, die an diesem Bahnhof beginnen - siehe inbound.js. */
   inbound: (station, time, opts) => call('inbound', { station, time }, opts),
+  /** Gelernte Baureihen einzelner Züge: ["ICE562@2026-12-22", …] */
+  fleet: (trains, opts) => call('fleet', { trains: trains.join(',') }, opts),
 
   /**
    * Zuglauf aus einer anderen Quelle als HAFAS: `{ db: journeyId }` für
