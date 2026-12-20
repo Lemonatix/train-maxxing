@@ -66,7 +66,9 @@ export function modelSource(leg, comfortEntry) {
 export function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   const reiter = [];
   if (canSequence(leg, actions)) reiter.push(['reihung', 'Wagenreihung']);
-  if (actions?.loadRun && actions.canRun?.(leg)) reiter.push(['lauf', 'Zuglauf']);
+  // „Zug“ und „Zuglauf“ sind EIN Reiter (v2.0): erst das Fahrzeug und der
+  // Zubringer, darunter der ganze Lauf vom Start- bis zum Endbahnhof.
+  const mitLauf = Boolean(actions?.loadRun && actions.canRun?.(leg));
   reiter.push(['zug', 'Zug']);
   if (accessNotes(leg).length) reiter.push(['zugang', 'Zugang']);
   if (historyOf(journey, leg)) reiter.push(['puenktlich', 'Pünktlichkeit']);
@@ -107,12 +109,18 @@ export function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
     body.setAttribute('role', 'tabpanel');
     panel.replaceChildren(leiste, body);
     if (aktiv === 'reihung') sequenceInto(body, leg, actions);
-    else if (aktiv === 'lauf') runInto(body, leg, state, actions);
     else if (aktiv === 'puenktlich') punctualityInto(body, journey, leg, actions);
     else if (aktiv === 'wetter') weatherInto(body, leg, actions);
     else if (aktiv === 'karte') legMapInto(body, journey, leg, actions);
     else if (aktiv === 'zugang') body.append(...accessInto(leg));
-    else body.append(...trainFacts(journey, leg, comfortEntry, state));
+    else {
+      body.append(...trainFacts(journey, leg, comfortEntry, state));
+      if (mitLauf) {
+        const lauf = el('div', 'fahrt__lauf');
+        body.append(lauf);
+        runInto(lauf, leg, state, actions);
+      }
+    }
   };
 
   button.addEventListener('click', (e) => {
