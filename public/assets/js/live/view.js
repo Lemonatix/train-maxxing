@@ -117,6 +117,51 @@ export const viewMethods = {
     return box;
   },
 
+  /**
+   * Wie weit die Fahrt ist, als kleiner Zug auf einer Schiene (v2.0).
+   *
+   * Nach der Zeit, nicht nach GPS: von der Abfahrt des ersten bis zur
+   * Ankunft des letzten Zuges, mit Echtzeit, wo es sie gibt. Bei jedem
+   * Auffrischen fährt der Zug von seiner letzten Stelle zur neuen - langsam,
+   * aber man sieht ihn vorankommen.
+   */
+  renderRideTrack() {
+    const erster = this.legs[0];
+    const letzter = this.legs[this.legs.length - 1];
+    if (!erster || !letzter) return null;
+    const ab = LiveTracker.legTime(erster, 'departure')?.at ?? Date.parse(erster.leg.departure || '');
+    const an = LiveTracker.legTime(letzter, 'arrival')?.at ?? Date.parse(letzter.leg.arrival || '');
+    if (!Number.isFinite(ab) || !Number.isFinite(an) || an <= ab) return null;
+    const jetzt = Date.now();
+    // Nur unterwegs: kurz vor der Abfahrt bis zur Ankunft.
+    if (jetzt < ab - 15 * 60000 || jetzt > an + 5 * 60000) return null;
+    const pos = Math.max(0, Math.min(1, (jetzt - ab) / (an - ab)));
+    const box = el('div', 'live__ride');
+    box.style.setProperty('--from', String(this.ridePos ?? Math.max(0, pos - 0.08)));
+    box.style.setProperty('--to', pos.toFixed(4));
+    this.ridePos = pos;
+    box.title = `${Math.round(pos * 100)} % der Fahrzeit`;
+    const schiene = el('div', 'live__ride-rail');
+    schiene.append(el('i', 'live__ride-done'));
+    box.append(schiene);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 46 14');
+    svg.setAttribute('class', 'live__ride-train');
+    svg.setAttribute('aria-hidden', 'true');
+    // Endwagen und Kopf mit ICE-3-Nase, nach rechts fahrend
+    svg.innerHTML = '<rect x="0.5" y="2.5" width="18" height="9" rx="2.5" class="b"/>'
+      + '<rect x="3" y="4.6" width="13" height="2.6" rx="1" class="w"/>'
+      + '<path d="M21 2.5 H33 C38.5 2.5 43 6 45 9.6 Q45.6 11.5 43.6 11.5 H21 Z" class="b"/>'
+      + '<rect x="23.5" y="4.6" width="9" height="2.6" rx="1" class="w"/>'
+      + '<path d="M35 4.6 C38.5 4.8 40.6 6.2 41.8 7.2 H35 Z" class="w"/>';
+    box.append(svg);
+    const enden = el('div', 'live__ride-ends');
+    enden.append(el('span', null, erster.leg.from?.name || ''), el('span', null, letzter.leg.to?.name || ''));
+    box.append(enden);
+    return box;
+  },
+
   renderHead() {
     const head = el('div', 'live__head');
 
