@@ -420,3 +420,18 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .bp__day.is-best .bp__day-bar { background: var(--green); }
 .bp__advice { padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); background: var(--green-soft); }
 .bp__advice p:last-child { margin-bottom: 0; }
+
+/* ---------- 15. Umstieg: Einschätzung als Balken ---------------------- */
+
+.leg__transfer { font-family: var(--font-main); font-size: 0.8rem; border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; align-items: center; }
+.leg__transfer--maybe { border: 0; background: var(--surface-inset); }
+.leg__transfer-gauge { flex: 1 0 100%; display: flex; align-items: center; gap: 0.6rem; }
+.leg__transfer-gauge b { flex: none; font-weight: 700; color: var(--text); }
+.leg__transfer-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--surface-raise); overflow: hidden; }
+.leg__transfer-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); border-radius: 3px;
+  background: linear-gradient(90deg, var(--rose), var(--amber) 55%, var(--green)); background-size: calc(100% / var(--p)) 100%;
+  animation: v2-fuellen 1s 0.2s var(--ease-out) both; }
+@keyframes v2-fuellen { from { width: 0; } }
+.leg__transfer--ok .leg__transfer-gauge b { color: var(--green); }
+.leg__transfer--tight .leg__transfer-gauge b { color: var(--amber); }
+.leg__transfer--risky .leg__transfer-gauge b { color: var(--rose); }
