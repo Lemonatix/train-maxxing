@@ -1003,3 +1003,8 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 #search-form .when__sep { padding: 0 0.3rem; }
 .side-map__star.is-on { color: var(--amber); }
 
+
+/* ---------- 39. Zug-Reiter: kam als / wendet auf ----------------------- */
+.fahrt__inbound { font-style: normal; font-family: var(--font-main); font-size: 0.8rem; color: var(--text); }
+.fahrt__inbound.fahrt__muted { color: var(--text-dim); }
+.fahrt__inbound:empty { display: none; }
