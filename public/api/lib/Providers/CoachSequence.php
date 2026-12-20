@@ -119,7 +119,9 @@ final class CoachSequence
                 // Die Triebzugnummer ("ICE8057" -> "8057"): dasselbe Fahrzeug
                 // unter einer anderen Zugnummer ist dieselbe Nummer hier -
                 // daran erkennt Inbound "kam als" und "wendet auf" sicher.
-                'unit'        => preg_replace('/\D+/', '', (string) ($g['name'] ?? '')) ?: null,
+                'unit'        => $tz = (preg_replace('/\D+/', '', (string) ($g['name'] ?? '')) ?: null),
+                // Der Taufname des Triebzugs ("Westerland/Sylt"), wo bekannt.
+                'unitName'    => $tz !== null ? self::unitName($tz) : null,
             ];
             foreach (($g['vehicles'] ?? []) as $v) {
                 $pos = $v['platformPosition'] ?? [];
@@ -171,6 +173,21 @@ final class CoachSequence
             'series'     => $baureihe['series'] ?? null,
             'seriesName' => $baureihe['seriesName'] ?? null,
         ];
+    }
+
+    /**
+     * Taufname eines ICE-Triebzugs aus data/trainset_names.json (Wikipedia).
+     * Die DB schreibt "ICE0331" - die Liste kennt "331".
+     */
+    public static function unitName(string $tz): ?string
+    {
+        static $namen = null;
+        if ($namen === null) {
+            $d = json_decode((string) @file_get_contents(__DIR__ . '/../../data/trainset_names.json'), true);
+            $namen = is_array($d['names'] ?? null) ? $d['names'] : [];
+        }
+        $k = ltrim($tz, '0');
+        return isset($namen[$k]) ? (string) $namen[$k] : null;
     }
 
     /**
