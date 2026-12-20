@@ -380,14 +380,14 @@ export function initTrips(root, actions) {
       const huelle = el('details', 'journey__details journey__route');
       huelle.append(el('summary', null, 'Route auf der Karte'));
       huelle.addEventListener('click', (e) => e.stopPropagation());
+      // Die Fläche für die Karte steht von Anfang an drin - sonst kam sie
+      // erst nach dem Aufklappen dazu und die Höhe sprang, statt zu gleiten.
+      const box = el('div', 'map journey__map');
+      huelle.append(box);
       r = { huelle, map: null, journey: null };
       huelle.addEventListener('toggle', () => {
         if (!huelle.open) return;
-        if (!r.map) {
-          const box = el('div', 'map journey__map');
-          huelle.append(box);
-          r.map = new RouteMap(box);
-        }
+        if (!r.map) r.map = new RouteMap(box);
         // Erst offen im Dokument messen - zugeklappt ist die Karte null Pixel breit.
         r.map.setData([{ journey: r.journey }], 0, null);
         r.map.fit();
