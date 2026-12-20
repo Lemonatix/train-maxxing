@@ -116,6 +116,10 @@ final class CoachSequence
                 'number'      => (string) ($t['number'] ?? ''),
                 'category'    => (string) ($t['category'] ?? ''),
                 'destination' => (string) ($t['destination']['name'] ?? ''),
+                // Die Triebzugnummer ("ICE8057" -> "8057"): dasselbe Fahrzeug
+                // unter einer anderen Zugnummer ist dieselbe Nummer hier -
+                // daran erkennt Inbound "kam als" und "wendet auf" sicher.
+                'unit'        => preg_replace('/\D+/', '', (string) ($g['name'] ?? '')) ?: null,
             ];
             foreach (($g['vehicles'] ?? []) as $v) {
                 $pos = $v['platformPosition'] ?? [];
