@@ -329,3 +329,51 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .wx__row > .wx__time { grid-area: time; font-size: 0.74rem; }
 .wx__row > .wx__what { grid-area: what; grid-column: auto; font-size: 0.74rem; }
 .wx__row > .wx__temp { grid-area: temp; font-size: 1.1rem; font-weight: 700; }
+
+/* ---------- 11. Unterwegs: kleiner Zug als Fortschritt ----------------- */
+
+@property --ride { syntax: '<number>'; inherits: true; initial-value: 0; }
+.live__ride { position: relative; margin: 0.7rem 0 0.2rem; padding-top: 2px; --ride: var(--to); }
+.live__ride-rail { position: relative; height: 4px; margin: 10px 0 6px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 2px, transparent 2px 7px), var(--surface-inset); }
+.live__ride-done { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--ride) * 100%); border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), var(--accent)); }
+.live__ride-train { position: absolute; top: 0; left: calc(var(--ride) * 100%); width: 46px; height: 14px;
+  transform: translateX(-100%); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.live__ride-train .b { fill: var(--mode-fern); }
+.live__ride-train .w { fill: var(--bg); }
+.live__ride-ends { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.74rem; color: var(--text-muted); }
+@keyframes v2-fahren { from { --ride: var(--from); } to { --ride: var(--to); } }
+.live__ride { animation: v2-fahren 1.4s var(--ease-out) both; }
+
+/* ---------- 12. Unterwegs: Linie mit Punkten, Zug pulsiert dazwischen --- */
+
+.live__stop { position: relative; font-family: var(--font-main); font-size: 0.8rem; }
+.live__stop-times { width: 8.6em; min-width: 0; }
+.live__stop-name { padding-left: 22px; }
+.live__stop::before {
+  content: ''; position: absolute; left: calc(8.6em + 0.45rem + 8px); top: -1px; bottom: -1px; width: 3px; border-radius: 2px;
+  background: color-mix(in srgb, var(--text-dim) 30%, transparent);
+}
+.live__stop.is-past::before { background: var(--text-dim); }
+.live__stop:first-child::before { top: 0.85em; }
+.live__stop:last-child::before { bottom: calc(100% - 0.85em); }
+.live__stop::after {
+  content: ''; position: absolute; left: calc(8.6em + 0.45rem + 9.5px - 5px); top: calc(0.85em - 5px);
+  width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box;
+  border: 2.5px solid var(--text-dim); background: var(--surface); background-clip: padding-box;
+}
+.live__stop.is-past::after { background: var(--text-dim); }
+.live__stop:first-child::after, .live__stop:last-child::after { width: 14px; height: 14px; border: 0;
+  left: calc(8.6em + 0.45rem + 9.5px - 7px); top: calc(0.85em - 7px); background: var(--text-dim);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--text-dim) 22%, transparent); }
+/* Der Zug: zwischen dem letzten erreichten und dem nächsten Halt */
+.live__stop.is-past + .live__stop:not(.is-past) > .live__stop-name::before {
+  content: ''; position: absolute; z-index: 2; left: calc(8.6em + 0.45rem + 9.5px - 8px); top: -9px;
+  width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 3px var(--surface); animation: v2-puls 1.8s var(--ease) infinite;
+}
+@keyframes v2-puls {
+  0% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 14px transparent; }
+}
