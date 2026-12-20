@@ -1,0 +1,34 @@
+# Testzugang für v2.0 – nur mit Passwort.
+#
+# Diese Datei kommt als ".htaccess" in den Ordner ÜBER public/, also nach
+#   /train-maxxing-v2/.htaccess
+# Die Subdomain zeigt auf /train-maxxing-v2/public/. Apache wendet eine
+# .htaccess auch auf alle Unterordner an - so schützt diese Datei die ganze
+# Seite samt API, ohne dass public/.htaccess (dieselbe wie auf der normalen
+# Seite) geändert werden muss.
+#
+# EINZIGE ANPASSUNG: den Pfad bei AuthUserFile. Er muss absolut sein, wie
+# ihn deploy/v2-test/pfad.php anzeigt, mit "/.htpasswd" statt "/public" am
+# Ende. Siehe ANLEITUNG.md.
+
+AuthType Basic
+AuthName "train-maxxing v2 (Test)"
+AuthUserFile /HIER/DEN/PFAD/EINTRAGEN/train-maxxing-v2/.htpasswd
+Require valid-user
+
+# Das Manifest holt der Browser ohne Passwort - ohne diese Ausnahme ließe
+# sich die Seite nicht als App auf den Startbildschirm legen. Es enthält nur
+# Name, Farben und Symbol.
+<Files "manifest.webmanifest">
+    Require all granted
+</Files>
+
+# Die Passwortdatei und die Schlüssel nie ausliefern.
+<FilesMatch "^(\.htpasswd|config(\.local)?(\.example)?\.php)$">
+    Require all denied
+</FilesMatch>
+
+# Nicht in Suchmaschinen.
+<IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>
