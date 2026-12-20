@@ -27,28 +27,7 @@
        Preise. Eigenständig, nicht mehr die der Website. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- ZUM VERGLEICHEN (v2.0): ?schrift=inter|figtree|manrope|dmsans|plex|jakarta
-       lädt eine andere Schrift und merkt sie sich; ?schrift=jakarta zurück. -->
-  <script>
-    (function () {
-      var S = { inter: 'Inter', figtree: 'Figtree', manrope: 'Manrope', dmsans: 'DM Sans', plex: 'IBM Plex Sans', jakarta: 'Plus Jakarta Sans' };
-      var k = null;
-      try {
-        k = new URLSearchParams(location.search).get('schrift');
-        if (k) localStorage.setItem('train-maxxing:schrift', k);
-        else k = localStorage.getItem('train-maxxing:schrift');
-      } catch (e) {}
-      if (!k || !S[k] || k === 'jakarta') return;
-      var l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=' + S[k].replace(/ /g, '+') + ':wght@400;500;600;700;800&display=swap';
-      document.head.appendChild(l);
-      var f = "'" + S[k] + "', system-ui, sans-serif";
-      document.documentElement.style.setProperty('--font-main', f);
-      document.documentElement.style.setProperty('--font-mono', f);
-    })();
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tab-Icon: das eigene Symbol von train-maxxing (Zugfront auf Schienen),
        dasselbe wie in der Android-App. Erzeugt von app/scripts/make-icons.sh
