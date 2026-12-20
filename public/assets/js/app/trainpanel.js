@@ -449,8 +449,8 @@ export function renderTrainPanel(panel, head, t) {
       live.start(journey);
       b.classList.toggle('is-on', !lief);
       b.textContent = lief ? 'Verfolgen' : 'Verfolgung beenden';
-      // Das Live-Panel steht bei den Verbindungen.
-      if (!lief) showTab('search');
+      // Die Verfolgung steht im Reisen-Tab (v2.0).
+      if (!lief) showTab('trips');
     });
     panel.append(b);
   }
