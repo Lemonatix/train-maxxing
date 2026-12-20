@@ -3,7 +3,7 @@
   "appName": "train-maxxing",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#0a0e17"
+    "backgroundColor": "#0a0c10"
   },
   "plugins": {
     "CapacitorUpdater": {
