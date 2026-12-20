@@ -85,10 +85,9 @@ export function renderSwissFare(journey, state, actions) {
         list.append(li);
       }
       out.push(list);
-      out.push(el('p', 'fares__source',
-        `Günstigstes Angebot der Schweizer Preisauskunft (NOVA, über opentransportdata.swiss, Beta)`
-        + (teil.whole ? '' : ` für ${teil.fromName} – ${teil.toName}`)
-        + '. Sparbillette gelten nur für den gewählten Zug. Verbindlich ist der Preis bei der SBB.'));
+      // Quelle und Bedingungen stehen im Info-Dialog (v2.0); hier nur, für
+      // welches Stück der Preis gilt, wenn es nicht die ganze Fahrt ist.
+      if (!teil.whole) out.push(el('p', 'fares__source', `Für ${teil.fromName} – ${teil.toName}.`));
       body.replaceChildren(...out);
     } catch (err) {
       geladen = false;
@@ -209,12 +208,8 @@ export function britishFareBody(res, state, teil, geld) {
     }
     out.push(list);
   }
-  const stand = res.generated ? new Date(res.generated).toLocaleDateString('de-DE') : '';
-  out.push(el('p', 'fares__source',
-    `Tarifdaten der Rail Delivery Group (Rail Data Marketplace${stand ? `, Stand ${stand}` : ''})`
-    + (teil.whole ? '' : ` für ${res.from || teil.fromName} – ${res.to || teil.toName}`)
-    + '. Off-Peak und Super Off-Peak gelten nicht zu allen Zeiten; ob dein Zug passt, sagt der Automat oder '
-    + 'nationalrail.co.uk. Advance-Tickets (zuggebunden, oft günstiger) und Railcards sind nicht eingerechnet.'));
+  // Quelle und Bedingungen stehen im Info-Dialog (v2.0).
+  if (!teil.whole) out.push(el('p', 'fares__source', `Für ${res.from || teil.fromName} – ${res.to || teil.toName}.`));
   return out;
 }
 
@@ -304,11 +299,11 @@ export function faresBody(res, state, journey) {
       + (probe.length ? ` (zum Ausprobieren: ${probe.join(', ')})` : '') + '.'));
   }
 
-  // Eigene Abos, die die DB nicht kennt, stecken in diesen Preisen nicht.
-  const fremd = journey.price?.source === 'db+abo';
-  out.push(el('p', 'fares__source',
-    'Preise der DB für die ganze Verbindung, Stand jetzt. Spar- und Super Sparpreise sind '
-    + 'kontingentiert und können beim Buchen schon weg sein.'
-    + (fremd ? ' Halbtax, GA, Vorteilscard und KlimaTicket sind hier nicht eingerechnet.' : '')));
+  // Bedingungen (Kontingente, nicht eingerechnete Abos) stehen im
+  // Info-Dialog (v2.0). Nur der Hinweis auf eigene Abos bleibt kurz hier,
+  // weil er die Zahlen darüber direkt betrifft.
+  if (journey.price?.source === 'db+abo') {
+    out.push(el('p', 'fares__source', 'Halbtax, GA, Vorteilscard und KlimaTicket sind hier nicht eingerechnet.'));
+  }
   return out;
 }
