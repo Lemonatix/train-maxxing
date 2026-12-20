@@ -785,6 +785,16 @@ final class StationWalks
                 $seite = [$gegen[0], match ($gegen[1] ?? '') { 'R' => 'L', 'L' => 'R', default => '' }];
             }
         }
+        // Fehlt beides, aber alle bekannten Gleise des Bahnhofs laufen
+        // parallel (Kopfbahnhof): deren Richtung, die Seite aus der Lage.
+        // In Frankfurt Hbf fehlen 18/19 in OSM - an Gleis 19 gab es sonst
+        // keinen Knick, der Weg kam schräg über den Querbahnsteig an.
+        if (!is_array($seite)) {
+            $parallel = $this->bahnhofsRichtung();
+            if ($parallel !== null) {
+                $seite = [$parallel, ''];
+            }
+        }
         $achse = null;
         if (is_array($seite) && is_numeric($seite[0] ?? null)) {
             return $this->bahnsteigKnick($track, $g, $seite, $ziel, $weiter, $mx, $my);
@@ -1068,6 +1078,35 @@ final class StationWalks
             $out[] = $geo($tS, $q);
         }
         return ['punkte' => $out === [] ? null : $out, 'ziel' => $neuesZiel];
+    }
+
+    /**
+     * Die gemeinsame Richtung aller Gleise mit bekannter Richtung - nur, wenn
+     * es mindestens drei sind und alle (als Achse, also ohne Vorzeichen)
+     * höchstens 12 Grad auseinanderliegen. Sonst null.
+     */
+    private function bahnhofsRichtung(): ?float
+    {
+        $grad = [];
+        foreach ($this->seiten as $gleis => $s) {
+            // S-Bahn im Tunnel (Frankfurt 101-104) zählt nicht mit.
+            if (is_array($s) && is_numeric($s[0] ?? null) && (int) $gleis < 100) {
+                $grad[] = fmod((float) $s[0], 180.0);
+            }
+        }
+        if (count($grad) < 3) {
+            return null;
+        }
+        $bezug = $grad[0];
+        $summe = 0.0;
+        foreach ($grad as $g) {
+            $d = fmod($g - $bezug + 270.0, 180.0) - 90.0;   // -90 .. 90
+            if (abs($d) > 12) {
+                return null;
+            }
+            $summe += $d;
+        }
+        return fmod($bezug + $summe / count($grad) + 360.0, 360.0);
     }
 
     /** Kleinster Abstand zweier Strecken in der Ebene (Meter). */
