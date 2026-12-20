@@ -176,11 +176,21 @@
          (Abfahrt oder Ankunft), daneben "Jetzt" - wie im Entwurf. -->
     <div class="row row--when">
       <div class="when">
-        <label for="date" class="sr-only">Datum</label>
-        <input type="date" id="date">
+        <!-- Sichtbar ist der Text daneben ("So., 20.12."), das echte Feld
+             liegt unsichtbar darüber: ein Tipp öffnet Kalender bzw. Uhr.
+             So sieht es in jedem Browser gleich aus (Firefox zeigt sonst
+             eigene Symbole im Feld). Siehe search.js. -->
+        <span class="when__part">
+          <label for="date" class="sr-only">Datum</label>
+          <span class="when__text" id="date-text" aria-hidden="true"></span>
+          <input type="date" id="date">
+        </span>
         <span class="when__sep" aria-hidden="true">·</span>
-        <label for="time" class="sr-only">Uhrzeit</label>
-        <input type="time" id="time" value="08:00">
+        <span class="when__part">
+          <label for="time" class="sr-only">Uhrzeit</label>
+          <span class="when__text" id="time-text" aria-hidden="true"></span>
+          <input type="time" id="time" value="08:00">
+        </span>
         <label class="when__mode" title="Abfahrt (ab) oder Ankunft (an) – tippen zum Umschalten">
           <input type="checkbox" id="arrival">
           <span class="when__ab" aria-hidden="true">ab</span><span class="when__an" aria-hidden="true">an</span>
