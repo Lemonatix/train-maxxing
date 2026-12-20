@@ -22,7 +22,7 @@ import { select } from './app/selection.js';
 import { currentTab, setupTabs, showTab, tripsView } from './app/tabs.js';
 import { adoptPrefs, loadOutbound, loadSettings, openSharedFahrt, prefsListeners, prefsSnapshot, restoreTracked, saveTracked } from './app/persistence.js';
 import { setupLiveToggle, setupMode, setupNightValue, setupResize, setupSort, setupTheme, setupTripTabs } from './app/controls.js';
-import { dbLinkId, loadCatalogue, loadFxRates, openDbLink, prefillLocation, setupDbLinkPaste, setupStationInputs } from './app/form.js';
+import { dbLinkId, formSummary, loadCatalogue, loadFxRates, openDbLink, prefillLocation, setupDbLinkPaste, setupStationInputs } from './app/form.js';
 import { scheduleLiveTrains, showLiveMap } from './app/livemap.js';
 import { setupTrainSearch, showTrainDetails } from './app/trainpanel.js';
 import { applyShareUrl, setupShare } from './app/share.js';
@@ -200,6 +200,9 @@ document.addEventListener('DOMContentLoaded', () => {
   setupStationInputs();
   setupDbLinkPaste();
   setupForm();
+  // Zusammenfassung neben „Reiseprofil“ und „Optionen“ aktuell halten.
+  $('#search-form')?.addEventListener('change', () => setTimeout(formSummary, 0));
+  formSummary();
   setupResize();
   setupShare();
   loadCatalogue();
