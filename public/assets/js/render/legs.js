@@ -329,6 +329,9 @@ export function renderNotices(container, notices, priceSource) {
 
   for (const text of notices || []) {
     if (!text) continue;
+    // „5 von 7 Verbindungen mit Echtpreis der DB“: an jeder Verbindung steht
+    // ohnehin, ob ihr Preis echt oder geschätzt ist (v2.0).
+    if (/Verbindungen mit Echtpreis/.test(text)) continue;
     container.append(el('div', 'notice', text));
   }
 }
