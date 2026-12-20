@@ -9,9 +9,33 @@ import { trainLabel } from '../map.js';
 import { exitSideBadge, platformLabel, gleisNr } from '../render.js';
 import { IS_IOS, IS_STANDALONE, el, fmtTime } from './util.js';
 import { LiveTracker } from './liveTracker.js';
+import { tripAlerts } from './alerts.js';
+import { typeOf } from '../data/trains.js';
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
 export const viewMethods = {
+
+  /**
+   * WICHTIG FÜR DEINE REISE, oben über allem (v2.0, wie im Entwurf):
+   * Ausfall, geplatzter oder knapper Umstieg, Gleiswechsel, Verspätung,
+   * Störungen auf dem eigenen Abschnitt. Dieselbe Auswahl wie im Reisen-Tab
+   * (live/alerts.js); die verfolgte Fahrt steht dort nicht noch einmal.
+   */
+  renderAlerts() {
+    const zeilen = tripAlerts(this.journey, this.legs.map((e) => e.data));
+    if (!zeilen.length) return null;
+    const box = el('section', 'live__alerts' + (zeilen.some((z) => z.level >= 3) ? ' is-bad' : ''));
+    box.setAttribute('role', 'status');
+    box.append(el('strong', 'live__alerts-title', 'Wichtig für deine Reise'));
+    for (const z of zeilen.slice(0, 4)) box.append(el('p', `live__alert is-l${z.level}`, z.text));
+    if (zeilen.length > 4) {
+      const mehr = el('details', 'live__alerts-more');
+      mehr.append(el('summary', null, zeilen.length === 5 ? 'ein weiterer Hinweis' : `${zeilen.length - 4} weitere Hinweise`),
+        ...zeilen.slice(4).map((z) => el('p', `live__alert is-l${z.level}`, z.text)));
+      box.append(mehr);
+    }
+    return box;
+  },
 
   /** Kasten mit allen Gleiswechseln, die noch vor einem liegen. */
   renderPlatformChanges() {
@@ -173,12 +197,29 @@ export const viewMethods = {
   renderHead() {
     const head = el('div', 'live__head');
 
+    // v2.0 wie im Entwurf: der Zug, in dem man gerade sitzt (oder der als
+    // nächstes kommt), wohin er fährt und die Verspätung am Ziel.
     const title = el('div', 'live__title');
-    title.append(el('strong', null, this.journey.shared ? 'Geteilt' : 'Live'));
-    const from = this.journey.legs?.[0]?.from?.name;
-    const trains = this.journey.legs?.filter((l) => l.mode === 'train') || [];
-    const to = trains[trains.length - 1]?.to?.name;
-    if (from && to) title.append(el('span', 'live__route', `${from} → ${to}`));
+    if (this.journey.shared) title.append(el('strong', null, 'Geteilt'));
+    const jetzt = Date.now();
+    const aktiv = this.legs.find((e) => Date.parse(e.leg.arrivalReal || e.leg.arrival || '') > jetzt)
+      || this.legs[this.legs.length - 1];
+    if (aktiv) {
+      const typ = typeOf(aktiv.leg);
+      title.append(el('span', 'chip ' + (typ?.longDistance ? 'chip--fern' : 'chip--nah'), trainLabel(aktiv.leg)));
+      const wohin = aktiv.leg.direction || aktiv.leg.to?.name;
+      if (wohin) title.append(el('span', 'live__route', `nach ${wohin}`));
+    } else {
+      const from = this.journey.legs?.[0]?.from?.name;
+      const trains = this.journey.legs?.filter((l) => l.mode === 'train') || [];
+      const to = trains[trains.length - 1]?.to?.name;
+      if (from && to) title.append(el('span', 'live__route', `${from} → ${to}`));
+    }
+    const spaet = this.destinationDelay?.();
+    if (spaet != null && spaet !== 0) {
+      title.append(el('span', 'live__badge' + (spaet >= 5 ? ' is-late' : spaet > 0 ? ' is-slow' : ' is-early'),
+        spaet > 0 ? `+${spaet} min` : `${spaet} min`));
+    }
     if (this.journey.rerouted) {
       const tag = el('span', 'live__rerouted', 'umdisponiert');
       title.append(tag);
@@ -253,7 +294,8 @@ export const viewMethods = {
     close.type = 'button';
     close.setAttribute('aria-label', 'Live-Verfolgung beenden');
     close.addEventListener('click', () => this.stop());
-    ctl.append(close);
+    // Oben rechts im Kopf, wie im Entwurf.
+    title.append(close);
 
     head.append(ctl);
 
@@ -504,7 +546,11 @@ export const viewMethods = {
           }
         }
       }
-      if (i > 0) zeile('an', s.arrival, s.arrivalReal);
+      // An Zwischenhalten die Ankunft nur bei längerem Halt (ab 3 min) -
+      // sonst sagt die Abfahrt dasselbe, und die Liste bleibt knapp wie im
+      // Entwurf. Am Ausstieg immer.
+      const halt = Date.parse(s.departure || '') - Date.parse(s.arrival || '');
+      if (i > 0 && (i === slice.length - 1 || !(halt < 180_000))) zeile('an', s.arrival, s.arrivalReal);
       if (i < slice.length - 1 || slice.length === 1) zeile('ab', s.departure, s.departureReal);
       if (!zeiten.childElementCount) zeiten.append(el('span', 'live__stop-time', '--:--'));
       li.append(zeiten);
