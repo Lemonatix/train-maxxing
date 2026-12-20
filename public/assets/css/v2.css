@@ -1,0 +1,214 @@
+/* ==========================================================================
+   train-maxxing 2.0 — Gestaltung „Bahn“, Hauptfarbe Blau
+
+   Entwurf: design/v2/entwurf.html (nicht im Repository). Diese Datei liegt
+   NACH style.css und setzt zuerst die Grundwerte (Farben, Schrift, Ecken,
+   Schatten) neu - darüber ändert sich das Aussehen überall auf einmal. Die
+   Abschnitte darunter bauen die einzelnen Bausteine um. Wenn alles umgebaut
+   ist, wandern die Regeln nach style.css und die alten fallen weg.
+   ========================================================================== */
+
+/* ---------- 1. Grundwerte ---------------------------------------------- */
+
+:root {
+  --font-main: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Keine eigene Mono-Schrift mehr: Inter mit gleich breiten Ziffern. */
+  --font-mono: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius: 22px;
+  --radius-sm: 14px;
+  --radius-xs: 7px;
+  --transition: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Hell */
+  --bg: #f1f3f6;
+  --bg-deep: #e7eaef;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-hover: #ffffff;
+  --surface-inset: #f3f5f8;
+  --field-bg: #f3f5f8;
+  --field-bg-hover: #edf0f4;
+  --surface-card: #ffffff;
+  --surface-card-hover: #fbfcfd;
+  --surface-raise: #e9ecf1;
+  --border: rgba(16, 24, 40, 0.06);
+  --border-strong: rgba(16, 24, 40, 0.12);
+  --text: #14181f;
+  --text-dim: #4b5563;
+  --text-muted: #7b8491;
+  --accent: #1d5fd6;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(29, 95, 214, 0.09);
+  /* „Info“ ist türkis, damit es sich vom Blau abhebt */
+  --purple: #0e7c86;
+  --purple-soft: rgba(14, 124, 134, 0.09);
+  --green: #0f8a5a;
+  --green-soft: rgba(15, 138, 90, 0.1);
+  --amber: #a86a00;
+  --amber-soft: rgba(200, 130, 0, 0.12);
+  --rose: #c8283b;
+  --rose-soft: rgba(200, 40, 59, 0.09);
+  --db-red: #c8283b;
+  --db-red-soft: rgba(200, 40, 59, 0.09);
+  --glow-accent: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(29, 95, 214, 0.18);
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-md: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 30px rgba(16, 24, 40, 0.07);
+  --shadow-lg: 0 14px 40px rgba(16, 24, 40, 0.14), 0 4px 12px rgba(16, 24, 40, 0.06);
+}
+
+[data-theme="dark"] {
+  --bg: #0a0c10;
+  --bg-deep: #06070a;
+  --surface: #14171d;
+  --surface-solid: #14171d;
+  --surface-hover: #181c23;
+  --surface-inset: #1c2028;
+  --field-bg: #1c2028;
+  --field-bg-hover: #222731;
+  --surface-card: #14171d;
+  --surface-card-hover: #171b22;
+  --surface-raise: #262b35;
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --text: #eef1f5;
+  --text-dim: #a9b2bf;
+  --text-muted: #737d8b;
+  --accent: #5b9cff;
+  --accent-text: #071631;
+  --accent-soft: rgba(91, 156, 255, 0.14);
+  --purple: #3fc1c9;
+  --purple-soft: rgba(63, 193, 201, 0.13);
+  --green: #3ccf8e;
+  --green-soft: rgba(60, 207, 142, 0.13);
+  --amber: #f2b33d;
+  --amber-soft: rgba(242, 179, 61, 0.14);
+  --rose: #ff6b6b;
+  --rose-soft: rgba(255, 107, 107, 0.14);
+  --db-red: #ff6b6b;
+  --db-red-soft: rgba(255, 107, 107, 0.14);
+  --glow-accent: 0 0 0 1.5px var(--accent), 0 8px 28px rgba(91, 156, 255, 0.22);
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --shadow-md: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+}
+
+/* Kein Farbverlauf mehr hinter allem: ruhige Fläche. */
+body::before { display: none; }
+
+/* ---------- 2. Lesbarkeit: keine Großbuchstaben für Beschriftungen ------ */
+
+label,
+.ac__group,
+.section > summary,
+.abo-group legend,
+.model-group legend,
+.pair__label,
+.pair__sum-label,
+.live__title strong,
+.tracked-bar__label,
+.journey__price-label,
+.leg__fallback-label,
+.wagen__title,
+.fares__class,
+.shops__label,
+.mvg-ticker__type,
+.trips__day,
+.trips__alerts-title,
+.trips__next-head {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ---------- 3. Flächen statt Rahmen ------------------------------------ */
+
+.panel {
+  border-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Felder: gefüllt, ohne Rand, rund */
+input[type="text"], input[type="search"], input[type="date"], input[type="time"],
+input[type="number"], select, textarea {
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- 4. Knöpfe: rund, geben beim Antippen nach ------------------- */
+
+button, .btn, .live-btn {
+  transition: transform 140ms var(--ease), background-color 200ms, color 200ms, box-shadow 200ms;
+}
+button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
+.live-btn, .btn { border-radius: 999px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- 5. Kopf und Reiterleiste ------------------------------------ */
+
+.page-head h1 { font-weight: 750; letter-spacing: -0.03em; }
+
+/* In der App: kein „← Hauptseite“ und keine Unterzeile - das ist die Website. */
+.in-app .page-head .back,
+.in-app .page-head .sub { display: none; }
+
+/* Reiter: Fläche statt Unterstrich, der Strich wird zur gleitenden Pille. */
+.tabs { border-bottom: 0; gap: 2px; padding: 4px; border-radius: 999px; background: var(--surface);
+  width: fit-content; margin: -0.25rem 0 1rem; box-shadow: var(--shadow-sm); }
+.tab { border-radius: 999px; padding: 0.45rem 1rem; z-index: 1; color: var(--text-dim); }
+.tab.is-active { color: var(--text); }
+.tabs__indicator { top: 4px; bottom: 4px; height: auto; border-radius: 999px; background: var(--surface-raise); z-index: 0; }
+.tab__count { color: var(--accent-text); }
+
+/* Handy: Reiter unten, schwebend und halbdurchsichtig */
+@media (max-width: 640px) {
+  .tabs {
+    position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: auto; margin: 0; z-index: 60; padding: 6px; border-radius: 26px;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: 0 0 0 1px var(--border-strong), 0 12px 32px rgba(0, 0, 0, 0.35);
+    overflow: visible;
+  }
+  .tab { flex: 1 1 0; border-radius: 20px; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 0.7rem; color: var(--text-muted); }
+  .tab.is-active { color: var(--accent); }
+  .tabs__indicator { top: 6px; bottom: 6px; border-radius: 20px; background: var(--accent-soft); }
+  .tab .tab__count { position: absolute; top: 2px; right: calc(50% - 22px); margin: 0; }
+  /* Platz unten, damit nichts unter der Leiste verschwindet */
+  body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- 6. Suchformular: kurz, Seltenes in zwei Ausklappern -------- */
+
+#search-form { border-radius: 26px; }
+.opt-group { border-top: 1px solid var(--border); padding: 0.15rem 0; }
+.opt-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.7rem 0; font-weight: 600; }
+.opt-group > summary::-webkit-details-marker { display: none; }
+.opt-group > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto;
+  border-right: 2px solid var(--text-muted); border-bottom: 2px solid var(--text-muted);
+  transform: rotate(45deg) translateY(-2px); transition: transform 200ms var(--ease); }
+.opt-group[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.opt-group__title { flex: none; }
+.opt-group__sum { display: flex; gap: 0.3rem; flex-wrap: nowrap; overflow: hidden; min-width: 0;
+  mask-image: linear-gradient(90deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.opt-chip { flex: none; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--field-bg);
+  color: var(--text-dim); font-size: 0.78rem; font-weight: 500; white-space: nowrap; }
+.opt-group[open] .opt-group__sum { display: none; }
+.opt-group > .row { margin-bottom: 0.5rem; }
+/* Hauptknopf groß und rund */
+#search-form .actions .btn--primary { min-height: 48px; font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; }
