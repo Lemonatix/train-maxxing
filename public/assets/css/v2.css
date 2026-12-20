@@ -212,3 +212,53 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .opt-group > .row { margin-bottom: 0.5rem; }
 /* Hauptknopf groß und rund */
 #search-form .actions .btn--primary { min-height: 48px; font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; }
+
+/* ---------- 7. Verbindung: Karte, Zuglabel, Gleis, Linie --------------- */
+
+/* Karte: Fläche, große Zeiten und Preis, gewählte mit blauem Leuchtrand */
+.journey { border-color: transparent; border-radius: var(--radius); box-shadow: var(--shadow-md); }
+.journey.is-selected { border-color: transparent; box-shadow: var(--glow-accent); }
+.journey__time { font-weight: 750; letter-spacing: -0.03em; }
+.journey__price { font-weight: 750; letter-spacing: -0.02em; }
+
+/* Zuglabel: Fernverkehr weiß (im Hellen dunkel), wie bisher; die Baureihe
+   im selben Schild, durch eine Fuge getrennt. */
+.chip { font-family: var(--font-main); font-weight: 700; border-radius: var(--radius-xs); padding: 0.16rem 0.5rem; }
+.chip--fern { background: var(--mode-fern); color: var(--surface); }
+.chip--nah { background: var(--surface-raise); color: var(--text); }
+.chip__series { border-left-color: color-mix(in srgb, currentColor 35%, transparent); opacity: 0.7; font-weight: 600; }
+
+/* Gleis: gefüllte, abgerundete Marke statt Rahmen */
+.journey__platform, .leg__platform, .stop__platform, .live__stop-platform {
+  border: 0; border-radius: var(--radius-xs); background: var(--surface-raise); color: var(--text);
+  font-family: var(--font-main); font-weight: 700; padding: 0.06rem 0.4rem;
+}
+.leg__platform.is-changed, .stop__platform.is-changed, .live__stop-platform.is-changed {
+  background: var(--amber-soft); color: var(--amber);
+}
+
+/* Linie mit Punkten. Die graue Linie der Liste fällt weg; jeder Zug zeichnet
+   seine farbige Linie, Ein- und Ausstieg bekommen einen vollen Punkt mit
+   leisem Hof, Zwischenhalte einen kleinen Ring - alles auf derselben Achse. */
+.legs { border-left-color: transparent; }
+.leg[data-mode] { --leg: var(--mode-regio); }
+.leg[data-mode="ubahn"] { --leg: var(--mode-ubahn); }
+.leg[data-mode="sbahn"] { --leg: var(--mode-sbahn); }
+.leg[data-mode="tram"] { --leg: var(--mode-tram); }
+.leg[data-mode="bus"] { --leg: var(--mode-bus); }
+.leg[data-mode="fern"] { --leg: var(--mode-fern); }
+.leg[data-mode]::before { width: 4px; top: 0.75rem; bottom: 0.75rem; background: var(--leg); }
+.leg[data-mode] > .leg__line { position: relative; }
+.leg[data-mode] > .leg__line::before {
+  content: ''; position: absolute; left: calc(-0.9rem + 0.5px - 7px); top: calc(0.75rem - 7px);
+  width: 14px; height: 14px; border-radius: 50%; background: var(--leg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--leg) 22%, transparent);
+}
+/* Zwischenhalte auf derselben Linie statt einer eigenen gepunkteten */
+.leg[data-mode] .stops { border-left: 0; margin-left: 0; padding-left: 0; }
+.leg[data-mode] .stop::before {
+  left: calc(-1.2rem + 0.5px - 5px); width: 10px; height: 10px; top: calc(0.55em - 1px);
+  border: 2.5px solid var(--leg); background: var(--surface-card); background-clip: padding-box;
+}
+/* „x Halte“ als Textknopf in der Akzentfarbe */
+.leg__stops-sum { font-family: var(--font-main); font-weight: 600; color: var(--accent); }
