@@ -257,9 +257,12 @@ export const trips = {
       if (!neu) continue;
       const zuege = (neu.legs || []).filter((l) => l.mode === 'train');
       for (const leg of (t.journey.legs || []).filter((l) => l.mode === 'train')) {
-        if (leg.series) continue;
+        // Gemessen (Wagenreihung am Reisetag) bleibt; gelernt wird ersetzt,
+        // wenn die neue Suche etwas Frischeres weiß.
+        if (leg.series && leg.seriesLearned == null) continue;
         const gleich = zuege.find((z) => z.trainNumber === leg.trainNumber && z.category === leg.category);
         if (!gleich?.series) continue;
+        if (leg.series === gleich.series && (gleich.seriesLearned ?? 0) >= (leg.seriesLearned ?? 0)) continue;
         for (const f of ['series', 'seriesName', 'seriesLearned']) if (gleich[f] !== undefined) leg[f] = gleich[f];
         geaendert = true;
       }
@@ -277,6 +280,43 @@ export const trips = {
    * Die Länge der Züge nachtragen, sobald ihr Verlauf geladen ist - für
    * Reisen, die ohne gemerkt wurden (oder vor dieser Änderung).
    */
+  /**
+   * BAUREIHEN AUFFRISCHEN, ohne neue Suche (action=fleet). Vorher stand an
+   * einer gemerkten Reise für immer, was der Server am Tag des Merkens
+   * wusste - ICE 562 als ICE 4, obwohl er inzwischen als ICE 3 gelernt war.
+   * Gemessenes (Wagenreihung am Reisetag) bleibt; Gelerntes wird ersetzt,
+   * und fällt weg, wenn der Server zu dem Zug nichts mehr weiß.
+   *
+   * @param {string[]} gefragt Schlüssel "ICE562", die gefragt wurden
+   * @param {Object<string, {series:string, seriesName:string, age:number, sameDay:boolean}>} wissen
+   */
+  refreshSeries(gefragt, wissen) {
+    const list = read();
+    const fragen = new Set(gefragt);
+    let geaendert = false;
+    for (const t of list) {
+      for (const leg of (t.journey.legs || []).filter((l) => l.mode === 'train')) {
+        const k = `${String(leg.category || '').toUpperCase()}${leg.trainNumber || ''}`;
+        if (!fragen.has(k)) continue;
+        if (leg.series && leg.seriesLearned == null) continue; // gemessen
+        const w = wissen?.[k];
+        if (w?.series) {
+          if (leg.series === w.series && leg.seriesLearned === w.age) continue;
+          leg.series = w.series;
+          leg.seriesName = w.seriesName;
+          leg.seriesLearned = w.age;
+          leg.seriesLearnedDay = w.sameDay;
+          geaendert = true;
+        } else if (leg.series) {
+          delete leg.series; delete leg.seriesName; delete leg.seriesLearned; delete leg.seriesLearnedDay;
+          geaendert = true;
+        }
+      }
+    }
+    if (geaendert) write(list);
+    return geaendert;
+  },
+
   noteRailMeters(key, journey) {
     const list = read();
     const t = list.find((x) => x.key === key);
