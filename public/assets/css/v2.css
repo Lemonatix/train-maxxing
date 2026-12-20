@@ -450,3 +450,17 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
   background: var(--text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent); }
 .stop.is-mine .stop__name { font-weight: 700; }
 .stops--run .stop__meta { color: var(--accent); font-weight: 600; }
+
+/* ---------- 17. Linienschilder überall in der Farbe des Verkehrsmittels -- */
+
+.chip[data-mode="sbahn"] { background: var(--mode-sbahn); color: #fff; }
+.chip[data-mode="ubahn"] { background: var(--mode-ubahn); color: #fff; }
+.chip[data-mode="tram"] { background: var(--mode-tram); color: #fff; }
+.chip[data-mode="bus"] { background: var(--mode-bus); color: #fff; }
+.chip[data-mode="regio"] { background: var(--surface-raise); color: var(--text); }
+.chip[data-mode="fern"] { background: var(--mode-fern); color: var(--surface); }
+
+/* Abfahrten: Filter als runde Chips, aktive blau gefüllt */
+.board__chip { border-radius: 999px; border-color: transparent; background: var(--surface); font-weight: 500; }
+.board__chip.is-active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.dep__plat { border: 0; border-radius: var(--radius-xs); background: var(--surface-raise); color: var(--text); font-weight: 700; padding: 0.06rem 0.4rem; }
