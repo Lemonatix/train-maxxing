@@ -22,8 +22,8 @@ export const positionMethods = {
    * Läuft nach jedem Auffrischen, damit sich der Zug auf der Karte bewegt.
    */
   pushToMap() {
-    if (!this.map) return;
-    if (!this.journey) { this.map.setTrackedRoute(null); return; }
+    if (!this.map && !this.deskMap) return;
+    if (!this.journey) { this.map?.setTrackedRoute(null); this.deskMap?.setTrackedRoute(null); return; }
 
     const geometry = geometryOf(this.journey);
     const trains = LiveTracker.trackableLegs(this.journey);
@@ -37,7 +37,7 @@ export const positionMethods = {
     // neu gerechnet wird.
     const current = this.currentEntry();
 
-    this.map.setTrackedRoute({
+    const route = {
       geometry,
       from: first ? [first.lat, first.lon] : null,
       to: last ? [last.lat, last.lon] : null,
@@ -54,7 +54,13 @@ export const positionMethods = {
         leg: current.leg,
       } : null,
       position: this.trainPosition(),
-    });
+    };
+    this.map?.setTrackedRoute(route);
+    // Die Karte neben der Verfolgung (Desktop) zeigt dieselbe Fahrt.
+    // Der Punkt dort behält seine Stelle; der Sekundentakt zieht ihn weich
+    // zur neuen (LiveTracker.startDeskTick), statt dass er hier springt.
+    const dort = this.deskMap?.tracked?.position;
+    this.deskMap?.setTrackedRoute(dort && route.position ? { ...route, position: dort } : route);
 
     // DAS ZUGFENSTER gleich mit aufmachen - wie beim Antippen des Punkts.
     // Einmal je Zug: zu Beginn der Verfolgung (vor der Abfahrt der erste
