@@ -493,3 +493,34 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 
 #view-trips.panel { background: none; box-shadow: none; padding-left: 0; padding-right: 0; }
 .trips__day { font-weight: 700; color: var(--text-dim); }
+
+/* ---------- 20. Dialoge: Einstellungen und „So rechnet“ ----------------- */
+
+dialog.info { border: 0; border-radius: 26px; background: var(--surface); box-shadow: var(--shadow-lg); }
+dialog.info::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.info__head { border-bottom: 0; padding-top: 1.1rem; }
+.info__title { font-size: 1.3rem; font-weight: 750; letter-spacing: -0.02em; }
+.info__close { border-radius: 50%; background: var(--surface-inset); border: 0; }
+.info__sec h3 { color: var(--text); font-weight: 700; font-size: 0.95rem; margin-top: 1.3rem; }
+.info__sec--this { border-radius: var(--radius-sm); background: var(--surface-inset); }
+/* Normal/Nerd als runder Umschalter */
+.settings .modes { padding: 3px; border: 0; border-radius: 999px; background: var(--surface-inset); }
+.settings .mode-btn { border-radius: 999px; border: 0; }
+.settings .mode-btn.is-active { background: var(--surface-raise); color: var(--text); box-shadow: var(--shadow-sm); }
+
+/* Handy: als Blatt von unten, das hochgleitet */
+@keyframes v2-blatt { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 640px) {
+  dialog.info[open] {
+    margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88dvh;
+    border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: v2-blatt 0.35s var(--ease-out) both;
+  }
+}
+
+/* ---------- 21. Ansichtswechsel: gleitet in Richtung des Reiters --------- */
+
+@keyframes v2-von-rechts { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes v2-von-links { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+body[data-nav="rechts"] [role='tabpanel']:not([hidden]) { animation: v2-von-rechts 380ms var(--ease-out) both; }
+body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links 380ms var(--ease-out) both; }
