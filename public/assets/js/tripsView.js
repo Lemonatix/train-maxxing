@@ -206,6 +206,24 @@ function dayLabel(iso) {
 export function initTrips(root, actions) {
   const live = new Map(); // key -> {at, delay, cancelled, error}
   const offen = new Set(); // Reisen mit aufgeklapptem Streckenverlauf
+  const kmVersucht = new Set(); // Reisen, deren Zuglänge schon nachgeladen wurde
+
+  /**
+   * Genaue Kilometer auch für Reisen, die ohne Zuglänge gemerkt wurden:
+   * einmal je Reise den Verlauf laden (eine Anfrage für alle) und die Länge
+   * festhalten. Danach zeichnet trips.onChange mit der genauen Zahl neu.
+   */
+  function nachKm(liste) {
+    const fehlt = liste.filter((t) => !kmVersucht.has(t.key)
+      && t.journey.legs.some((l) => l.mode === 'train' && !(l.railMeters > 0)));
+    if (!fehlt.length || !actions.loadLines) return;
+    fehlt.forEach((t) => kmVersucht.add(t.key));
+    for (const t of fehlt) {
+      Promise.resolve(actions.loadLines(t.journey))
+        .then(() => trips.noteRailMeters(t.key, t.journey))
+        .catch(() => {});
+    }
+  }
   // "Route auf der Karte" je Reise: Hülle und Karte bleiben über das Neu-
   // zeichnen erhalten (die Echtzeit zeichnet die Liste immer wieder neu).
   const routen = new Map(); // key -> {huelle, map, journey}
@@ -497,6 +515,7 @@ export function initTrips(root, actions) {
     const jetzt = Date.now();
     const kommend = alle.filter((t) => !isPast(t, jetzt));
     const vorbei = alle.filter((t) => isPast(t, jetzt)).reverse();
+    nachKm(kommend);
 
     // REIHENFOLGE: erst die gemerkten Reisen (mit "Wichtig" und der
     // nächsten Reise obenauf), dann die Pendelstrecken, zuletzt Vergangenes.

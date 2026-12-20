@@ -484,14 +484,21 @@ export function journeyKm(journey) {
   const zuege = (journey?.legs || []).filter((l) => l.mode === 'train');
   if (zuege.length === 0) return null;
   let meter = 0;
-  for (const part of geometryOf(journey)) {
-    for (let i = 1; i < part.length; i++) meter += metresBetween(part[i - 1], part[i]);
+  let exact = true;
+  for (const leg of zuege) {
+    // Gemerkte Reisen haben keinen Verlauf mehr, aber dessen Länge (trips.js).
+    const genau = Array.isArray(leg.geometry) && leg.geometry.length > 1;
+    if (!genau && leg.railMeters > 0) {
+      meter += leg.railMeters;
+      continue;
+    }
+    if (!genau) exact = false;
+    for (const part of geometryOf({ legs: [leg] })) {
+      for (let i = 1; i < part.length; i++) meter += metresBetween(part[i - 1], part[i]);
+    }
   }
   if (meter < 100) return null;
-  return {
-    km: meter / 1000,
-    exact: zuege.every((l) => Array.isArray(l.geometry) && l.geometry.length > 1),
-  };
+  return { km: meter / 1000, exact };
 }
 
 export function metresBetween(a, b) {

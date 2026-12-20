@@ -2,6 +2,12 @@
 
 ## Nächste Version
 
+### Behoben
+
+- Gemerkte Reisen zeigen dieselben Kilometer wie die Trefferliste statt einer
+  Schätzung („ca. 270 km“ statt 331 km): die Länge der Züge wird beim Merken
+  festgehalten, ältere Reisen bekommen sie einmal nachgeladen.
+
 ## 1.7.3 (Dezember 2026)
 
 Vom Server und damit auch für ältere Apps: die Laufwege in 17 weiteren

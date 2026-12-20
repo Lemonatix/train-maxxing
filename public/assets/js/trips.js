@@ -51,6 +51,20 @@ const LOC_KEYS = ['id', 'name', 'kind', 'lat', 'lon', 'country', 'private'];
 
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
 
+/** Länge eines Linienzugs [[lat, lon], …] in Metern. */
+export function lineMeters(pts) {
+  let m = 0;
+  for (let i = 1; i < (pts?.length || 0); i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const p1 = (a[0] * Math.PI) / 180;
+    const p2 = (b[0] * Math.PI) / 180;
+    const h = Math.sin((p2 - p1) / 2) ** 2
+      + Math.cos(p1) * Math.cos(p2) * Math.sin((((b[1] - a[1]) * Math.PI) / 180) / 2) ** 2;
+    m += 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  return m;
+}
+
 function slim(journey) {
   const j = pick(journey, JOURNEY_KEYS);
   j.legs = (journey.legs || []).map((l) => {
@@ -59,6 +73,10 @@ function slim(journey) {
     // nur eine gerade Linie. Streckenverläufe der Züge bleiben weg - die
     // sind groß und kommen bei Bedarf neu (loadLines).
     if (l.mode === 'walk' && Array.isArray(l.geometry) && l.geometry.length <= 200) leg.geometry = l.geometry;
+    // Aber ihre LÄNGE bleibt: sonst stand in den Reisen „ca. 270 km“, wo
+    // die Trefferliste 331 km zeigte (journeyKm in map.js).
+    if (l.mode === 'train' && Array.isArray(l.geometry) && l.geometry.length > 1) leg.railMeters = Math.round(lineMeters(l.geometry));
+    else if (l.railMeters > 0) leg.railMeters = l.railMeters;
     return leg;
   });
   return j;
@@ -255,6 +273,25 @@ export const trips = {
    * `savedAt` nicht: das ist der Zeitpunkt des Merkens, nach dem der
    * Abgleich entscheidet.
    */
+  /**
+   * Die Länge der Züge nachtragen, sobald ihr Verlauf geladen ist - für
+   * Reisen, die ohne gemerkt wurden (oder vor dieser Änderung).
+   */
+  noteRailMeters(key, journey) {
+    const list = read();
+    const t = list.find((x) => x.key === key);
+    if (!t) return;
+    let neu = false;
+    (journey?.legs || []).forEach((l, i) => {
+      const ziel = t.journey.legs[i];
+      if (!ziel || ziel.mode !== 'train' || ziel.railMeters > 0) return;
+      if (!(Array.isArray(l.geometry) && l.geometry.length > 1)) return;
+      ziel.railMeters = Math.round(lineMeters(l.geometry));
+      neu = true;
+    });
+    if (neu) write(list);
+  },
+
   noteArrival(key, iso) {
     if (!key || !Number.isFinite(Date.parse(iso || ''))) return;
     const list = read();

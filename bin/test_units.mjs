@@ -1473,5 +1473,20 @@ console.log('\nWährung');
 }
 
 // ---------------------------------------------------------------------
+// Gemerkte Reisen: genaue Kilometer ohne Streckenverlauf
+{
+  const { journeyKm } = await import('../public/assets/js/map.js');
+  const { lineMeters } = await import('../public/assets/js/trips.js');
+  const linie = [[48.14, 11.56], [48.37, 10.89], [48.40, 9.98]];
+  const mit = { legs: [{ mode: 'train', geometry: linie, stops: [] }] };
+  const gemerkt = { legs: [{ mode: 'train', railMeters: Math.round(lineMeters(linie)),
+    stops: [{ lat: 48.14, lon: 11.56 }, { lat: 48.40, lon: 9.98 }] }] };
+  pruefe('gemerkte Reise: dieselben km wie mit Verlauf', Math.round(journeyKm(gemerkt).km), Math.round(journeyKm(mit).km));
+  pruefe('gemerkte Reise: genau, nicht „ca.“', journeyKm(gemerkt).exact, true);
+  const ohne = { legs: [{ mode: 'train', stops: [{ lat: 48.14, lon: 11.56 }, { lat: 48.40, lon: 9.98 }] }] };
+  pruefe('ohne Verlauf und Länge: geschätzt', journeyKm(ohne).exact, false);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
