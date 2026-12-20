@@ -4,7 +4,7 @@
  * Teil von live.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { legGeometryFromRun } from '../map.js';
+import { legGeometryFromRun, RouteMap } from '../map.js';
 import { REFRESH_MS, STALE_AFTER_ARRIVAL_MS, el, messageBox, nativePush, readNotifyPref } from './util.js';
 import { notifyMethods, notifyStatics } from './notify.js';
 import { sourcesMethods, sourcesStatics } from './sources.js';
@@ -152,7 +152,10 @@ export class LiveTracker {
     this.legs = [];
     this.panelLeg = null;
     this.map?.setTrackedRoute(null);
+    this.deskMap?.setTrackedRoute(null);
+    this.stopDeskTick();
     this.panel.hidden = true;
+    this.panel.classList.remove('has-map');
     this.panel.replaceChildren();
     this.onChange?.();
     this.onJourneyChange?.(null);
@@ -303,6 +306,63 @@ export class LiveTracker {
   // Darstellung
   // -------------------------------------------------------------------
 
+  /**
+   * DESKTOP (v2.0): rechts neben der Verfolgung eine Karte nur mit der
+   * eigenen Fahrt - Strecke, Start, Ziel und der Zug. Sie wird einmal
+   * gebaut und bei jedem Neuzeichnen wieder eingehängt (Ausschnitt und
+   * Kacheln bleiben). Der Zug rückt jede Sekunde weiter: seine Stelle aus
+   * trainPosition() (gemeldet, sonst nach Echtzeit hochgerechnet), und der
+   * Punkt gleitet dorthin statt zu springen.
+   */
+  renderDeskMap() {
+    const breit = typeof matchMedia === 'function' && matchMedia('(min-width: 1180px)').matches;
+    this.panel.classList.toggle('has-map', breit);
+    if (!breit) { this.stopDeskTick(); return; }
+    const neu = !this.deskBox;
+    if (neu) {
+      this.deskBox = el('div', 'live__card live__map-card');
+      const box = el('div', 'map live__map');
+      this.deskBox.append(box);
+      this.deskMap = new RouteMap(box);
+    }
+    this.panel.append(this.deskBox);
+    if (neu) {
+      this.deskMap.setData([], 0, null);
+      this.deskShown = null;
+    }
+    // Neue Fahrt: Ausschnitt auf die ganze Strecke.
+    if (this.deskShown !== this.journey) {
+      this.deskShown = this.journey;
+      this.pushToMap();
+      requestAnimationFrame(() => this.deskMap.fitTracked());
+    }
+    this.startDeskTick();
+  }
+
+  startDeskTick() {
+    if (this.deskTimer) return;
+    this.deskTimer = setInterval(() => {
+      const m = this.deskMap;
+      if (!m?.tracked || !this.journey || this.panel.hidden || !this.deskBox?.isConnected) return;
+      const ziel = this.trainPosition();
+      if (!ziel) return;
+      // Gleiten statt springen: jede Sekunde die Hälfte des Wegs zur neuen
+      // Stelle - eine gemeldete Position, die alle 30 s kommt, zieht den
+      // Punkt so in wenigen Sekunden weich nach.
+      const alt = m.tracked.position;
+      const weit = alt ? Math.hypot(ziel.lat - alt.lat, ziel.lon - alt.lon) : Infinity;
+      const pos = alt && weit < 0.2
+        ? { ...ziel, lat: alt.lat + (ziel.lat - alt.lat) * 0.5, lon: alt.lon + (ziel.lon - alt.lon) * 0.5 }
+        : ziel;
+      m.tracked = { ...m.tracked, position: pos };
+      m.render();
+    }, 1000);
+  }
+
+  stopDeskTick() {
+    if (this.deskTimer) { clearInterval(this.deskTimer); this.deskTimer = null; }
+  }
+
   render() {
     if (!this.journey) return;
     const p = this.panel;
@@ -314,14 +374,14 @@ export class LiveTracker {
     // v2.0, WIE IM ENTWURF: oben was wichtig ist, dann eine Karte mit Zug,
     // Ankunft, kleinem Zug und Knöpfen, darunter eine mit den Halten, ganz
     // unten die Fahrgastrechte.
-    const wichtig = this.renderAlerts();
-    if (wichtig) p.append(wichtig);
-
+    // "Wichtig für deine Reise" steht IN der Kopfkarte, unter dem Zug.
     const kopf = el('div', 'live__card live__card--head');
     const head = this.renderHead();
-    kopf.append(...[head.querySelector(':scope > .live__title'), this.renderEta(), this.renderRideTrack(),
-      head.querySelector(':scope > .live__ctl'), head.querySelector(':scope > .live__notify-note')].filter(Boolean));
+    kopf.append(...[head.querySelector(':scope > .live__title'), this.renderAlerts(), this.renderEta(),
+      this.renderRideTrack(), head.querySelector(':scope > .live__ctl'),
+      head.querySelector(':scope > .live__notify-note')].filter(Boolean));
     p.append(kopf);
+    this.renderDeskMap();
     const koerper = el('div', 'live__card live__card--body');
     p.append(koerper);
     const rechteFuss = this.renderRights();
