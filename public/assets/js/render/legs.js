@@ -128,7 +128,10 @@ export function renderLegs(journey, entry, state, actions) {
     if (umstieg.childElementCount) wrap.append(umstieg);
 
     const line1 = el('div', 'leg__line');
-    appendLegTime(line1, leg.departure, leg.departureReal, journey.departure);
+    // Zeiten in einer eigenen Spalte links der Linie (v2.0)
+    const wann1 = el('span', 'leg__when');
+    appendLegTime(wann1, leg.departure, leg.departureReal, journey.departure);
+    line1.append(wann1);
     line1.append(el('span', 'leg__station', leg.from?.name || '?'));
     if (leg.from?.platform || leg.from?.platformReal) line1.append(platformPill(leg, leg.from));
     row.append(line1);
@@ -207,7 +210,9 @@ export function renderLegs(journey, entry, state, actions) {
     if (halte) row.append(halte);
 
     const line2 = el('div', 'leg__line');
-    appendLegTime(line2, leg.arrival, leg.arrivalReal, journey.departure);
+    const wann2 = el('span', 'leg__when');
+    appendLegTime(wann2, leg.arrival, leg.arrivalReal, journey.departure);
+    line2.append(wann2);
     line2.append(el('span', 'leg__station', leg.to?.name || '?'));
     // Ausstiegsseite vor dem Gleis: das Gleis bleibt ganz rechts, in einer
     // Flucht mit dem Gleis am Einstieg.
