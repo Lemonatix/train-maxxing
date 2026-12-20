@@ -40,6 +40,7 @@ const ABSCHNITTE = [
   ['wagenreihung', 'Wagenreihung', [
     'Die Wagenreihung kommt von der DB (deutscher Fernverkehr) und der SBB (Train Formation Service) und gibt es nur am Reisetag, meist erst wenige Stunden vor der Abfahrt. Bei der SBB stehen die Wagen maßstäblich zueinander, aber nicht zum Bahnsteig.',
     'Gezeigt wird der Zug am Einstieg, so breit wie möglich; darüber die Sektoren des Bahnsteigs. Die dunkle Nase ist der Triebkopf, der gelbe Streifen die 1. Klasse.',
+    'Unter dem Zug stehen Baureihe und Triebzugnummer (Tz) aus der Wagenreihung, dazu der Taufname des Triebzugs, wo er bekannt ist (Liste aus der Wikipedia, CC BY-SA 4.0). Dieselbe Triebzugnummer in zwei Zügen heißt: dasselbe Fahrzeug - daraus kommen „kommt als“, „kam als“ und „wendet auf“ ohne „vermutlich“.',
     'Der Pfeil zeigt die Fahrtrichtung: aus der Lage der Sektorschilder (OpenStreetMap) und dem Streckenverlauf, im Kopfbahnhof vom Prellbock weg. Wo sie sich nicht bestimmen lässt, fehlt er.',
   ]],
   ['wege', 'Umstiegswege', [
