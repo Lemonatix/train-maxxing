@@ -103,20 +103,38 @@ export function showRoutePreview(index) {
   }
 
   const huelle = routePreview.huelle;
-  const neu = previewJourney !== entry.journey || !card.contains(huelle);
-  if (!card.contains(huelle)) {
+  // DESKTOP (v2.0): Liste links, Karte rechts. Die eine Routenkarte wandert
+  // dann nicht in die gewählte Verbindung, sondern in die Spalte daneben.
+  const seite = sideMapSlot();
+  const ziel = seite || card;
+  const neu = previewJourney !== entry.journey || huelle.parentElement !== (seite || card);
+  if (seite) {
+    if (huelle.parentElement !== seite) seite.append(huelle);
+    huelle.open = true;
+  } else if (!card.contains(huelle)) {
     const vor = card.querySelector(':scope > .card-actions, :scope > .journey__details');
     card.insertBefore(huelle, vor);
   }
   previewJourney = entry.journey;
   // Erst im Dokument messen - außerhalb ist die Karte null Pixel groß.
   routePreview.setData([entry], 0, null);
-  if (neu && huelle.open) {
+  if (neu && huelle.open && ziel.isConnected) {
     routePreview.fit();
     routePreview.render();
   }
   addRouteStubs();
 }
+
+/** Die Kartenspalte neben der Liste, wenn das Fenster breit genug ist. */
+const BREIT = typeof matchMedia === 'function' ? matchMedia('(min-width: 1180px)') : null;
+function sideMapSlot() {
+  return BREIT?.matches ? document.getElementById('side-map') : null;
+}
+// Wird das Fenster schmaler oder breiter, wandert die Karte mit.
+BREIT?.addEventListener?.('change', () => {
+  const i = state.ranked.findIndex((e) => e.journey === previewJourney);
+  if (i >= 0) showRoutePreview(i);
+});
 
 export function hideRoutePreview() {
   previewJourney = null;
