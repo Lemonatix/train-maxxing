@@ -311,18 +311,28 @@ export class LiveTracker {
     // Verfolgung stehen, aber beim nächsten Zeichnen wieder erscheinen.
     this.gezeigteMeldungen = new Set();
 
-    p.append(this.renderHead());
-    const eta = this.renderEta();
-    if (eta) p.append(eta);
-    const fahrt = this.renderRideTrack();
-    if (fahrt) p.append(fahrt);
+    // v2.0, WIE IM ENTWURF: oben was wichtig ist, dann eine Karte mit Zug,
+    // Ankunft, kleinem Zug und Knöpfen, darunter eine mit den Halten, ganz
+    // unten die Fahrgastrechte.
+    const wichtig = this.renderAlerts();
+    if (wichtig) p.append(wichtig);
+
+    const kopf = el('div', 'live__card live__card--head');
+    const head = this.renderHead();
+    kopf.append(...[head.querySelector(':scope > .live__title'), this.renderEta(), this.renderRideTrack(),
+      head.querySelector(':scope > .live__ctl'), head.querySelector(':scope > .live__notify-note')].filter(Boolean));
+    p.append(kopf);
+    const koerper = el('div', 'live__card live__card--body');
+    p.append(koerper);
+    const rechteFuss = this.renderRights();
+    // Alles Weitere kommt in die zweite Karte.
 
     if (this.error) {
-      p.append(el('p', 'live__error', this.error));
+      koerper.append(el('p', 'live__error', this.error));
     }
 
     if (this.legs.length === 0) {
-      p.append(el('p', 'live__note', 'Diese Verbindung hat keine Zugabschnitte.'));
+      koerper.append(el('p', 'live__note', 'Diese Verbindung hat keine Zugabschnitte.'));
       return;
     }
 
@@ -330,40 +340,40 @@ export class LiveTracker {
     // Abschnitte stehen trotzdem da — mit dem, was die Suche wusste.
     if (this.legs.every((e) => !e.src)) {
       const quelle = String(this.journey.source || '').includes('mvg') ? 'der MVG' : 'der DB';
-      p.append(el('p', 'live__note',
+      koerper.append(el('p', 'live__note',
         `Der Fahrplan dieser Verbindung kommt von ${quelle} und liefert keine `
         + 'Zuglauf-Kennungen — gezeigt ist der Stand der Suche, er frischt '
         + 'sich nicht von selbst auf.'));
     }
 
     const prog = this.progress();
-    if (this.gps) p.append(this.renderProgress(prog));
+    if (this.gps) koerper.append(this.renderProgress(prog));
 
     // Der gefährdete Anschluss steht ganz oben — unterwegs ist das die
     // Information, wegen der man überhaupt hinschaut.
-    if (this.risk) p.append(this.renderRisk());
+    if (this.risk) koerper.append(this.renderRisk());
 
-    // GLEISWECHSEL gut sichtbar oben, nicht nur als Zahl im Streckenverlauf:
-    // vorher änderte sich dort die Nummer ohne jede Markierung.
-    const gleise = this.renderPlatformChanges();
-    if (gleise) p.append(gleise);
+    // GLEISWECHSEL stehen jetzt oben im Hinweisblock (renderAlerts) - mit
+    // Gleis vorher und nachher, wie vorher hier.
 
-    // Direkt darunter, was einem deswegen zusteht.
-    const rechte = this.renderRights();
-    if (rechte) p.append(rechte);
-
-    for (const entry of this.legs) p.append(this.renderLeg(entry));
+    for (const entry of this.legs) koerper.append(this.renderLeg(entry));
 
     // MVG-Meldungen: nur die Überschrift, der Fließtext zum Aufklappen, und
     // ab der dritten gebündelt - siehe messageBox().
     const mvg = this.messages.map((m) => messageBox('live__msg', m.title || 'Meldung', m.description));
-    p.append(...mvg.slice(0, 2));
+    koerper.append(...mvg.slice(0, 2));
     if (mvg.length > 2) {
       const mehr = el('details', 'live__msgs');
       mehr.append(el('summary', null,
         mvg.length === 3 ? 'eine weitere Meldung' : `${mvg.length - 2} weitere Meldungen`));
       mehr.append(...mvg.slice(2));
-      p.append(mehr);
+      koerper.append(mehr);
+    }
+
+    // Ganz unten, wie im Entwurf: was einem bei Verspätung zusteht.
+    if (rechteFuss) {
+      rechteFuss.classList.add('live__card', 'live__card--rights');
+      p.append(rechteFuss);
     }
   }
 }
