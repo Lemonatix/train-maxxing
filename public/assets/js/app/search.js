@@ -49,6 +49,11 @@ export function setupForm() {
     if (state.from && state.to) runSearch();
   });
 
+  // Ein Klick irgendwo aufs Feld öffnet Kalender bzw. Uhr (v2.0: das
+  // kleine Symbol im Feld gibt es nicht mehr).
+  for (const id of ['#date', '#time']) {
+    $(id)?.addEventListener('click', (e) => { try { e.target.showPicker?.(); } catch { /* nicht erlaubt */ } });
+  }
   $('#date').addEventListener('change', (e) => { state.date = e.target.value; });
   $('#time').addEventListener('change', (e) => { state.time = e.target.value; saveSettings(); });
   $('#arrival').addEventListener('change', (e) => { state.arrival = e.target.checked; saveSettings(); });
