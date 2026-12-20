@@ -84,6 +84,11 @@ export function setupTabs() {
     // Auf dem Telefon lässt sich die Leiste wischen - der gewählte Tab soll
     // nicht halb abgeschnitten am Rand stehen.
     tabs[name]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // Richtung für das Einschieben (v2.0): weiter rechts in der Leiste kommt
+    // von rechts, weiter links von links.
+    const alt = namen.indexOf(currentTab);
+    const neu = namen.indexOf(name);
+    if (alt >= 0 && neu >= 0 && alt !== neu) document.body.dataset.nav = neu > alt ? 'rechts' : 'links';
     for (const [k, tab] of Object.entries(tabs)) {
       const on = k === name;
       tab.classList.toggle('is-active', on);
