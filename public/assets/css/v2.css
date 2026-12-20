@@ -1118,3 +1118,14 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
   .side-map .journey__map { position: relative; }
   .side-map .journey__map > .side-map__legend { left: 18px; bottom: 40px; }
 }
+/* „Einstieg ab 06:57“ über dem Einstieg: die Beschriftung gehört dazu -
+   ohne sie stand nur die Uhrzeit da, ohne zu sagen, was sie bedeutet. */
+.live__stop-tline--board .live__stop-kind { display: inline; width: auto; margin-right: 0.3em; font-size: 0.72rem; color: var(--text-muted); }
+.live__stop-tline--board .live__stop-time { font-size: 0.8rem; }
+/* Zeile „Einstieg ab“: feste Höhe, damit der Punkt am Einstieg genau auf
+   Höhe des Namens darunter sitzt (vorher 3 px zu hoch). */
+.live__stop-tline--board { height: 1.4rem; line-height: 1.4rem; margin: 0; }
+.live__stop.has-board { row-gap: 0; }
+.live__stop.has-board::after { top: calc(0.15em + 1.4rem + 0.8em - 5px); }
+.live__stop.has-board:first-child::after, .live__stop.has-board:last-child::after { top: calc(0.15em + 1.4rem + 0.8em - 7px); }
+.live__stop.has-board:first-child::before { top: calc(0.15em + 1.4rem + 0.8em); }
