@@ -49,10 +49,16 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
       times.append(el('span', 'journey__time', p));
       return;
     }
-    times.append(el('span', 'journey__time journey__time--planned', p));
+    // v2.0 wie im Entwurf: die gültige Zeit groß vorne, der Fahrplanwert
+    // klein und durchgestrichen dahinter - so bleibt die Zeile schmal.
     // Früher als geplant ist keine Verspätung: grün statt rot.
     const frueh = Date.parse(real) < Date.parse(plan);
-    times.append(el('span', 'journey__time journey__time--real' + (frueh ? ' is-early' : ''), r));
+    const paar = el('span', 'journey__tp');
+    paar.append(
+      el('span', 'journey__time journey__time--real' + (frueh ? ' is-early' : ''), r),
+      el('span', 'journey__time journey__time--planned', p),
+    );
+    times.append(paar);
   };
   timePair(j.departure, j.departureReal);
   times.append(el('span', 'journey__arrow', '→'));
@@ -83,7 +89,16 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   const right = el('div', 'journey__price-box');
   const priceText = formatPrice(j.price);
   if (priceText) {
-    const p = el('div', 'journey__price', priceText);
+    // "ca." klein davor; eine Spanne darf nach dem Strich umbrechen, statt
+    // über die Zeiten zu laufen.
+    const p = el('div', 'journey__price');
+    const [, ca, betrag] = priceText.match(/^(ca\.\s*)?(.*)$/s);
+    if (ca) p.append(el('span', 'journey__price-ca', 'ca. '));
+    betrag.split('–').forEach((teil, i) => {
+      if (i) p.append('–', document.createElement('wbr'));
+      // Betrag und Währung bleiben zusammen ("172,77 €").
+      p.append(teil.replace(/ (?=\S+$)/, '\u00a0'));
+    });
     if (j.price.estimated) p.classList.add('journey__price--est');
     if (j.price.covered) p.classList.add('journey__price--covered');
     // Umgerechnet (Anzeigewährung in den Einstellungen): Original als Tooltip.
