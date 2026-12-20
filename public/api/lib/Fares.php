@@ -401,12 +401,19 @@ final class Fares
         $flex  = 0.0;
         $saver = 0.0;
 
+        // Splitter unter einem halben Kilometer (Grenzaufteilung) kosten
+        // nichts extra. Ist aber die GANZE Fahrt so kurz - eine Haltestelle
+        // Tram, Bellevue -> Stadelhofen sind 300 m -, gilt für das längste
+        // Stück der Mindestpreis. Sonst stand dort 0 € und "Durch Abo
+        // gedeckt", auch ganz ohne Abo.
+        $alleKurz = $perCountry !== [] && max($perCountry) < 0.5 && max($perCountry) > 0.0;
+        $laengstes = $alleKurz ? array_search(max($perCountry), $perCountry, true) : null;
         foreach ($perCountry as $c => $km) {
-            if ($km < 0.5) {
+            if ($km < 0.5 && $c !== $laengstes) {
                 continue;
             }
             $kurve = self::RATE_CURVE[$c] ?? self::RATE_CURVE['default'];
-            $voll  = max($kurve['min'], $kurve['a'] * ($km ** $kurve['b']));
+            $voll  = max($kurve['min'], $kurve['a'] * (max($km, 0.5) ** $kurve['b']));
 
             // Anteil der Strecke, der noch zu zahlen ist.
             $anteilFlex = $gewichtet[$c]['flex'] / $km;

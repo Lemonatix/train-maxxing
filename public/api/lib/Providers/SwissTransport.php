@@ -101,6 +101,115 @@ final class SwissTransport
     }
 
     /**
+     * Schweizer Adressen - die Lücke, die DB und ÖBB lassen.
+     *
+     * Die DB findet Adressen in Deutschland, die ÖBB in Österreich; für die
+     * Schweiz gab es keine Quelle, dort blieb es beim Bahnhof. opendata.ch
+     * kennt sie (`type=address`) mit Koordinaten - und mit Koordinaten
+     * nimmt die Verbindungssuche der ÖBB sie als Start und Ziel, samt
+     * Fußweg zur nächsten Haltestelle. Ein eigenes Routing braucht es nicht.
+     *
+     * SCHREIBWEISE: Exakt findet opendata.ch eine Adresse nur in der Form
+     * "Zürich, Bahnhofstrasse 1". Die übliche Eingabe "Bahnhofstrasse 1
+     * Zürich" liefert dagegen Niederglatt, Schwerzenbach, Dübendorf -
+     * nachgemessen Dezember 2026. Steht der Ort hinten, wird er deshalb nach
+     * vorn gestellt (frontTown()).
+     *
+     * Gefragt wird nur, wenn die Eingabe nach einer Adresse aussieht: die
+     * Schnittstelle drosselt bei Last, und für "Basel" braucht niemand ihre
+     * Adressen.
+     *
+     * @return array{ok:bool,error:?string,data:array,places:array}
+     */
+    public function addresses(string $query, int $limit = 6): array
+    {
+        $leer = ['ok' => true, 'error' => null, 'data' => [], 'places' => []];
+        if (trim($query) === '') {
+            return $leer;
+        }
+        $url = $this->base() . '/locations?' . http_build_query([
+            'query' => self::frontTown($query),
+            'type'  => 'address',
+        ]);
+        $res = $this->http->getJson($url, $this->headers());
+        if (!$res['ok'] || !is_array($res['json'])) {
+            return ['ok' => false, 'error' => self::fehler($res), 'data' => [], 'places' => []];
+        }
+
+        $orte = [];
+        $gesehen = [];
+        foreach ((array) ($res['json']['stations'] ?? []) as $s) {
+            $p = self::place($s);
+            if ($p === null || $p['lat'] === null || $p['lon'] === null) {
+                continue;
+            }
+            // Dieselbe Adresse kommt je Hauseingang einmal - "Basel,
+            // Spalenberg 12" dreifach, mit ein paar Metern Abstand. In der
+            // Vorschlagsliste reicht sie einmal.
+            $name = mb_strtolower($p['name']);
+            if (isset($gesehen[$name])) {
+                continue;
+            }
+            $gesehen[$name] = true;
+            $ort = Walks::place('address', $p['name'], $p['lat'], $p['lon'], 'ch');
+            if ($ort !== null) {
+                $orte[] = $ort;
+            }
+            if (count($orte) >= $limit) {
+                break;
+            }
+        }
+        return ['ok' => true, 'error' => null, 'data' => [], 'places' => $orte];
+    }
+
+    /**
+     * "Bahnhofstrasse 1 Zürich" -> "Zürich, Bahnhofstrasse 1".
+     *
+     * Erkannt wird: Straße mit Hausnummer, danach ein Ortsname ohne Ziffern.
+     * Steht schon ein Komma drin oder passt das Muster nicht, bleibt die
+     * Eingabe, wie sie ist - lieber unverändert fragen als falsch umbauen.
+     */
+    public static function frontTown(string $query): string
+    {
+        $q = trim(preg_replace('/\s+/u', ' ', $query) ?? $query);
+        if (str_contains($q, ',')) {
+            return $q;
+        }
+        if (preg_match('/^(.+?\s\d+[a-zA-Z]?)\s+(\D+)$/u', $q, $m) === 1) {
+            return trim($m[2]) . ', ' . trim($m[1]);
+        }
+        return $q;
+    }
+
+    /** Bis zu dieser Luftlinie zählt eine Fahrt als Stadtfahrt. */
+    public const CITY_RADIUS_KM = 30.0;
+
+    /**
+     * Ist das eine Schweizer Stadtfahrt - fragt die Suche zusätzlich hier?
+     *
+     * Beide Enden Schweizer Halte (UIC 85xxxxx, so liefern sie DB und ÖBB),
+     * höchstens CITY_RADIUS_KM Luftlinie auseinander. Für Zürich - Bern hat
+     * HAFAS alles, und opendata.ch drosselt: dort wäre jede Anfrage eine zu
+     * viel. Ohne Koordinaten keine Entscheidung, also keine Anfrage.
+     *
+     * Adressen bleiben außen vor: opendata.ch sucht Verbindungen nur
+     * zwischen Halten, und von Adressen aus findet die DB die Tram selbst.
+     */
+    public static function isCityPair(string $from, string $to, ?float $fLat, ?float $fLon, ?float $tLat, ?float $tLon): bool
+    {
+        $schweiz = static fn(string $id): bool => preg_match('/^(ch:)?85\d{5}$/', $id) === 1;
+        if (!$schweiz($from) || !$schweiz($to) || self::plainId($from) === self::plainId($to)) {
+            return false;
+        }
+        if ($fLat === null || $fLon === null || $tLat === null || $tLon === null) {
+            return false;
+        }
+        $dy = ($tLat - $fLat) * 111.2;
+        $dx = ($tLon - $fLon) * 111.2 * cos(deg2rad(($fLat + $tLat) / 2));
+        return sqrt($dx * $dx + $dy * $dy) <= self::CITY_RADIUS_KM;
+    }
+
+    /**
      * Verbindungen zwischen zwei Halten, im Format der App.
      *
      * Dieselbe Form wie Mvg::routes() - Abschnitte mit `mode`, Halten,
