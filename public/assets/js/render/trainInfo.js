@@ -6,7 +6,7 @@
  */
 import { trainLabel, RouteMap } from '../map.js';
 import { formatTime } from '../scoring.js';
-import { wantsInbound, inboundFor, inboundText } from '../inbound.js';
+import { wantsInbound, inboundFor, inboundText, inboundAt, onwardAt, onwardText, cameAsText } from '../inbound.js';
 import { el } from './util.js';
 import { legWeatherPoints, weatherInto } from './weather.js';
 import { canSequence, sequenceInto } from './sequence.js';
@@ -242,6 +242,32 @@ export async function runInto(body, leg, state, actions) {
     });
   } else if (ein > 0) {
     out.push(el('p', 'fahrt__muted', `Kommt aus ${stops[0].name} — ${ein} Halt${ein === 1 ? '' : 'e'} vor deinem Einstieg.`));
+    // Wie der Zug an seinem Startbahnhof ankam (v2.0, wie bahn.expert):
+    // nur, wenn es sich zuordnen lässt - sonst bleibt die Zeile weg.
+    const start = stops[0];
+    const p = el('p', 'fahrt__inbound fahrt__muted');
+    inboundAt(start.id, start.departure, leg.trainNumber, leg.line).then((link) => {
+      if (!link) return;
+      const z = cameAsText(link, start.name);
+      p.textContent = z.text;
+      p.title = z.title;
+      p.classList.toggle('fahrt__muted', link.confidence !== 'units');
+    });
+    out.push(p);
+  }
+
+  // WENDET AUF: als welcher Zug es am Ziel des Zuges weitergeht.
+  const ende = stops[stops.length - 1];
+  if (ende?.id && (ende.arrival || ende.arrivalReal)) {
+    const p = el('p', 'fahrt__inbound fahrt__onward');
+    onwardAt(ende.id, ende.arrival, leg.trainNumber).then((link) => {
+      if (!link) return;
+      const z = onwardText(link, ende.name);
+      p.textContent = z.text;
+      p.title = z.title;
+      p.classList.toggle('fahrt__muted', link.confidence !== 'units');
+    });
+    out.push(p);
   }
 
   const nerd = state.mode === 'nerd';
