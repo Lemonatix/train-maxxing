@@ -254,7 +254,7 @@ je Land, Dezember 2026:
 | **Liechtenstein** | ÖBB-HAFAS und SBB, wie bisher | vorhanden | ja | wie Schweiz/Österreich |
 | **Frankreich** | [GTFS-RT der SNCF](https://transport.data.gouv.fr/datasets?q=sncf) auf transport.data.gouv.fr, offen, ohne Schlüssel, Lizenz ODbL | **eingebaut** (`FranceSncf.php`) | Ist-Zeit je Halt, Ausfälle, ausgelassene Halte; TGV INOUI, OUIGO, Intercités, TER, Lyria, ICE | keine: weder der Feed noch die SNCF-API haben Tarife |
 | **Niederlande** | [NS API Portal](https://apiportal.ns.nl/), Reisinformatie- und Virtual-Train-API | **eingebaut** (`NetherlandsNs.php`), braucht einen Schlüssel | Ist-Zeit je Halt, Gleise und Gleiswechsel, Ausfälle, **GPS-Position** jedes NS-Zuges | nur mit eigenem Vertrag mit NS (`/v3/price`); NS prüft Apps mit Preisen vorher. Deshalb nicht eingebaut |
-| **Dänemark** | [Rejseplanen Labs](https://labs.rejseplanen.dk/), API 2.0 | braucht eine Zugangskennung; 50.000 Aufrufe im Monat gratis, nur nichtkommerziell | möglich | keine offene Tarifquelle |
+| **Dänemark** | [Rejseplan Labs](https://labs.rejseplan.dk/), API 2.0 | Zugang nur auf Antrag (Kontaktformular, Freischaltung von Hand, Doku erst nach Login); 50.000 Aufrufe im Monat gratis, nur nichtkommerziell | möglich | laut Labs-Seite mit Preisen und Zonen (Tariff), ungeprüft |
 | **Großbritannien** | [Rail Data Marketplace](https://raildata.org.uk/), Darwin, Produkt „Live Departure Board“ (National Rail), kostenlos | **eingebaut** (`GreatBritainDarwin.php`), braucht einen Schlüssel | Ist- und erwartete Zeit je Halt, auch vor dem Einstieg, Gleis am Einstieg, Ausfälle samt Grund; keine Positionen | **eingebaut** (`GbFares.php`): Anytime, Off-Peak, Super Off-Peak aus dem wöchentlichen Tarifdatensatz; Weitergabe nur ohne Gewinnabsicht |
 | **Italien** | ViaggiaTreno (Trenitalia) | **nicht eingebaut** | – | – |
 
@@ -3796,11 +3796,14 @@ Für den privaten Gebrauch ist das üblich und verbreitet — aber:
 
 ## Bekannte Grenzen
 
-- **Schweizer und österreichische Abos sind immer geschätzt.** Die DB kennt nur
-  BahnCards. Für Halbtax, GA oder KlimaTicket ist der verbindliche Preis der im
-  SBB- bzw. ÖBB-Shop.
+- **Österreichische Abos sind immer geschätzt**, Schweizer in der Liste auch.
+  Die DB kennt nur BahnCards. Mit OJP-Fare-Schlüssel steht beim Aufklappen der
+  „Preis der SBB" für den Schweizer Teil, auf Wunsch mit Halbtax (GA: frei) —
+  der Vergleich und die Sortierung rechnen aber weiter mit der Schätzung. Für
+  KlimaTicket und VORTEILScard ist der verbindliche Preis der im ÖBB-Shop.
 - **Keine Echtpreise auf reinen CH/AT-Relationen** wie Zürich–Wien, weil die DB
-  sie nicht vertreibt.
+  sie nicht vertreibt. Mit OJP-Fare-Schlüssel gibt es nur den Schweizer Teil;
+  innerhalb der Schweiz (Zürich–Bern) damit den ganzen Preis.
 - **Baureihen** nur über die Wagenreihung (DB-Fernverkehr und, mit
   Formation-Token, SBB — jeweils nur am Reisetag), über gelernte
   Beobachtungen oder über Strecken- und Gattungsregeln. Für ÖBB-Fahrzeuge
@@ -3828,12 +3831,21 @@ Für den privaten Gebrauch ist das üblich und verbreitet — aber:
   Server (`PushWatch`, Endpunkt `pushtick`); wird der Cronjob nicht
   eingerichtet, kommt nichts an. Auf dem iPhone nur als installierte App —
   Web Push gibt es dort nur vom Startbildschirm aus.
-- **Stadtfahrten gibt es nur in München.** Echtzeit für MVG-Abschnitte kommt
-  aus der Abfahrtstafel an Ein- und Ausstieg, nicht aus einem Zuglauf — die
-  Halte dazwischen sind um die gemeldete Verspätung verschoben, nicht
+- **Stadtfahrten** gibt es überall, wo die DB den Nahverkehr kennt — das ist
+  fast überall in Deutschland: in Freiburg samt Echtzeit und Live-Verfolgung
+  (nachgemessen Dezember 2026). In Zürich kennt die DB die Trams nur ohne
+  Prognose; dort ergänzt transport.opendata.ch Prognose und Fahrten, die die
+  DB nicht findet (Bellevue → Stadelhofen). Fernreisen ab einer
+  Tramhaltestelle plant die DB gleich mit (Bertoldsbrunnen → Berlin: Tram 1
+  + ICE); den eigenen Zubringer braucht es nur für Münchner Halte aus der
+  MVG-Suche. Fällt die DB aus, bleiben nur München (MVG) und Zürich
+  (opendata.ch). Echtzeit für MVG-Abschnitte
+  kommt aus der Abfahrtstafel an Ein- und Ausstieg, nicht aus einem Zuglauf —
+  die Halte dazwischen sind um die gemeldete Verspätung verschoben, nicht
   einzeln gemessen.
-- **Schweizer Echtzeit** kommt als Rückfallebene über OJP (mit Schlüssel, über
-  die Zugnummer) oder sonst über transport.opendata.ch — der drosselt
+- **Schweizer Echtzeit** in der Live-Verfolgung kommt als Rückfallebene über
+  OJP (mit Schlüssel, über die Zugnummer) oder sonst über transport.opendata.ch
+  (auf der Live-Karte dagegen über GTFS-RT, siehe `LiveDelays`). opendata.ch drosselt
   (`HTTP 429`) und kennt nur Gattung, Minute und Richtung. Die Meldungen von
   OJP bleiben weg: sie hängen an jeder Abfahrt eines Bahnhofs, nicht nur an
   den betroffenen Zügen.
@@ -3844,10 +3856,15 @@ Für den privaten Gebrauch ist das üblich und verbreitet — aber:
 - **Die MVG-Abfahrten reichen nur ab jetzt** bis einen Tag voraus; für eine
   Tafel nächste Woche gibt es in München nur HAFAS, also keine U-Bahn.
 - **U-Bahn und Tram in München stehen nach Fahrplan** auf der Karte, ohne
-  Verspätung und ohne Ausfälle. Echte Positionen gäbe es nur über einen
-  Dienst mit Schlüssel (geOps Realtime API).
-- **Adressen** findet die DB in Deutschland, die ÖBB in Österreich. Für
-  Schweizer Adressen gibt es keine Quelle; dort bleibt es beim Bahnhof.
+  Ausfälle. Öffnet man eine Bahn, kommt ihre Verspätung aus der MVV-Auskunft
+  am nächsten Halt und gilt für den Rest des Laufs; der Punkt selbst bleibt
+  gerechnet. Echte Positionen gäbe es nur über einen Dienst mit Schlüssel
+  (geOps Realtime API).
+- **Adressen** findet die DB in Deutschland, Österreich und der Schweiz, die
+  ÖBB nur in Österreich (für „Dorfstrasse 5 Wädenswil" schlägt sie Going am
+  Wilden Kaiser vor). Fällt die DB aus, springt für Schweizer Adressen
+  transport.opendata.ch ein — exakt nur mit Hausnummer, sonst bleibt es dort
+  beim Bahnhof.
 - **Standort nur über HTTPS.** Über `http://` geöffnet leitet die Seite selbst
   auf `https://` um. Eine vorher über `http://` auf den Home-Bildschirm
   gelegte App muss man einmal löschen und neu anlegen.

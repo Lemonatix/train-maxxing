@@ -1488,5 +1488,59 @@ console.log('\nWährung');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nKalender - eine Reise als .ics');
+{
+  const { journeyToIcs, icsTime, icsEscape, icsFold, icsFileName } = await import('../public/assets/js/ics.js');
+
+  const reise = {
+    departure: '2026-12-18T08:00:00+01:00',
+    arrival: '2026-12-18T15:30:00+01:00',
+    legs: [
+      { mode: 'train', category: 'ICE', trainNumber: '618', name: 'ICE 618', direction: 'Hamburg-Altona',
+        from: { name: 'München Hbf', platform: '14' }, to: { name: 'Würzburg Hbf', platform: '5' },
+        departure: '2026-12-18T08:00:00+01:00', arrival: '2026-12-18T10:00:00+01:00' },
+      { mode: 'walk', changesPlace: false, from: { name: 'Würzburg Hbf' }, to: { name: 'Würzburg Hbf' }, durationMin: 3 },
+      { mode: 'train', category: 'IC', trainNumber: '2082', name: 'IC 2082', direction: 'Berlin',
+        from: { name: 'Würzburg Hbf', platform: '7' }, to: { name: 'Erfurt Hbf, Gleis; Süd', platform: '3' },
+        departure: '2026-12-18T10:12:00+01:00', arrival: '2026-12-18T15:30:00+01:00' },
+    ],
+  };
+  const ics = journeyToIcs(reise, {
+    uid: '2026-12-18T08:00|ICE618+IC2082@train-maxxing',
+    label: trainLabel,
+    now: new Date('2026-12-17T12:00:00Z'),
+  });
+
+  // UTC, weil eine Reise mehrere Zonen haben kann - 08:00 MEZ ist 07:00 Z.
+  pruefe('Beginn in UTC', /\r\nDTSTART:20261218T070000Z\r\n/.test(ics), true);
+  pruefe('Ende in UTC', /\r\nDTEND:20261218T143000Z\r\n/.test(ics), true);
+  pruefe('Zeilenenden sind CRLF', ics.split('\n').every((z, i, a) => i === a.length - 1 || z.endsWith('\r')), true);
+  pruefe('ein Termin', (ics.match(/BEGIN:VEVENT/g) || []).length, 1);
+  pruefe('Betreff Start nach Ziel', /SUMMARY:München Hbf → Erfurt Hbf\\, Gleis\\; Süd/.test(ics), true);
+  pruefe('Ort mit Gleis', /LOCATION:München Hbf\\, Gleis 14/.test(ics), true);
+
+  // Die Beschreibung wird gefaltet - zum Prüfen wieder zusammensetzen.
+  const entfaltet = ics.replace(/\r\n /g, '');
+  pruefe('jeder Zug in der Beschreibung',
+    ['ICE 618 Richtung Hamburg-Altona', 'IC 2082 Richtung Berlin'].every((s) => entfaltet.includes(s)), true);
+  pruefe('Gleise in der Beschreibung', entfaltet.includes('(Gl. 14)') && entfaltet.includes('(Gl. 7)'), true);
+  pruefe('Umstieg am selben Halt: kein Fußweg erwähnt', entfaltet.includes('Fußweg'), false);
+
+  pruefe('Maskierung: Backslash zuerst', icsEscape('a\\b,c;d\ne'), 'a\\\\b\\,c\\;d\\ne');
+  pruefe('ungültige Zeit', icsTime('kein Datum'), null);
+  pruefe('ohne Abfahrt kein Termin', journeyToIcs({ legs: [] }, { uid: 'x', label: trainLabel }), null);
+
+  // Falten nach BYTES: keine Zeile über 75 Bytes, und Umlaute bleiben ganz.
+  const lang = 'DESCRIPTION:' + 'Zürich Hauptbahnhof – '.repeat(10);
+  const gefaltet = icsFold(lang);
+  const enc = new TextEncoder();
+  pruefe('keine Zeile über 75 Bytes', gefaltet.split('\r\n').every((z) => enc.encode(z).length <= 75), true);
+  pruefe('Falten verliert nichts', gefaltet.replace(/\r\n /g, ''), lang);
+  pruefe('alle Zeilen der Datei gefaltet', ics.split('\r\n').every((z) => enc.encode(z).length <= 75), true);
+
+  pruefe('Dateiname ohne Umlaute und Sonderzeichen', icsFileName(reise), '2026-12-18_Munchen-Hbf-Erfurt-Hbf-Gleis-Sud.ics');
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);

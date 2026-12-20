@@ -200,6 +200,14 @@ final class Locations
         // steuert nur zusätzliche Verkehrsmittel bei.
         $this->foldMvgIntoHafas($byId);
 
+        // Schweizer Adressen, falls die DB ausgefallen ist - VOR die der ÖBB,
+        // die in diesem Fall nur österreichische Namensvettern liefert.
+        $ch = $this->swissFallback($query, $antworten);
+        if ($ch !== []) {
+            $orte = array_merge($ch, $orte);
+            $sources['ch'] = true;
+        }
+
         $orte = self::pickPlaces($query, $orte);
 
         if ($byId === []) {
@@ -288,6 +296,42 @@ final class Locations
             $out['mvg'] = (new Mvg($this->http, $this->cfg['mvg']))->locations($query, $limit);
         }
         return $out;
+    }
+
+    /**
+     * Schweizer Adressen von opendata.ch - NUR wenn die DB ausgefallen ist.
+     *
+     * Nachgemessen (Dezember 2026, sechs Adressen in Zürich, Wädenswil, Genf,
+     * Lugano, Basel, Bern): die DB findet Schweizer Adressen alle selbst. Die
+     * ÖBB findet keine einzige und schlägt stattdessen österreichische vor -
+     * für "Dorfstrasse 5 Wädenswil" Going am Wilden Kaiser. Fällt die DB aus
+     * (Akamai blockt Rechenzentrums-IPs, siehe README), bliebe für die
+     * Schweiz also nur dieser Unsinn. Genau dann springt opendata.ch ein.
+     *
+     * Bewusst NICHT parallel zu den anderen: die Ortssuche läuft bei jedem
+     * Tastendruck, und opendata.ch drosselt bei Last mit HTTP 429. Im
+     * Normalfall - DB erreichbar - kostet das hier keine einzige Anfrage.
+     *
+     * @param array<string,array> $antworten die Antworten aus ask()
+     * @return array<int,array<string,mixed>> Adressen, nach Namen gefiltert
+     */
+    private function swissFallback(string $query, array $antworten): array
+    {
+        $dbOk = ($antworten['db']['ok'] ?? false) === true;
+        if ($dbOk
+            || ($this->cfg['swiss']['enabled'] ?? false) !== true
+            || ($this->cfg['swiss']['addresses'] ?? true) !== true
+            || !self::looksLikeAddress($query)) {
+            return [];
+        }
+        $res = (new SwissTransport($this->http, $this->cfg['swiss']))->addresses($query);
+        // "Bahnhofstrasse 1" gibt es in jedem Schweizer Ort. Wer "Leopold-
+        // straße 50 München" sucht, soll keine Zürcher Leopoldstrasse
+        // untergeschoben bekommen: nur, was alle Wörter der Eingabe enthält.
+        return array_values(array_filter(
+            $res['places'] ?? [],
+            fn($p) => self::nameRelevance($query, (string) $p['name']) > 0
+        ));
     }
 
     /** Höchstens so viele Adressen bzw. POIs je Suche. */

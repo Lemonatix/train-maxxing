@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v106';
+const VERSION = 'train-maxxing-v107';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -55,6 +55,7 @@ const SHELL_FILES = [
   'assets/js/commutes.js',
   'assets/js/commuteView.js',
   'assets/js/favorites.js',
+  'assets/js/ics.js',
   'assets/js/inbound.js',
   'assets/js/live.js',
   'assets/js/live/journeyState.js',

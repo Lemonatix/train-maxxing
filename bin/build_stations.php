@@ -85,7 +85,7 @@ const NAMES = [
 $root = dirname(__DIR__);
 $config = require $root . '/public/api/config.php';
 foreach (['Health', 'Http', 'Text', 'Walks', 'Locations', 'Providers/OebbHafas', 'Providers/DbVendo',
-    'Providers/Mvg'] as $f) {
+    'Providers/Mvg', 'Providers/SwissTransport'] as $f) {
     require_once $root . "/public/api/lib/$f.php";
 }
 

@@ -806,6 +806,16 @@ $chFehler = privat($ch, 'mapRoutesResponse',
 pruefe('Drosselung wird als Fehler gemeldet, nicht als leere Liste',
     [$chFehler['ok'], str_contains((string) $chFehler['error'], '429')], [false, true]);
 
+// Adressen: opendata.ch findet sie exakt nur als "Ort, Strasse Nr". Die
+// übliche Eingabe mit dem Ort hinten lieferte Niederglatt, Schwerzenbach,
+// Dübendorf statt Zürich (nachgemessen Dezember 2026).
+pruefe('Ort nach vorn', SwissTransport::frontTown('Bahnhofstrasse 1 Zürich'), 'Zürich, Bahnhofstrasse 1');
+pruefe('Hausnummer mit Buchstabe', SwissTransport::frontTown('Via Nassa 5a Lugano'), 'Lugano, Via Nassa 5a');
+pruefe('mehrteiliger Ort', SwissTransport::frontTown('Kramgasse 20 Bern Innere Stadt'), 'Bern Innere Stadt, Kramgasse 20');
+pruefe('mit Komma: unverändert', SwissTransport::frontTown('Zürich, Bahnhofstrasse 1'), 'Zürich, Bahnhofstrasse 1');
+pruefe('ohne Hausnummer: unverändert', SwissTransport::frontTown('Basel SBB'), 'Basel SBB');
+pruefe('Leerzeichen zusammengefasst', SwissTransport::frontTown('  Spalenberg   12   Basel '), 'Basel, Spalenberg 12');
+
 // Eigene Kennung, damit die Liste Doppelte erkennt.
 pruefe('jede Verbindung bekommt eine eigene Kennung',
     count(array_unique(array_column($chFahrten, 'id'))), 3);
@@ -966,6 +976,50 @@ $spaeter = $u6('U6', '2026-11-12T21:14:00+01:00', 'db2');
 $spaeter['legs'][0]['departure'] = '2026-11-12T21:13:00+01:00';
 pruefe('eine andere Abfahrt ist eine andere Verbindung',
     count(CityTrips::fastestPerTrains([$db, $spaeter])), 2);
+
+// ---------------------------------------------------------------------
+echo "\nZürich: opendata.ch ergänzt die DB\n";
+
+// Gemessen Dezember 2026, Paradeplatz -> HB: die DB kennt die Trams, aber
+// ohne Prognose; opendata.ch kennt dieselben mit Prognose und weitere.
+$tram = static function (string $linie, string $ab, string $src, ?string $ist = null, ?string $gleis = null): array {
+    $an = date('c', strtotime($ab) + 180);
+    return ['id' => $src . $linie . $ab, 'source' => $src, 'departure' => $ab, 'arrival' => $an,
+        'price' => $src === 'db' ? ['amount' => 2.85, 'estimated' => true] : null,
+        'legs' => [['mode' => 'train', 'category' => $src === 'db' ? 'STR' : 'Tram', 'line' => $linie,
+            'departure' => $ab, 'arrival' => $an, 'departureReal' => $ist, 'arrivalReal' => null,
+            'from' => ['name' => 'Zürich, Paradeplatz', 'platform' => $gleis], 'to' => ['name' => 'Zürich HB', 'platform' => null]]]];
+};
+$dbZ = [$tram('13', '2026-12-19T15:21:00+01:00', 'db'), $tram('11', '2026-12-19T15:22:00+01:00', 'db', '2026-12-19T15:24:00+01:00')];
+$chZ = [$tram('13', '2026-12-19T15:21:00+01:00', 'opendata.ch', '2026-12-19T15:22:00+01:00', 'D'),
+        $tram('11', '2026-12-19T15:22:00+01:00', 'opendata.ch', '2026-12-19T15:23:00+01:00'),
+        $tram('7', '2026-12-19T15:25:00+01:00', 'opendata.ch', '2026-12-19T15:25:00+01:00')];
+$erg = CityTrips::complement($dbZ, $chZ);
+pruefe('gleiche Trams einmal, dazu die nur bei opendata.ch', array_column($erg, 'source'), ['db', 'db', 'opendata.ch']);
+pruefe('die DB-Fahrt behält ihren Preis', $erg[0]['price']['amount'], 2.85);
+pruefe('und bekommt die Prognose von opendata.ch', [$erg[0]['legs'][0]['departureReal'], $erg[0]['departureReal']],
+    ['2026-12-19T15:22:00+01:00', '2026-12-19T15:22:00+01:00']);
+pruefe('samt fehlender Kante', $erg[0]['legs'][0]['from']['platform'], 'D');
+pruefe('eine Prognose der DB wird nicht überschrieben', $erg[1]['legs'][0]['departureReal'], '2026-12-19T15:24:00+01:00');
+pruefe('ohne zweite Quelle bleibt alles, wie es war', CityTrips::complement($dbZ, []), $dbZ);
+
+pruefe('Stadtfahrt: Paradeplatz -> HB',
+    SwissTransport::isCityPair('8591299', '8503000', 47.3697, 8.5389, 47.3782, 8.5402), true);
+pruefe('keine Stadtfahrt: Zürich HB -> Bern (95 km)',
+    SwissTransport::isCityPair('8503000', '8507000', 47.3782, 8.5402, 46.9490, 7.4391), false);
+pruefe('keine Stadtfahrt: ein Ende in Deutschland',
+    SwissTransport::isCityPair('8503000', '8000026', 47.3782, 8.5402, 47.5671, 7.6075), false);
+pruefe('keine Stadtfahrt: Adresse (die findet die DB selbst)',
+    SwissTransport::isCityPair('A=2@O=Zürich, Bahnhofstrasse 1@X=8539000@Y=47369000@', '8503000', 47.369, 8.539, 47.3782, 8.5402), false);
+pruefe('ohne Koordinaten: keine Anfrage', SwissTransport::isCityPair('8591299', '8503000', null, null, 47.3782, 8.5402), false);
+
+// Eine Haltestelle Tram (300 m): vorher 0 € und "Durch Abo gedeckt" - ohne Abo.
+$kurz = ['legs' => [['mode' => 'train', 'category' => 'Tram', 'name' => 'Tram 15',
+    'from' => ['country' => 'ch', 'lat' => 47.3671, 'lon' => 8.5452], 'to' => ['country' => 'ch', 'lat' => 47.3666, 'lon' => 8.5487]]]];
+$ohne = Fares::apply($kurz, [])['price'];
+$mitGa = Fares::apply($kurz, ['ga'])['price'];
+pruefe('300 m Tram ohne Abo: Mindestpreis, nicht gedeckt', [$ohne['amount'] > 0, $ohne['covered']], [true, false]);
+pruefe('300 m Tram mit GA: gedeckt', [$mitGa['amount'], $mitGa['covered']], [0.0, true]);
 
 // Fußweg 7 min, dann Bus mit +1: die Reise beginnt eine Minute später,
 // nicht erst zur Abfahrt des Busses.

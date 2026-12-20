@@ -1259,6 +1259,44 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
         }
     }
 
+    // --- 2b. Schweizer Stadtfahrt: opendata.ch ergänzt -----------------
+    //
+    // Zürcher Trams kennt die ÖBB nicht; die DB schon, aber ohne Prognose -
+    // und Bellevue -> Stadelhofen fand keine der beiden. opendata.ch hat den
+    // offiziellen Schweizer Fahrplan samt Prognose. Gleiche Fahrten behalten
+    // Preis und Kennung der DB und bekommen die Echtzeit dazu; was nur
+    // opendata.ch kennt, kommt hinzu. Siehe CityTrips::complement() und
+    // SwissTransport::isCityPair(). Eine Minute gemerkt: die Schnittstelle
+    // drosselt, und Prognosen ändern sich nicht schneller.
+    $swissCfg = $config['providers']['swiss'] ?? [];
+    if (($swissCfg['enabled'] ?? false) === true && ($swissCfg['citytrips'] ?? false) === true
+        && $city === null && $viaIds === []
+        && SwissTransport::isCityPair($from, $to, $coord('fromLat'), $coord('fromLon'), $coord('toLat'), $coord('toLon'))) {
+        $iso = CityTrips::utc($priceDate, $priceTime);
+        $ckey = 'chcity:' . md5(implode('|', [$from, $to, $iso, $arrival && $scroll === '' ? 'an' : 'ab']));
+        $ch = $cache->get($ckey, 60);
+        if ($ch === null && $iso !== null) {
+            $res = (new SwissTransport(new Http(6), $swissCfg))
+                ->routes($from, $to, $iso, max(4, min(6, $results)), $arrival && $scroll === '');
+            $ch = $res['ok'] ? $res['data'] : [];
+            if ($res['ok']) {
+                $cache->set($ckey, $ch);
+            }
+        }
+        $ch = array_map(static function (array $j): array {
+            $j = annotateTransfers($j);
+            $j['trains'] = trainLabels($j);
+            return $j;
+        }, $ch ?? []);
+        if ($ch !== []) {
+            $journeys = CityTrips::complement($journeys, $ch);
+            if ($scroll === '') {
+                $notices[] = 'Stadtfahrt: Tram, Bus und S-Bahn mit Prognose von transport.opendata.ch.';
+            }
+        }
+    }
+
+
     if ($journeys === [] && $localJourneys === []) {
         if (!$sched['ok'] && $db === null) {
             fail('Fahrplanabfrage fehlgeschlagen: ' . $sched['error'], 502);

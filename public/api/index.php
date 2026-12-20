@@ -148,6 +148,7 @@ require __DIR__ . '/lib/Providers/Overpass.php';
 require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
 require __DIR__ . '/lib/Providers/SwissOpenData.php';
+require __DIR__ . '/lib/Providers/SwissTransport.php';
 require __DIR__ . '/lib/CoupledPlatforms.php';
 require __DIR__ . '/lib/Providers/BelgiumIrail.php';
 require __DIR__ . '/lib/GtfsRt.php';
