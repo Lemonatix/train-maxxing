@@ -95,6 +95,13 @@ export function setupStationInputs() {
   });
 
   $('#swap').addEventListener('click', () => {
+    // Jeder Klick dreht den Pfeil einmal (v2.0) - auch am Handy und auch
+    // beim zweiten Klick: jedes animate() beginnt von vorn.
+    const pfeil = $('#swap svg');
+    if (pfeil?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      pfeil.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }],
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
     const a = state.from;
     state.from = state.to;
     state.to = a;
