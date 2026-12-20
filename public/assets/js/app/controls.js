@@ -305,7 +305,7 @@ export function drawTripTabs() {
   }
 
   renderTripPair(pair, hin, state.ranked[state.selectedIndex] || null, state, {
-    toggle: (journey) => live.start(journey),
+    toggle: (journey) => { live.start(journey); if (live.isTracking(journey)) showTab('trips'); },
     isTracking: (journey) => live.isTracking(journey),
     trackable: (journey) => LiveTracker.trackableLegs(journey).length > 0,
     tracked: () => live.journey,
