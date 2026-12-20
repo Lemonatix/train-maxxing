@@ -996,3 +996,7 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
   .side-map__panel--gross .side-map__actions .live-btn { min-height: 30px; width: auto; padding: 0.2rem 0.65rem; font-size: 0.76rem; white-space: nowrap; }
 }
 .bp__head--note { font-size: 0.82rem; color: var(--text-dim); }
+
+/* ---------- 37. Pfeile: größer und auf mittlerer Höhe ------------------ */
+.journey__times > .journey__arrow { font-size: 1.5rem; font-weight: 500; line-height: 1; position: relative; top: -0.12em; margin: 0 0.1rem; color: var(--text-muted); }
+.journey__stations > .journey__arrow { font-size: 1.15rem; font-weight: 500; line-height: 1; position: relative; top: 0.02em; }
