@@ -416,6 +416,10 @@ export function draw() {
     const i = ranked.findIndex((e) => e.journey === previewJourney);
     if (i >= 0 && i < state.visible) showRoutePreview(i);
     else hideRoutePreview();
+  } else if (ranked.length && typeof matchMedia === 'function' && matchMedia('(min-width: 1180px)').matches) {
+    // Desktop: die Kartenspalte rechts nicht leer lassen - gleich die
+    // gewählte Verbindung zeigen.
+    showRoutePreview(Math.min(state.selectedIndex, ranked.length - 1));
   }
   addRouteStubs();
   // Zuletzt, weil es die Sichtbarkeit von Liste und Sortierleiste
