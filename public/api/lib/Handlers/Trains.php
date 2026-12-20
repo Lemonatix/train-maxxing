@@ -524,7 +524,7 @@ function recordRunDelay(array $config, array $t): void
         $grund = null;
         foreach ((array) ($t['messages'] ?? []) as $m) {
             $text = trim((string) (is_array($m) ? ($m['text'] ?? '') : $m));
-            if ($text !== '' && preg_match('/verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung/iu', $text)) {
+            if ($text !== '' && preg_match('/verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|defekt|technisch|ausfall eines|zugfolge|warten auf/iu', $text)) {
                 $grund = $text;
                 break;
             }
