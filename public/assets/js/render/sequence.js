@@ -193,13 +193,17 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
     else if (v.first && !v.second) cls.push('is-first');
     else if (v.first) cls.push('is-mixed');
     if (v.dining) cls.push('is-dining');
+    else if (v.bike) cls.push('is-bike');
     if (v.closed) cls.push('is-closed');
 
     // Ein Zug aus einem einzigen Fahrzeug ist an beiden Enden Ende.
     if (v.start === ersterMeter) cls.push(v.loco ? 'is-nose-l' : 'is-end-l');
     if (v.end === letzterMeter) cls.push(v.loco ? 'is-nose-r' : 'is-end-r');
 
-    const c = el('span', cls.join(' '), v.loco ? '' : v.n);
+    // Die Wagennummer steht unter dem Wagen (v2.0), nicht darin - im Wagen
+    // ist Platz für Bistro- und Fahrradzeichen.
+    const c = el('span', cls.join(' '), '');
+    if (!v.loco && v.n != null) c.dataset.n = v.n;
     c.style.left = pct(v.start);
     c.style.width = pct(v.end - v.start);
     c.title = v.loco ? 'Triebkopf / Lok'
