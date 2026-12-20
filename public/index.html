@@ -23,11 +23,11 @@
   <meta property="og:url" content="https://mika-riesterer.de/train-maxxing/public/">
   <meta property="og:image" content="https://mika-riesterer.de/train-maxxing/public/assets/icons/icon-512.png">
 
-  <!-- Gleiche Schriften wie mika-riesterer.de. Ist das Tool in die Website
-       eingebettet, sind sie ohnehin geladen und diese Zeilen können weg. -->
+  <!-- Schrift (v2.0): Inter, mit gleich breiten Ziffern für Zeiten und
+       Preise. Eigenständig, nicht mehr die der Website. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tab-Icon: das eigene Symbol von train-maxxing (Zugfront auf Schienen),
        dasselbe wie in der Android-App. Erzeugt von app/scripts/make-icons.sh
@@ -58,17 +58,15 @@
        ein Modul und läuft erst nach dem Parsen - bis dahin war die Seite
        hell und sprang dann ins dunkle Design (Flackern beim Start, im
        Browser wie in der App). Dieselbe Regel wie setupTheme() in app.js:
-       gespeicherte Wahl, sonst das Betriebssystem. -->
+       gespeicherte Wahl, sonst dunkel (v2.0: dunkel ist der Standard). -->
   <script>
     (function () {
       var t = null;
       try { t = localStorage.getItem('train-maxxing:theme'); } catch (e) {}
-      if (t !== 'light' && t !== 'dark') {
-        t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
+      if (t !== 'light' && t !== 'dark') t = 'dark';
       document.documentElement.dataset.theme = t;
       if (t === 'dark') {
-        document.querySelector('meta[name="theme-color"]').content = '#0a0e17';
+        document.querySelector('meta[name="theme-color"]').content = '#0a0c10';
         document.querySelector('meta[name="color-scheme"]').content = 'dark';
       }
     })();
@@ -78,6 +76,7 @@
   <link rel="manifest" href="manifest.webmanifest">
 
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/v2.css">
 </head>
 <body data-mode="normal">
 
@@ -189,6 +188,19 @@
         </div>
         <input type="time" id="time" value="08:00">
       </div>
+      <div class="field field--check">
+        <label class="check">
+          <input type="checkbox" id="arrival">
+          <span>als Ankunftszeit</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- v2.0: was man selten ändert, in zwei Ausklappern. Die Zeile darunter
+         fasst zusammen, was eingestellt ist (formSummary in app/form.js). -->
+    <details class="opt-group" id="profile-box">
+      <summary><span class="opt-group__title">Reiseprofil</span><span class="opt-group__sum" id="profile-sum"></span></summary>
+      <div class="row row--options">
       <div class="field">
         <label for="class">Klasse</label>
         <select id="class">
@@ -206,12 +218,33 @@
           <option value="senior">ab 65 Jahre</option>
         </select>
       </div>
-      <div class="field field--check">
-        <label class="check">
-          <input type="checkbox" id="arrival">
-          <span>als Ankunftszeit</span>
-        </label>
+      <div class="field field--wide">
+        <!-- Für die gezeichneten Wege im Bahnhof: Meter bleiben Meter, die
+             Minuten richten sich nach dem eigenen Tempo. -->
+        <label for="walk-pace">Gehtempo beim Umsteigen</label>
+        <select id="walk-pace">
+          <option value="langsam">gemütlich — Gepäck, Kinder, Kinderwagen</option>
+          <option value="normal" selected>normal</option>
+          <option value="zuegig">zügig</option>
+        </select>
       </div>
+      </div>
+    <details class="section">
+      <summary>Meine Abos</summary>
+      <p class="hint">
+        Wähle aus, was du besitzt. Die Abos werden bei der Preisberechnung auf den
+        jeweiligen Länderanteil der Strecke angewendet.
+      </p>
+      <div id="abos" class="abos">
+        <p class="hint">Wird geladen …</p>
+      </div>
+    </details>
+
+    </details>
+
+    <details class="opt-group" id="options-box">
+      <summary><span class="opt-group__title">Optionen</span><span class="opt-group__sum" id="options-sum"></span></summary>
+      <div class="row row--options">
       <div class="field field--wide">
         <label for="min-change">Umsteigezeit</label>
         <select id="min-change">
@@ -227,29 +260,7 @@
           <option value="30">min. 30 min</option>
         </select>
       </div>
-      <div class="field field--wide">
-        <!-- Für die gezeichneten Wege im Bahnhof: Meter bleiben Meter, die
-             Minuten richten sich nach dem eigenen Tempo. -->
-        <label for="walk-pace">Gehtempo beim Umsteigen</label>
-        <select id="walk-pace">
-          <option value="langsam">gemütlich — Gepäck, Kinder, Kinderwagen</option>
-          <option value="normal" selected>normal</option>
-          <option value="zuegig">zügig</option>
-        </select>
       </div>
-    </div>
-
-    <details class="section" open>
-      <summary>Meine Abos</summary>
-      <p class="hint">
-        Wähle aus, was du besitzt. Die Abos werden bei der Preisberechnung auf den
-        jeweiligen Länderanteil der Strecke angewendet.
-      </p>
-      <div id="abos" class="abos">
-        <p class="hint">Wird geladen …</p>
-      </div>
-    </details>
-
     <details class="section">
       <summary>Verkehrsmittel</summary>
       <p class="hint">
@@ -359,6 +370,8 @@
       </details>
 
     </div>
+
+    </details>
 
     <div class="actions">
       <button type="submit" class="btn btn--primary">Verbindungen suchen</button>
