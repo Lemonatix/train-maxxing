@@ -48,11 +48,13 @@ export function setupTabs() {
   const views = Object.fromEntries(namen.map((n) => [n, $(`#view-${n}`)]));
   if (namen.some((n) => !tabs[n] || !views[n])) return;
 
-  // Der angestammte Platz des Live-Panels in der Suche, als Marke im DOM.
+  // v2.0: DIE LIVE-VERFOLGUNG WOHNT IM REISEN-TAB - nur dort. Vor der
+  // Liste, nicht darin: die zeichnet tripsView bei jeder Änderung neu.
   const panel = $('#live-panel');
   if (panel) {
     livePanelPlatz = document.createComment('live-panel');
-    panel.before(livePanelPlatz);
+    views.trips.before(livePanelPlatz);
+    livePanelPlatz.after(panel);
   }
 
   // Die gleitende Linie unter dem aktiven Tab - siehe .tabs__indicator.
@@ -108,11 +110,8 @@ export function setupTabs() {
     // Umgehängt statt doppelt gezeichnet: es bleibt ein und dasselbe Panel,
     // mit offenen Abschnitten und GPS. Vor die Liste, nicht hinein - die
     // zeichnet tripsView bei jeder Änderung komplett neu.
-    const panel = $('#live-panel');
-    if (livePanelPlatz && panel) {
-      if (name === 'trips') views.trips.before(panel);
-      else if (livePanelPlatz.nextSibling !== panel) livePanelPlatz.after(panel);
-    }
+    // Sichtbar nur im Reisen-Tab (v2.0); "Live verfolgen" führt dorthin.
+    $('#live-panel')?.classList.toggle('is-elsewhere', name !== 'trips');
     if (name === 'trips') {
       tripsView ??= initTrips(views.trips, {
         track: (journey) => live.start(journey),
