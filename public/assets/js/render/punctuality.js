@@ -108,7 +108,7 @@ export function delayChart(days, heute = new Date(), n = 7) {
   const box = el('div', 'delay-chart' + (lang ? ' delay-chart--long' : ''));
   box.append(el('p', 'delay-chart__title', `Ankunftsverspätung – letzte ${n} Tage`));
   const NS = 'http://www.w3.org/2000/svg';
-  const W = 320, H = lang ? 124 : 138, oben = lang ? 8 : 18, unten = 30, links = lang ? 22 : 4;
+  const W = 320, H = lang ? 124 : 150, oben = lang ? 8 : 18, unten = lang ? 30 : 40, links = 24;
   const max = Math.max(10, ...werte.map((x) => x.v));
   const min = Math.min(0, ...werte.map((x) => x.v));
   const y = (v) => oben + ((max - v) / (max - min)) * (H - oben - unten);
@@ -121,9 +121,9 @@ export function delayChart(days, heute = new Date(), n = 7) {
   null0.setAttribute('y1', y(0).toFixed(1)); null0.setAttribute('y2', y(0).toFixed(1));
   null0.setAttribute('class', 'delay-chart__zero');
   svg.append(null0);
-  // Bei 30 Tagen stehen keine Werte über den Balken - dafür eine
-  // Minutenskala links mit Hilfslinien (5, 10, 15, 30 oder 60 min).
-  if (lang) {
+  // Minutenskala links mit Hilfslinien (5, 10, 15, 30 oder 60 min) - bei
+  // 30 und seit v2.0 auch bei 7 Tagen, dort zusätzlich der Wert über dem Balken.
+  {
     const schritt = [5, 10, 15, 30, 60].find((st) => (max - min) / st <= 4) || 120;
     for (let v = Math.ceil(min / schritt) * schritt; v <= max; v += schritt) {
       const yy = y(v);
@@ -159,7 +159,12 @@ export function delayChart(days, heute = new Date(), n = 7) {
     const [, mo, ta] = d.split('-');
     const datum = `${Number(ta)}.${Number(mo)}.`;
     // Bei 30 Tagen nur jedes siebte Datum, vom heutigen aus gezählt.
-    if (!lang || (n - 1 - i) % 7 === 0) {
+    if (!lang) {
+      // 7 Tage: Wochentag über dem Datum
+      const wt = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${d}T12:00:00`).getDay()];
+      svg.append(text(mx, H - 18, wt, 'delay-chart__day delay-chart__wd'));
+      svg.append(text(mx, H - 6, datum, 'delay-chart__day'));
+    } else if ((n - 1 - i) % 7 === 0) {
       const t = text(mx, H - 6, datum, 'delay-chart__day');
       // Der heutige Tag steht ganz rechts - sonst ragt "11.12." hinaus.
       if (lang && i === n - 1) { t.setAttribute('x', String(W - 1)); t.setAttribute('text-anchor', 'end'); }
@@ -188,12 +193,12 @@ export function delayChart(days, heute = new Date(), n = 7) {
     const r = document.createElementNS(NS, 'rect');
     const top = Math.min(y(v), y(0));
     const hoehe = Math.max(2, Math.abs(y(v) - y(0)));
-    const breite = spalte * (lang ? 0.7 : 0.56);
+    const breite = spalte * (lang ? 0.7 : 0.34);
     r.setAttribute('x', (mx - breite / 2).toFixed(1));
     r.setAttribute('width', breite.toFixed(1));
     r.setAttribute('y', top.toFixed(1));
     r.setAttribute('height', hoehe.toFixed(1));
-    r.setAttribute('rx', lang ? '1' : '2');
+    r.setAttribute('rx', lang ? '1' : '3');
     g.append(r);
     if (!lang) g.append(text(mx, (v >= 0 ? top - 4 : top + hoehe + 11), `${v > 0 ? '+' : ''}${v}`, 'delay-chart__val'));
     titel(g, `${datum} ${v > 0 ? '+' : ''}${v} min${x.r ? ` – ${x.r}` : ''}`);
