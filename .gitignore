@@ -22,3 +22,6 @@ public/api/data/delfi/
 
 # Britische Tarife: erzeugt von bin/import_gb_fares.php, groß, wird direkt hochgeladen
 public/api/data/gb_fares/
+
+# Passwortdatei für den Testzugang (deploy/v2-test) - nie ins Repository
+.htpasswd
