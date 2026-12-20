@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="de" data-dir="bahn" data-theme="dark" data-nerd="off" data-view="phone">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>train-maxxing v2 – Entwürfe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   ENTWURF v2.0 – zwei Richtungen, EIN Satz Bausteine.
+
+   Alles unten (.tm-…) ist je einmal gebaut. Die Richtungen „Bahn“ und
+   „Technik“ unterscheiden sich nur in den Werten (Variablen) und ein paar
+   Regeln am Ende. So sähe es auch in der App aus: Bausteine einmal,
+   Aussehen über Variablen.
+   ===================================================================== */
+
+/* ---------- Maßstäbe, für beide gleich ---------- */
+:root {
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 22px; --fs-2xl: 28px;
+}
+
+/* ---------- Richtung BAHN: sachlich, ruhig, wie Bahnhofsbeschilderung. Blau als Hauptfarbe;
+   Rot bleibt nur für Fernzüge im Zuglabel und für Schlechtes. ---------- */
+[data-dir="bahn"] {
+  --font: 'Inter', system-ui, sans-serif;
+  --font-num: 'Inter', system-ui, sans-serif;
+  --num-features: 'tnum' 1, 'cv11' 1;
+  --r-1: 6px; --r-2: 14px; --r-3: 22px;
+  --label-case: none; --label-spacing: 0; --label-weight: 500;
+}
+[data-dir="bahn"][data-theme="dark"] {
+  --c-bg: #0a0c10; --c-surface: #14171d; --c-surface-2: #1c2028; --c-raise: #262b35;
+  --c-line: rgba(255, 255, 255, .06); --c-line-2: rgba(255, 255, 255, .12);
+  --c-text: #eef1f5; --c-text-2: #a9b2bf; --c-text-3: #737d8b;
+  --c-accent: #5b9cff; --c-accent-text: #071631; --c-accent-soft: rgba(91, 156, 255, .14);
+  --c-good: #3ccf8e; --c-warn: #f2b33d; --c-bad: #ff6b6b; --c-info: #3fc1c9;
+  --c-good-soft: rgba(60, 207, 142, .13); --c-warn-soft: rgba(242, 179, 61, .14);
+  --c-bad-soft: rgba(255, 107, 107, .14); --c-info-soft: rgba(63, 193, 201, .13);
+  --c-map: #12161c; --c-map-land: #171c23; --c-map-water: #10202e; --c-map-route: #5b9cff;
+  --c-fern: #f2f4f7; --c-fern-text: #0e1116;
+  --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 10px 30px rgba(0,0,0,.35);
+  --glow: 0 0 0 1.5px var(--c-accent), 0 8px 28px rgba(91, 156, 255, .22);
+}
+[data-dir="bahn"][data-theme="light"] {
+  --c-bg: #f1f3f6; --c-surface: #ffffff; --c-surface-2: #f3f5f8; --c-raise: #e9ecf1;
+  --c-line: rgba(16, 24, 40, .06); --c-line-2: rgba(16, 24, 40, .12);
+  --c-text: #14181f; --c-text-2: #4b5563; --c-text-3: #7b8491;
+  --c-accent: #1d5fd6; --c-accent-text: #ffffff; --c-accent-soft: rgba(29, 95, 214, .09);
+  --c-good: #0f8a5a; --c-warn: #a86a00; --c-bad: #c8283b; --c-info: #0e7c86;
+  --c-good-soft: rgba(15, 138, 90, .1); --c-warn-soft: rgba(200, 130, 0, .12);
+  --c-bad-soft: rgba(200, 40, 59, .09); --c-info-soft: rgba(14, 124, 134, .09);
+  --c-map: #e9ecef; --c-map-land: #f4f5f6; --c-map-water: #cfe0ef; --c-map-route: #1d5fd6;
+  --c-fern: #1a1f27; --c-fern-text: #ffffff;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 10px 30px rgba(16,24,40,.07);
+  --glow: 0 0 0 1.5px var(--c-accent), 0 8px 28px rgba(29, 95, 214, .18);
+}
+
+/* ---------- Richtung TECHNIK: dicht, präzise, Messinstrument ---------- */
+[data-dir="technik"] {
+  --font: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, monospace;
+  --num-features: 'tnum' 1, 'zero' 1;
+  --r-1: 2px; --r-2: 3px; --r-3: 4px;
+  --label-case: uppercase; --label-spacing: .08em; --label-weight: 500;
+}
+[data-dir="technik"][data-theme="dark"] {
+  --c-bg: #0b0d0c; --c-surface: #111412; --c-surface-2: #161a17; --c-raise: #1c211d;
+  --c-line: #232a25; --c-line-2: #313a33;
+  --c-text: #e4ebe5; --c-text-2: #9aa79d; --c-text-3: #66726a;
+  --c-accent: #c6f432; --c-accent-text: #0b0d0c; --c-accent-soft: rgba(198, 244, 50, .12);
+  --c-good: #5be39a; --c-warn: #ffb547; --c-bad: #ff5f56; --c-info: #4cc9f0;
+  --c-good-soft: rgba(91, 227, 154, .12); --c-warn-soft: rgba(255, 181, 71, .13);
+  --c-bad-soft: rgba(255, 95, 86, .13); --c-info-soft: rgba(76, 201, 240, .12);
+  --c-map: #0d100e; --c-map-land: #121613; --c-map-water: #0c1a1d; --c-map-route: #c6f432;
+  --c-fern: #e4ebe5; --c-fern-text: #0b0d0c;
+  --shadow: none;
+}
+[data-dir="technik"][data-theme="light"] {
+  --c-bg: #eef0ec; --c-surface: #fbfcfa; --c-surface-2: #f3f5f1; --c-raise: #e7eae4;
+  --c-line: #d7dcd3; --c-line-2: #c2c9bd;
+  --c-text: #111511; --c-text-2: #4a544b; --c-text-3: #7a857b;
+  --c-accent: #3d6b00; --c-accent-text: #ffffff; --c-accent-soft: rgba(61, 107, 0, .1);
+  --c-good: #137a44; --c-warn: #9a5c00; --c-bad: #c22a20; --c-info: #0a6f92;
+  --c-good-soft: rgba(19, 122, 68, .1); --c-warn-soft: rgba(154, 92, 0, .12);
+  --c-bad-soft: rgba(194, 42, 32, .1); --c-info-soft: rgba(10, 111, 146, .1);
+  --c-map: #e6e9e2; --c-map-land: #f1f3ee; --c-map-water: #d3e3e6; --c-map-route: #3d6b00;
+  --c-fern: #111511; --c-fern-text: #fbfcfa;
+  --shadow: none;
+}
+
+/* =====================================================================
+   Seite des Entwurfs (nicht Teil der App)
+   ===================================================================== */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #2b2f36; color: #e8eaee; }
+[data-theme="light"] body { background: #c9ccd2; color: #1b1e23; }
+.studio { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 10px 18px;
+  align-items: center; padding: 10px 18px; background: rgba(20,22,26,.92); color: #e8eaee;
+  backdrop-filter: blur(6px); font-size: 13px; }
+.studio b { font-weight: 600; margin-right: 6px; }
+.studio .grp { display: inline-flex; border: 1px solid #444b55; border-radius: 8px; overflow: hidden; }
+.studio button { all: unset; cursor: pointer; padding: 5px 11px; color: #c8ccd3; }
+.studio button[aria-pressed="true"] { background: #e8eaee; color: #16181c; }
+.studio .hint { color: #9097a1; flex-basis: 100%; font-size: 12px; }
+.stage { display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px 18px 60px; flex-wrap: wrap; }
+.frame-label { font-size: 12px; color: inherit; opacity: .7; margin: 0 0 8px 4px; }
+[data-view="phone"] .desk-wrap { display: none; }
+[data-view="desktop"] .phone-wrap { display: none; }
+
+/* =====================================================================
+   APP – Rahmen
+   ===================================================================== */
+.app { font-family: var(--font); color: var(--c-text); background: var(--c-bg);
+  font-size: var(--fs-md); line-height: 1.4; -webkit-font-smoothing: antialiased; }
+.num { font-family: var(--font-num); font-feature-settings: var(--num-features); }
+.phone { width: 390px; height: 844px; border-radius: 44px; overflow: hidden; position: relative;
+  border: 10px solid #000; box-shadow: 0 20px 60px rgba(0,0,0,.45); display: flex; flex-direction: column; }
+.phone .scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+.phone .scroll::-webkit-scrollbar { display: none; }
+
+/* Kopf in der App: nur Titel der Ansicht + Symbole. Kein „← Hauptseite“. */
+.tm-top { display: flex; align-items: center; gap: var(--s-2); padding: 52px var(--s-4) var(--s-3); }
+.tm-top h1 { font-size: var(--fs-xl); font-weight: 650; margin: 0; flex: 1; letter-spacing: -.01em; }
+[data-dir="technik"] .tm-top h1 { font-size: var(--fs-lg); font-family: var(--font-num); font-weight: 500; letter-spacing: 0; }
+[data-dir="technik"] .tm-top h1::before { content: '▍'; color: var(--c-accent); margin-right: 4px; }
+
+/* Reiter unten (Handy) */
+.tm-tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--c-line);
+  background: var(--c-surface); padding: 6px 4px 22px; }
+.tm-tabbar a { display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--c-text-3);
+  text-decoration: none; padding: 4px 0; position: relative; }
+.tm-tabbar a svg { width: 22px; height: 22px; }
+.tm-tabbar a[aria-current] { color: var(--c-accent); }
+[data-dir="technik"] .tm-tabbar a { font-family: var(--font-num); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
+.tm-tabbar .count { position: absolute; top: 0; left: 56%; min-width: 16px; height: 16px; border-radius: 8px;
+  background: var(--c-accent); color: var(--c-accent-text); font-size: 10px; display: grid; place-items: center; padding: 0 4px; }
+
+/* =====================================================================
+   BAUSTEINE – je einmal
+   ===================================================================== */
+
+/* Beschriftung über einem Feld oder Abschnitt */
+.tm-label { font-size: var(--fs-xs); color: var(--c-text-3); font-weight: var(--label-weight);
+  text-transform: var(--label-case); letter-spacing: var(--label-spacing); }
+[data-dir="technik"] .tm-label { font-family: var(--font-num); }
+
+/* Kasten */
+.tm-card { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-3);
+  box-shadow: var(--shadow); }
+
+/* Knöpfe: Haupt-, Neben-, Text-, Symbolknopf */
+.tm-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--s-2); height: 40px; padding: 0 var(--s-4); border-radius: var(--r-2); font: 600 var(--fs-md) var(--font);
+  cursor: pointer; white-space: nowrap; }
+.tm-btn--primary { background: var(--c-accent); color: var(--c-accent-text); }
+.tm-btn--secondary { background: var(--c-surface-2); color: var(--c-text); border: 1px solid var(--c-line-2); }
+.tm-btn--text { color: var(--c-accent); padding: 0 var(--s-2); height: 32px; font-weight: 500; }
+.tm-btn--icon { width: 40px; padding: 0; color: var(--c-text-2); border-radius: 50%; }
+.tm-btn--icon svg { width: 20px; height: 20px; }
+.tm-btn--sm { height: 32px; font-size: var(--fs-sm); padding: 0 var(--s-3); }
+.tm-btn--block { display: flex; width: 100%; }
+[data-dir="technik"] .tm-btn { font-family: var(--font-num); font-weight: 500; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; }
+[data-dir="technik"] .tm-btn--icon { border-radius: var(--r-2); }
+
+/* Umschalter (ersetzt die vier heutigen Bauarten) */
+.tm-seg { display: inline-flex; background: var(--c-surface-2); border: 1px solid var(--c-line); border-radius: var(--r-2); padding: 2px; }
+.tm-seg button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: calc(var(--r-2) - 2px);
+  font-size: var(--fs-sm); color: var(--c-text-2); }
+.tm-seg button[aria-pressed="true"] { background: var(--c-raise); color: var(--c-text); font-weight: 600; box-shadow: var(--shadow); }
+[data-dir="technik"] .tm-seg button { font-family: var(--font-num); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; }
+[data-dir="technik"] .tm-seg button[aria-pressed="true"] { background: var(--c-accent); color: var(--c-accent-text); }
+
+/* Abzeichen: vier Stufen, mehr nicht */
+.tm-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px;
+  font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; background: var(--c-surface-2); color: var(--c-text-2); }
+.tm-badge--good { background: var(--c-good-soft); color: var(--c-good); }
+.tm-badge--warn { background: var(--c-warn-soft); color: var(--c-warn); }
+.tm-badge--bad { background: var(--c-bad-soft); color: var(--c-bad); }
+.tm-badge--info { background: var(--c-info-soft); color: var(--c-info); }
+[data-dir="technik"] .tm-badge { border-radius: var(--r-1); font-family: var(--font-num); font-weight: 500; height: 20px; padding: 0 6px; background: transparent; border: 1px solid var(--c-line-2); }
+[data-dir="technik"] .tm-badge--good { border-color: color-mix(in srgb, var(--c-good) 45%, transparent); }
+[data-dir="technik"] .tm-badge--warn { border-color: color-mix(in srgb, var(--c-warn) 45%, transparent); }
+[data-dir="technik"] .tm-badge--bad { border-color: color-mix(in srgb, var(--c-bad) 45%, transparent); }
+[data-dir="technik"] .tm-badge--info { border-color: color-mix(in srgb, var(--c-info) 45%, transparent); }
+
+/* Zuglabel: überall gleich – Gattung farbig, Nummer daneben */
+.tm-line { flex-shrink: 0; display: inline-flex; align-items: stretch; height: 22px; border-radius: var(--r-1); overflow: hidden;
+  font: 700 var(--fs-xs)/22px var(--font-num); white-space: nowrap; border: 1px solid var(--c-line-2); }
+.tm-line b { padding: 0 6px; color: #fff; background: var(--cat, #5b6573); font-weight: 700; }
+.tm-line span { padding: 0 6px; color: var(--c-text); background: var(--c-surface-2); font-weight: 600; }
+.tm-line[data-cat="ice"], .tm-line[data-cat="ec"], .tm-line[data-cat="ic"] { --cat: var(--c-fern); }
+.tm-line[data-cat="ice"] b, .tm-line[data-cat="ec"] b, .tm-line[data-cat="ic"] b { color: var(--c-fern-text); }
+.tm-line[data-cat="re"] { --cat: #6b7686; }
+.tm-line[data-cat="s"] { --cat: #1e8a4a; }
+.tm-line[data-cat="u"] { --cat: #1d5fb8; }
+.tm-line[data-cat="bus"] { --cat: #8a5a1e; }
+[data-dir="technik"] .tm-line b { background: transparent; color: var(--cat); border-right: 1px solid var(--c-line-2); }
+[data-dir="technik"] .tm-line[data-cat="ice"] b, [data-dir="technik"] .tm-line[data-cat="ec"] b, [data-dir="technik"] .tm-line[data-cat="ic"] b { color: var(--c-fern); }
+[data-dir="technik"] .tm-line[data-cat="s"] { --cat: var(--c-good); }
+[data-dir="technik"] .tm-line[data-cat="u"] { --cat: var(--c-info); }
+[data-dir="technik"] .tm-line[data-cat="re"] { --cat: var(--c-text-2); }
+[data-dir="technik"] .tm-line[data-cat="bus"] { --cat: var(--c-warn); }
+
+/* Gleis */
+.tm-track { display: inline-flex; align-items: center; gap: 3px; font: 600 var(--fs-xs) var(--font-num);
+  color: var(--c-text-2); white-space: nowrap; }
+.tm-track b { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 4px;
+  border: 1.5px solid var(--c-text-2); border-radius: var(--r-1); color: var(--c-text); font-weight: 700; }
+.tm-track.is-changed b { border-color: var(--c-warn); color: var(--c-warn); }
+.tm-track small { color: var(--c-text-3); font-weight: 500; }
+
+/* Zeit: Plan und Ist */
+.tm-time { display: inline-flex; flex-direction: column; line-height: 1.1; font-family: var(--font-num); font-feature-settings: var(--num-features); }
+.tm-time > span { font-weight: 650; }
+.tm-time s { font-size: .78em; color: var(--c-text-3); text-decoration-thickness: 1px; }
+.tm-time.is-late > span { color: var(--c-bad); }
+.tm-time.is-bit-late > span { color: var(--c-warn); }
+.tm-time.is-early > span { color: var(--c-good); }
+.tm-time--row { flex-direction: row; gap: 6px; align-items: baseline; }
+
+/* Halt-Zeile: Zeit · Punkt/Linie · Name · Gleis (ersetzt die vier heutigen) */
+.tm-stops { list-style: none; margin: 0; padding: 0; }
+.tm-stop { display: grid; grid-template-columns: 52px 18px 1fr auto; align-items: start; gap: 0 var(--s-2); min-height: 34px; }
+.tm-stop .tm-time { font-size: var(--fs-md); padding-top: 1px; }
+.tm-stop .rail { position: relative; align-self: stretch; }
+.tm-stop .rail::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 3px; background: var(--leg, var(--c-line-2)); }
+.tm-stop .rail::after { content: ''; position: absolute; left: 3px; top: 5px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--c-surface); border: 2.5px solid var(--leg, var(--c-line-2)); }
+.tm-stop.is-first .rail::before { top: 8px; }
+.tm-stop.is-last .rail::before { bottom: calc(100% - 8px); }
+.tm-stop.is-minor .rail::after { width: 7px; height: 7px; left: 5px; top: 7px; border-width: 2px; }
+.tm-stop .name { font-weight: 600; }
+.tm-stop.is-minor .name { font-weight: 400; color: var(--c-text-2); font-size: var(--fs-sm); }
+.tm-stop.is-ride .rail::after { display: none; }
+.tm-stop .ride > span:not(.tm-line) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-stop .ride { grid-column: 3 / 5; display: flex; align-items: center; gap: var(--s-2); flex-wrap: nowrap; min-width: 0;
+  padding: 2px 0 10px; font-size: var(--fs-sm); color: var(--c-text-2); }
+.tm-stop .ride .tm-btn--text { margin-left: auto; height: 26px; font-size: var(--fs-sm); }
+.tm-stop .meta { grid-column: 3 / 5; color: var(--c-text-3); font-size: var(--fs-sm); padding-bottom: var(--s-2); display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+[data-dir="technik"] .tm-stop .rail::after { border-radius: 1px; }
+
+/* Ausklapper */
+.tm-disclosure > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s-2);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--c-text-2); padding: var(--s-2) 0; }
+.tm-disclosure > summary::-webkit-details-marker { display: none; }
+.tm-disclosure > summary::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); margin-left: auto; transition: transform .15s; }
+.tm-disclosure[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+[data-dir="technik"] .tm-disclosure > summary { font-family: var(--font-num); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-xs); }
+
+/* Reiter innerhalb eines Kastens (Infos zum Zug) */
+.tm-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--c-line); overflow-x: auto; scrollbar-width: none; }
+.tm-tabs button { all: unset; cursor: pointer; padding: 8px 10px; font-size: var(--fs-sm); color: var(--c-text-3); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tm-tabs button[aria-selected="true"] { color: var(--c-text); border-bottom-color: var(--c-accent); font-weight: 600; }
+[data-dir="technik"] .tm-tabs button { font-family: var(--font-num); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; }
+
+/* Feld */
+.tm-field { display: grid; gap: 4px; }
+.tm-input { height: 44px; display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
+  background: var(--c-surface-2); border: 1px solid var(--c-line); border-radius: var(--r-2); font-size: var(--fs-md); color: var(--c-text); }
+.tm-input .ph { color: var(--c-text-3); }
+
+/* =====================================================================
+   ANSICHTEN – zusammengesetzt aus den Bausteinen
+   ===================================================================== */
+
+/* Suche */
+.search { margin: 0 var(--s-4); padding: var(--s-3); display: grid; gap: var(--s-2); }
+.search .od { position: relative; display: grid; gap: 6px; }
+.search .od .tm-input { padding-left: 34px; }
+.search .od .dot { position: absolute; left: 13px; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid var(--c-text-2); }
+.search .od .dot--to { border-color: var(--c-accent); background: var(--c-accent); }
+.search .od .swap { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: var(--c-surface); border: 1px solid var(--c-line); }
+.search .when { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }
+.search .profile { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--c-text-2); padding: 2px 2px; }
+.search .profile .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+.search .profile .chip { padding: 2px 8px; border-radius: 10px; background: var(--c-surface-2); border: 1px solid var(--c-line); font-size: var(--fs-xs); }
+[data-dir="technik"] .search .profile .chip { border-radius: var(--r-1); font-family: var(--font-num); }
+
+/* Bestpreise als Streifen */
+.days { margin: var(--s-4) var(--s-4) 0; display: grid; gap: var(--s-2); }
+.days .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.days .d { flex: 0 0 auto; min-width: 58px; padding: 6px 8px; border-radius: var(--r-2); border: 1px solid var(--c-line);
+  background: var(--c-surface); text-align: center; }
+.days .d small { display: block; font-size: 11px; color: var(--c-text-3); }
+.days .d b { font: 600 var(--fs-sm) var(--font-num); font-feature-settings: var(--num-features); }
+.days .d.is-best { border-color: var(--c-good); }
+.days .d.is-best b { color: var(--c-good); }
+.days .d.is-sel { background: var(--c-raise); border-color: var(--c-line-2); }
+
+/* Liste */
+.list-head { display: flex; align-items: center; justify-content: space-between; margin: var(--s-5) var(--s-4) var(--s-2); }
+.list { display: grid; gap: var(--s-2); margin: 0 var(--s-4) var(--s-4); }
+
+/* Verbindung, zugeklappt: ~1/4 Bildschirm */
+.conn { padding: var(--s-3) var(--s-3) var(--s-3); display: grid; gap: var(--s-2); cursor: pointer; }
+.conn.is-sel { border-color: var(--c-accent); box-shadow: 0 0 0 1px var(--c-accent), var(--shadow); }
+.conn .main { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-3); align-items: baseline; }
+.conn .times { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-xl); }
+.conn .times .arrow { color: var(--c-text-3); font-size: var(--fs-md); }
+/* In der Zeile: Ist groß, Plan klein und durchgestrichen dahinter – eine Zeile, nicht zwei. */
+.conn .times .tm-time, .panel .tm-time--head { flex-direction: row-reverse; align-items: baseline; gap: 4px; }
+.conn .times .tm-time s { font-size: var(--fs-sm); }
+.conn .price { font: 700 var(--fs-lg) var(--font-num); font-feature-settings: var(--num-features); text-align: right; }
+.conn .price small { display: block; font: 500 11px var(--font); color: var(--c-text-3); }
+.conn .price .ca { font-weight: 500; color: var(--c-text-2); }
+.conn .sub { display: flex; gap: var(--s-2); align-items: center; color: var(--c-text-2); font-size: var(--fs-sm); flex-wrap: wrap; }
+.conn .sub .sep { color: var(--c-text-3); }
+.conn .bar { display: flex; gap: 3px; height: 6px; }
+.conn .bar i { display: block; border-radius: 3px; background: var(--cat, var(--c-line-2)); }
+.conn .bar i.walk { background: repeating-linear-gradient(90deg, var(--c-text-3) 0 3px, transparent 3px 6px); }
+.conn .bar i.wait { background: transparent; }
+[data-dir="technik"] .conn .bar i { border-radius: 0; }
+.conn .trains { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.conn .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.conn .nerd { display: none; gap: 6px 12px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--c-text-3); font-family: var(--font-num); border-top: 1px dashed var(--c-line); padding-top: var(--s-2); }
+.conn .nerd b { color: var(--c-text-2); font-weight: 600; }
+.conn .nerd-fold { display: none; }
+[data-nerd="on"] .conn .nerd { display: flex; }
+[data-nerd="fold"] .conn .nerd-fold { display: block; }
+[data-nerd="fold"] .conn .nerd-fold[open] .nerd { display: flex; border-top: 0; padding-top: 0; }
+.conn .nerd-fold > summary { padding: 0; font-size: var(--fs-xs); }
+
+/* Verbindung, aufgeklappt */
+.conn .detail { display: grid; gap: var(--s-3); border-top: 1px solid var(--c-line); padding-top: var(--s-3); margin-top: var(--s-1); }
+.leg { --leg: var(--cat, var(--c-line-2)); }
+.leg-head { display: flex; align-items: center; gap: var(--s-2); margin: 2px 0 6px 70px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--c-text-2); }
+.leg-head .tm-btn--text { margin-left: auto; height: 26px; font-size: var(--fs-sm); }
+.xfer { margin-left: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--c-surface-2); border: 1px solid var(--c-line);
+  display: grid; gap: 6px; font-size: var(--fs-sm); }
+.xfer .top { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.xfer .top strong { font-weight: 650; }
+.xfer .plan { height: 92px; border-radius: var(--r-1); background:
+  linear-gradient(90deg, transparent 0 18%, var(--c-line) 18% 19%, transparent 19% 38%, var(--c-line) 38% 39%, transparent 39% 58%, var(--c-line) 58% 59%, transparent 59% 78%, var(--c-line) 78% 79%, transparent 79%),
+  var(--c-map-land); position: relative; overflow: hidden; border: 1px solid var(--c-line); }
+.xfer .plan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.info-box { margin-left: 0; border: 1px solid var(--c-line); border-radius: var(--r-2); overflow: hidden; }
+.info-box .body { padding: var(--s-3); display: grid; gap: var(--s-2); font-size: var(--fs-sm); color: var(--c-text-2); }
+.wagen { display: flex; gap: 2px; align-items: flex-end; }
+.wagen i { flex: 1; height: 16px; background: var(--c-raise); border: 1px solid var(--c-line-2); border-radius: 2px; }
+.wagen i.first { background: var(--c-warn-soft); border-color: var(--c-warn); }
+.wagen i.loc { border-radius: 8px 2px 2px 8px; }
+.wagen i.loc.end { border-radius: 2px 8px 8px 2px; }
+.sektoren { display: flex; justify-content: space-between; font: 500 11px var(--font-num); color: var(--c-text-3); }
+.actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.shops { display: flex; gap: var(--s-2); align-items: center; font-size: var(--fs-sm); color: var(--c-text-3); }
+
+/* Abfahrten */
+.board-form { margin: 0 var(--s-4); padding: var(--s-3); display: grid; gap: var(--s-2); }
+.board-form .row { display: flex; gap: var(--s-2); align-items: center; }
+.filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: var(--s-3) var(--s-4); }
+.filters .f { flex: 0 0 auto; padding: 6px 12px; border-radius: 16px; border: 1px solid var(--c-line-2); font-size: var(--fs-sm); color: var(--c-text-2); }
+.filters .f.is-on { background: var(--c-text); color: var(--c-bg); border-color: var(--c-text); font-weight: 600; }
+[data-dir="technik"] .filters .f { border-radius: var(--r-1); font-family: var(--font-num); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; }
+[data-dir="technik"] .filters .f.is-on { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-accent-text); }
+.deps { margin: 0 var(--s-4) var(--s-4); }
+.dep { display: grid; grid-template-columns: 56px auto 1fr auto; gap: 2px var(--s-3); align-items: center; padding: 10px var(--s-3); border-bottom: 1px solid var(--c-line); }
+.dep:last-child { border-bottom: 0; }
+.dep .tm-time { font-size: var(--fs-md); }
+.dep .dir { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dep .note { grid-column: 2 / 5; font-size: var(--fs-xs); color: var(--c-text-3); }
+.dep .note .warn { color: var(--c-warn); }
+.dep .note .bad { color: var(--c-bad); }
+
+/* Karte (stilisiert) */
+.map { position: relative; background: var(--c-map); overflow: hidden; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map .ctl { position: absolute; right: 12px; top: 12px; display: grid; gap: 6px; }
+.map .ctl .tm-btn--icon { background: var(--c-surface); border: 1px solid var(--c-line); width: 36px; height: 36px; }
+.map .legend { position: absolute; left: 12px; bottom: 12px; padding: 8px 10px; font-size: var(--fs-xs); display: grid; gap: 4px; }
+.map .legend span { display: flex; gap: 6px; align-items: center; color: var(--c-text-2); }
+.map .legend i { width: 18px; height: 3px; border-radius: 2px; background: var(--c-map-route); display: inline-block; }
+.map .legend i.other { background: var(--c-text-3); opacity: .6; }
+
+/* Desktop */
+.desk { width: 1280px; height: 800px; border-radius: 12px; overflow: hidden; border: 1px solid #000; box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  display: grid; grid-template-rows: auto 1fr; transform-origin: top center; }
+.desk .bar { display: flex; align-items: center; gap: var(--s-4); padding: 12px var(--s-5); border-bottom: 1px solid var(--c-line); background: var(--c-surface); }
+.desk .bar .brand { font-weight: 700; font-size: var(--fs-lg); letter-spacing: -.01em; }
+[data-dir="technik"] .desk .bar .brand { font-family: var(--font-num); font-weight: 500; }
+[data-dir="technik"] .desk .bar .brand::before { content: '▍'; color: var(--c-accent); }
+.desk .bar nav { display: flex; gap: 2px; margin-left: var(--s-4); }
+.desk .bar nav a { padding: 8px 12px; border-radius: var(--r-2); color: var(--c-text-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 500; }
+.desk .bar nav a[aria-current] { background: var(--c-surface-2); color: var(--c-text); }
+[data-dir="technik"] .desk .bar nav a { font-family: var(--font-num); text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-xs); }
+[data-dir="technik"] .desk .bar nav a[aria-current] { color: var(--c-accent); background: transparent; box-shadow: inset 0 -2px 0 var(--c-accent); border-radius: 0; }
+.desk .bar .right { margin-left: auto; display: flex; gap: 4px; }
+.desk .body { display: grid; grid-template-columns: 460px 1fr; min-height: 0; }
+.desk .side { overflow-y: auto; border-right: 1px solid var(--c-line); padding-bottom: var(--s-4); scrollbar-width: thin; }
+.desk .side .search { margin-top: var(--s-4); }
+.desk .map { height: 100%; }
+.desk .map .panel { position: absolute; left: 16px; top: 16px; width: 330px; padding: var(--s-3); display: grid; gap: var(--s-2); }
+
+/* =====================================================================
+   BAHN, MODERNER: Flächen statt Rahmen, runde Formen, große Zahlen,
+   schwebende Reiterleiste. Aufbau unverändert.
+   ===================================================================== */
+[data-dir="bahn"] .tm-card { border-color: transparent; }
+[data-dir="bahn"] .conn.is-sel { border-color: transparent; box-shadow: var(--glow); }
+[data-dir="bahn"] .tm-btn { border-radius: 999px; }
+[data-dir="bahn"] .tm-btn--primary { height: 48px; font-size: var(--fs-lg); letter-spacing: -.01em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-accent) 92%, #fff), var(--c-accent)); }
+[data-dir="bahn"] .tm-btn--sm { height: 36px; }
+[data-dir="bahn"] .tm-btn--secondary { border-color: transparent; background: var(--c-surface-2); }
+[data-dir="bahn"] .tm-input { border-color: transparent; height: 50px; border-radius: 16px; font-weight: 500; }
+[data-dir="bahn"] .search { padding: var(--s-4); gap: var(--s-3); border-radius: 26px; }
+[data-dir="bahn"] .search .od .swap { background: var(--c-raise); border: 3px solid var(--c-surface); width: 40px; height: 40px; }
+[data-dir="bahn"] .search .od .dot { width: 9px; height: 9px; }
+[data-dir="bahn"] .search .profile .chip { border-color: transparent; background: var(--c-surface-2); padding: 4px 10px; border-radius: 999px; }
+[data-dir="bahn"] .tm-top { padding-top: 56px; }
+[data-dir="bahn"] .tm-top h1 { font-size: var(--fs-2xl); font-weight: 750; letter-spacing: -.03em; }
+[data-dir="bahn"] .tm-seg { border-color: transparent; border-radius: 999px; padding: 3px; }
+[data-dir="bahn"] .tm-seg button { border-radius: 999px; padding: 6px 14px; }
+[data-dir="bahn"] .tm-track b { border: 0; background: var(--c-raise); border-radius: 7px; min-width: 26px; height: 22px; }
+[data-dir="bahn"] .tm-track.is-changed b { background: var(--c-warn-soft); color: var(--c-warn); }
+[data-dir="bahn"] .tm-line { border: 0; border-radius: 7px; height: 24px; line-height: 24px; }
+[data-dir="bahn"] .tm-line span { background: var(--c-raise); }
+[data-dir="bahn"] .tm-badge { height: 24px; padding: 0 10px; font-weight: 600; }
+[data-dir="bahn"] .conn { padding: var(--s-4); gap: var(--s-3); }
+[data-dir="bahn"] .conn .times { font-size: 26px; letter-spacing: -.03em; font-weight: 700; }
+[data-dir="bahn"] .conn .times .tm-time > span { font-weight: 750; }
+[data-dir="bahn"] .conn .price { font-size: var(--fs-xl); letter-spacing: -.02em; }
+[data-dir="bahn"] .conn .bar { height: 8px; gap: 4px; }
+[data-dir="bahn"] .conn .bar i { border-radius: 4px; }
+[data-dir="bahn"] .conn .detail { border-top-color: var(--c-line-2); }
+[data-dir="bahn"] .days .d { border-color: transparent; border-radius: 16px; padding: 8px 10px; min-width: 64px; }
+[data-dir="bahn"] .days .d.is-best { box-shadow: inset 0 0 0 1.5px var(--c-good); }
+[data-dir="bahn"] .days .d.is-sel { background: var(--c-raise); }
+[data-dir="bahn"] .xfer, [data-dir="bahn"] .info-box { border-color: transparent; border-radius: 18px; background: var(--c-surface-2); }
+[data-dir="bahn"] .info-box .tm-tabs { padding: 0 6px; }
+[data-dir="bahn"] .xfer .plan { border: 0; border-radius: 12px; }
+[data-dir="bahn"] .tm-stop .tm-time { font-weight: 700; }
+[data-dir="bahn"] .filters .f { border-color: transparent; background: var(--c-surface); padding: 8px 14px; }
+[data-dir="bahn"] .filters .f.is-on { background: var(--c-accent); color: var(--c-accent-text); }
+[data-dir="bahn"] .deps { border-radius: 22px; overflow: hidden; }
+[data-dir="bahn"] .dep { border-bottom-color: var(--c-line); padding: 12px var(--s-4); }
+[data-dir="bahn"] .board-form { border-radius: 26px; padding: var(--s-4); }
+/* Reiterleiste schwebt über dem Inhalt, halbdurchsichtig */
+[data-dir="bahn"] .phone .scroll { padding-bottom: 96px; }
+[data-dir="bahn"] .tm-tabbar { position: absolute; left: 12px; right: 12px; bottom: 14px; border: 0; border-radius: 26px;
+  padding: 8px 6px; background: color-mix(in srgb, var(--c-surface) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 0 0 1px var(--c-line-2), 0 12px 32px rgba(0,0,0,.35); }
+[data-dir="bahn"] .tm-tabbar a { border-radius: 18px; padding: 6px 0; }
+/* Desktop */
+[data-dir="bahn"] .desk .bar { border-bottom: 0; background: var(--c-bg); padding: 14px var(--s-5); }
+[data-dir="bahn"] .desk .bar .brand { font-size: var(--fs-xl); font-weight: 750; letter-spacing: -.03em; }
+[data-dir="bahn"] .desk .bar nav { background: var(--c-surface); border-radius: 999px; padding: 4px; }
+[data-dir="bahn"] .desk .bar nav a { border-radius: 999px; padding: 7px 16px; }
+[data-dir="bahn"] .desk .bar nav a[aria-current] { background: var(--c-raise); }
+[data-dir="bahn"] .desk .side { border-right: 0; }
+[data-dir="bahn"] .desk .map { margin: 0 16px 16px 0; border-radius: 26px; }
+[data-dir="bahn"] .desk .map .panel { border-radius: 22px; backdrop-filter: blur(16px); background: color-mix(in srgb, var(--c-surface) 86%, transparent); }
+[data-dir="bahn"] .map .ctl .tm-btn--icon { border: 0; background: color-mix(in srgb, var(--c-surface) 86%, transparent); backdrop-filter: blur(12px); }
+[data-dir="bahn"] .map .legend { border-radius: 16px; }
+
+/* =====================================================================
+   RUNDE 3: Ansichten, Linie, Wagenreihung, Bewegung
+   ===================================================================== */
+:root { --ease: cubic-bezier(.2, .8, .2, 1); --ease-out: cubic-bezier(.16, 1, .3, 1); }
+
+/* ---------- Ansichten im Handy, mit Wechsel ---------- */
+.phone .views { flex: 1; min-height: 0; position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.view { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; opacity: 0; visibility: hidden;
+  transform: translateX(var(--dx, 28px)); transition: opacity .28s var(--ease), transform .42s var(--ease-out), visibility 0s .42s; }
+.view.is-active { opacity: 1; visibility: visible; transform: none; transition: opacity .32s var(--ease), transform .42s var(--ease-out), visibility 0s; }
+.view .scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+.view[data-view="map"] .map.full { flex: 1; }
+.phone .tm-tabbar { position: relative; }
+.tab-ink { position: absolute; top: 6px; height: calc(100% - 28px); border-radius: 18px; background: var(--c-accent-soft);
+  transition: left .42s var(--ease-out), width .42s var(--ease-out); z-index: 0; pointer-events: none; }
+.tm-tabbar a { z-index: 1; cursor: pointer; transition: color .25s; }
+[data-dir="bahn"] .tm-tabbar a[aria-current] { background: transparent; }
+[data-dir="bahn"] .tab-ink { top: 8px; height: calc(100% - 16px); }
+[data-dir="technik"] .tab-ink { top: 0; height: 2px; border-radius: 0; background: var(--c-accent); }
+
+/* Einlaufen: was in einer Ansicht steht, kommt kurz nacheinander herein */
+@keyframes einlaufen { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.view.is-active .in { animation: einlaufen .55s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 55ms + 60ms); }
+
+/* ---------- Knöpfe und Karten reagieren ---------- */
+.tm-btn { transition: transform .14s var(--ease), background-color .2s, box-shadow .2s, color .2s; }
+.tm-btn:active { transform: scale(.96); }
+.conn { transition: box-shadow .3s var(--ease), transform .2s var(--ease), background-color .3s; }
+.conn:active { transform: scale(.992); }
+@keyframes stern { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.tm-btn.is-starred { animation: stern .4s var(--ease); color: var(--c-warn); }
+
+/* ---------- Aufklappen einer Verbindung, weich ---------- */
+.conn .detail-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease-out); }
+.conn.is-open .detail-wrap { grid-template-rows: 1fr; }
+.conn .detail-wrap > .detail { min-height: 0; overflow: hidden; border: 0; padding: 0; margin: 0;
+  opacity: 0; transform: translateY(-6px); transition: opacity .25s var(--ease), transform .35s var(--ease-out); }
+.conn.is-open .detail-wrap > .detail { opacity: 1; transform: none; transition-delay: .08s; }
+.conn .detail-wrap > .detail::before { content: ''; display: block; height: 1px; background: var(--c-line-2); margin: 2px 0 4px; }
+.conn .detail-wrap > .detail > :last-child { margin-bottom: 2px; }
+
+/* Umsteigeweg zeichnet sich beim Aufklappen */
+@keyframes zeichnen { from { stroke-dashoffset: var(--len, 400); } to { stroke-dashoffset: 0; } }
+.conn.is-open .walkpath { stroke-dasharray: 400; animation: zeichnen 1.1s .35s var(--ease) both; }
+
+/* ---------- Umschalter mit gleitendem Feld ---------- */
+.tm-seg[data-slide] { position: relative; }
+.tm-seg[data-slide] button { position: relative; z-index: 1; transition: color .25s; }
+.tm-seg[data-slide] button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.tm-seg[data-slide] .thumb { position: absolute; top: 3px; bottom: 3px; border-radius: 999px; background: var(--c-raise);
+  box-shadow: var(--shadow); transition: left .38s var(--ease-out), width .38s var(--ease-out); }
+[data-dir="technik"] .tm-seg[data-slide] .thumb { border-radius: 1px; background: var(--c-accent); }
+[data-dir="technik"] .tm-seg[data-slide] button[aria-pressed="true"] { color: var(--c-accent-text); background: transparent; }
+
+/* ---------- Infos-Reiter: Strich gleitet, Inhalt blendet über ---------- */
+.tm-tabs { position: relative; }
+.tm-tabs button { transition: color .25s; }
+.tm-tabs button[aria-selected="true"] { border-bottom-color: transparent; }
+.tm-tabs .ink { position: absolute; bottom: 0; height: 2.5px; border-radius: 2px; background: var(--c-accent);
+  transition: left .38s var(--ease-out), width .38s var(--ease-out); }
+.info-box .panes { display: grid; padding: var(--s-3); }
+.info-box .pane { grid-area: 1 / 1; display: grid; gap: var(--s-2); opacity: 0; visibility: hidden; transform: translateY(6px);
+  transition: opacity .25s var(--ease), transform .35s var(--ease-out), visibility 0s .35s; }
+.info-box .pane.is-active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.seq-note { font-size: var(--fs-sm); color: var(--c-text-2); }
+.seq-note b { color: var(--c-text); font-weight: 600; }
+.punct-bars { display: flex; gap: 6px; align-items: flex-end; height: 56px; }
+.punct-bars i { flex: 1; height: calc(var(--h) * 100%); background: var(--c-warn); border-radius: 6px 6px 2px 2px; transform-origin: bottom; }
+.punct-bars i.ok { background: var(--c-good); }
+.punct-bars i.late { background: var(--c-bad); }
+@keyframes wachsen { from { transform: scaleY(0); } to { transform: none; } }
+.pane.is-active .punct-bars i { animation: wachsen .6s var(--ease-out) both; }
+.pane.is-active .punct-bars i:nth-child(2) { animation-delay: .04s; } .pane.is-active .punct-bars i:nth-child(3) { animation-delay: .08s; }
+.pane.is-active .punct-bars i:nth-child(4) { animation-delay: .12s; } .pane.is-active .punct-bars i:nth-child(5) { animation-delay: .16s; }
+.pane.is-active .punct-bars i:nth-child(6) { animation-delay: .2s; } .pane.is-active .punct-bars i:nth-child(7) { animation-delay: .24s; }
+
+/* ---------- Wagenreihung als Zug ---------- */
+[data-theme="dark"] { --car-body: #2f3644; --car-stroke: rgba(255,255,255,.16); --car-window: #c9d1dc; --car-under: #5d6676; --car-first: #f2c200; }
+[data-theme="light"] { --car-body: #e8ecf1; --car-stroke: #c6cdd7; --car-window: #4a5566; --car-under: #8a93a2; --car-first: #e0b100; }
+[data-dir="technik"] { --car-body: transparent; --car-stroke: var(--c-text-2); --car-window: var(--c-text-3); --car-under: var(--c-text-3); --car-first: var(--c-warn); }
+.train-seq svg { width: 100%; height: auto; display: block; overflow: visible; }
+.train-seq .car { transform-box: fill-box; }
+@keyframes einfahren { from { transform: translateX(-26px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pane.is-active .train-seq .car { animation: einfahren .55s var(--ease-out) both; animation-delay: calc(var(--n) * 35ms); }
+.train-seq .sec { font: 600 10px var(--font-num); fill: var(--c-text-3); }
+.train-seq .sec.is-hi { fill: var(--c-text); }
+.train-seq .tick { stroke: var(--c-line-2); }
+.train-seq .num { font: 500 9px var(--font-num); fill: var(--c-text-3); }
+.train-seq .hi { fill: var(--c-accent-soft); }
+.train-seq .dir { fill: var(--c-accent); }
+
+/* ---------- Linie und Punkte, neu ---------- */
+.tm-stop { --rail-w: 18px; }
+[data-dir="bahn"] .tm-stop { --rail-w: 22px; grid-template-columns: 52px 22px 1fr auto; }
+[data-dir="bahn"] .tm-stop .rail::before { left: 9px; width: 4px; border-radius: 2px; background: var(--leg); }
+/* Halt mit Ein- oder Ausstieg: Ring mit Kern */
+[data-dir="bahn"] .tm-stop .rail::after { left: 3px; top: 3px; width: 16px; height: 16px; border: 0;
+  background: radial-gradient(circle, var(--leg) 0 3px, var(--c-surface) 3.6px);
+  box-shadow: inset 0 0 0 3.5px var(--leg); }
+/* Anfang und Ende eines Abschnitts: voller Punkt mit leisem Hof */
+[data-dir="bahn"] .tm-stop.is-first .rail::after, [data-dir="bahn"] .tm-stop.is-last .rail::after {
+  background: var(--leg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--leg) 22%, transparent); }
+/* Zwischenhalt: kleiner Punkt auf der Linie */
+[data-dir="bahn"] .tm-stop.is-minor .rail::after { left: 6px; top: 7px; width: 10px; height: 10px;
+  background: var(--c-surface); box-shadow: inset 0 0 0 2.5px var(--leg); }
+[data-dir="bahn"] .tm-stop.is-first .rail::before { top: 11px; }
+[data-dir="bahn"] .tm-stop.is-last .rail::before { bottom: calc(100% - 11px); }
+[data-dir="bahn"] .tm-stop .name { letter-spacing: -.01em; }
+/* Fußweg zwischen zwei Abschnitten: gepunktet */
+.walkrow { display: grid; grid-template-columns: 52px var(--rail-w, 22px) 1fr; gap: 0 var(--s-2); min-height: 34px; align-items: center;
+  color: var(--c-text-3); font-size: var(--fs-sm); }
+.walkrow .rail-walk { grid-column: 2; align-self: stretch; background: radial-gradient(circle, var(--c-text-3) 1.6px, transparent 2.2px) center 2px / 4px 8px repeat-y; }
+.walkrow > span:last-child { grid-column: 3; }
+
+/* Live: gefahren voll, kommend blass, Zug pulsiert dazwischen */
+.tm-stops.is-live .tm-stop:not(.is-passed) .rail::before { background: color-mix(in srgb, var(--leg) 28%, transparent); }
+.tm-stops.is-live .tm-stop.is-passed.is-here .rail::before { background: linear-gradient(var(--leg) 0 55%, color-mix(in srgb, var(--leg) 28%, transparent) 55%); }
+.tm-stops.is-live .tm-stop:not(.is-passed) .tm-time > span { color: var(--c-text); }
+.tm-stops.is-live .tm-stop.is-passed .name, .tm-stops.is-live .tm-stop.is-passed .tm-time > span { opacity: .62; }
+[data-dir="bahn"] .tm-stops.is-live .tm-stop.is-passed .rail::after { background: var(--leg); box-shadow: none; }
+.tm-stop.is-here { position: relative; }
+.tm-stop.is-here::after { content: ''; position: absolute; z-index: 2; width: 18px; height: 18px; border-radius: 50%;
+  left: calc(52px + var(--s-2) + var(--rail-w) / 2 - 9px); bottom: 2px; background: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-surface); animation: puls 1.8s var(--ease) infinite; }
+@keyframes puls { 0% { box-shadow: 0 0 0 3px var(--c-surface), 0 0 0 3px color-mix(in srgb, var(--c-accent) 55%, transparent); }
+  70% { box-shadow: 0 0 0 3px var(--c-surface), 0 0 0 14px transparent; } 100% { box-shadow: 0 0 0 3px var(--c-surface), 0 0 0 14px transparent; } }
+.here-chip { color: var(--c-accent); font-weight: 600; }
+.warn-t { color: var(--c-warn); font-weight: 600; }
+
+/* ---------- Live-Verfolgung ---------- */
+.live-head { margin: 0 var(--s-4) var(--s-3); padding: var(--s-4); display: grid; gap: var(--s-3); }
+.lh-top { display: flex; gap: var(--s-2); align-items: center; font-size: var(--fs-sm); color: var(--c-text-2); }
+.eta { display: flex; justify-content: space-between; align-items: flex-end; }
+.eta > div { display: grid; gap: 2px; }
+.eta .big { font-size: 30px; font-weight: 750; letter-spacing: -.03em; line-height: 1.05; }
+.eta s { color: var(--c-text-3); font-size: var(--fs-sm); }
+.eta-right { text-align: right; justify-items: end; }
+.progress { height: 6px; border-radius: 3px; background: var(--c-surface-2); overflow: hidden; }
+.progress i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-accent) 70%, transparent), var(--c-accent)); }
+@keyframes fuellen { from { width: 0; } }
+.view.is-active .progress i { animation: fuellen 1.4s .3s var(--ease-out) both; }
+.live-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.live-stops { margin: 0 var(--s-4) var(--s-4); padding: var(--s-4) var(--s-4) var(--s-2); }
+
+/* ---------- Reisen (angedeutet) ---------- */
+.next { margin: 0 var(--s-4); padding: var(--s-4); display: grid; gap: var(--s-3); }
+.next-main { display: flex; gap: var(--s-3); align-items: baseline; font-weight: 600; }
+.next-main .num { font-size: 30px; font-weight: 750; letter-spacing: -.03em; }
+.empty { margin: var(--s-4); color: var(--c-text-3); font-size: var(--fs-sm); }
+
+/* ---------- Karten: Route zeichnet sich, Züge pulsieren ---------- */
+.draw { stroke-dasharray: 1400; animation: zeichnen 1.6s .2s var(--ease) both; --len: 1400; }
+.trains-dots circle { fill: var(--c-good); stroke: var(--c-surface); stroke-width: 2.5; }
+.trains-dots circle.late { fill: var(--c-bad); }
+@keyframes atmen { 50% { r: 7.5; } }
+.view.is-active .trains-dots circle { animation: atmen 2.4s var(--ease) infinite; }
+.trains-dots circle:nth-child(2n) { animation-delay: .6s; }
+
+/* ---------- Wer weniger Bewegung will, bekommt keine ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Grid-Kinder dürfen schmaler werden als ihr Inhalt – sonst schob die Wagenreihung die Karte breiter als das Handy. */
+.conn > *, .detail > *, .info-box, .info-box .panes, .info-box .pane, .train-seq, .detail-wrap, .detail-wrap > .detail { min-width: 0; }
+.train-seq svg { max-width: 100%; }
+
+/* =====================================================================
+   RUNDE 4
+   ===================================================================== */
+/* Gleis mit „Gl.“ wie bisher */
+.tm-track b::before { content: 'Gl.\00a0'; font-weight: 500; opacity: .7; }
+
+/* Pünktlichkeit: 7/30 Tage, Zeitskala links, Tage darunter */
+.punct-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.punct { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: 96px auto; column-gap: 6px; }
+.punct .axis { position: relative; grid-row: 1; font: 500 10px var(--font-num); color: var(--c-text-3); }
+.punct .axis span { position: absolute; right: 0; transform: translateY(-50%); }
+.punct .plot { grid-row: 1; position: relative; display: flex; align-items: flex-end; gap: var(--gap, 10px); padding: 0 2px;
+  background: linear-gradient(var(--c-line) 1px, transparent 1px) 0 0 / 100% 50%; border-bottom: 1px solid var(--c-line-2); }
+.punct .col { flex: 1; display: flex; justify-content: center; align-items: flex-end; height: 100%; }
+.punct .col i { display: block; width: var(--bw, 14px); height: calc(var(--h) * 100%); min-height: 3px; border-radius: 4px 4px 1px 1px;
+  background: var(--c-good); transform-origin: bottom; }
+.punct .col i.warn { background: var(--c-warn); }
+.punct .col i.bad { background: var(--c-bad); }
+.punct .col.x::after { content: '✕'; color: var(--c-bad); font-weight: 700; font-size: 12px; line-height: 1; padding-bottom: 2px; }
+.punct .days { grid-column: 2; display: flex; gap: var(--gap, 10px); padding: 4px 2px 0; }
+.punct .days span { flex: 1; text-align: center; font: 500 10px/1.2 var(--font-num); color: var(--c-text-3); white-space: pre; }
+.pane.is-active .punct .col i { animation: wachsen .55s var(--ease-out) both; animation-delay: calc(var(--n) * 25ms); }
+.punct-legend { display: flex; gap: var(--s-3); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--c-text-3); }
+.punct-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.punct-legend i { width: 9px; height: 9px; border-radius: 2px; background: var(--c-good); }
+.punct-legend i.warn { background: var(--c-warn); } .punct-legend i.bad { background: var(--c-bad); }
+.punct-legend .x { color: var(--c-bad); }
+
+/* Zug-Reiter: ganzer Zuglauf, eigener Abschnitt hervorgehoben */
+.zug-head { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.tm-stops.is-run { margin-top: var(--s-1); }
+.tm-stops.is-run .tm-stop.is-off .name, .tm-stops.is-run .tm-stop.is-off .tm-time > span, .tm-stops.is-run .tm-stop.is-off .tm-track { opacity: .5; }
+.tm-stops.is-run .tm-stop.is-off .rail::before { background: color-mix(in srgb, var(--leg) 28%, transparent); }
+.tm-stops.is-run .tm-stop.is-key-start .rail::before { background: linear-gradient(color-mix(in srgb, var(--leg) 28%, transparent) 0 11px, var(--leg) 11px); }
+.tm-stops.is-run .tm-stop.is-key-end .rail::before { background: linear-gradient(var(--leg) 0 11px, color-mix(in srgb, var(--leg) 28%, transparent) 11px); }
+[data-dir="bahn"] .tm-stop.is-key .rail::after { background: var(--leg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--leg) 22%, transparent); }
+.tm-stops.is-run .tm-stop .meta { color: var(--c-accent); font-weight: 600; }
+
+/* Wetter untereinander */
+.wx-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.wx-list li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: var(--s-2); padding: 7px 0; border-bottom: 1px solid var(--c-line); }
+.wx-list li:last-child { border-bottom: 0; }
+.wx-ico { font-size: 22px; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', emoji, sans-serif; text-align: center; }
+.wx-place { display: grid; font-size: var(--fs-sm); }
+.wx-place small { color: var(--c-text-3); font-size: var(--fs-xs); }
+.wx-temp { font-size: var(--fs-lg); font-weight: 700; }
+
+/* Kleine Karte */
+.mini-map { height: 150px; border-radius: 14px; overflow: hidden; background: var(--c-map-land); }
+.mini-map svg { width: 100%; height: 100%; display: block; }
+.conn .route > summary { padding-top: 0; }
+.conn .draw.r2 { animation: none; stroke-dasharray: none; }
+.conn.is-open .draw.r2 { stroke-dasharray: 1400; animation: zeichnen 1.4s .3s var(--ease) both; }
+
+/* Umstieg: Einschätzung sichtbar */
+.xfer-risk { display: flex; align-items: center; gap: var(--s-2); }
+.xfer-risk b { color: var(--c-warn); white-space: nowrap; }
+.gauge { flex: 1; height: 6px; border-radius: 3px; background: var(--c-raise); overflow: hidden; }
+.gauge i { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 3px;
+  background: linear-gradient(90deg, var(--c-bad), var(--c-warn) 60%, var(--c-good)); background-size: calc(100% / var(--p)) 100%; }
+.conn.is-open .gauge i { animation: fuellen 1.1s .45s var(--ease-out) both; }
+
+.tm-track b { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.info-box .pane { align-content: start; }
+
+/* Nur der offene Reiter bestimmt die Höhe; die anderen liegen ausgeblendet darüber. */
+.info-box .panes { position: relative; display: block; }
+.info-box .pane { position: absolute; left: var(--s-3); right: var(--s-3); top: var(--s-3); }
+.info-box .pane.is-active { position: relative; left: 0; right: 0; top: 0; }
+.tm-stops.is-run .tm-stop.is-off .rail::after { opacity: .45; }
+
+/* =====================================================================
+   RUNDE 5: Zwischenhalte, Preise über Tage, Optionen, nichts verlieren
+   ===================================================================== */
+.tm-stops .is-more { display: none; }
+.tm-stops.show-more .is-more { display: grid; animation: einlaufen .4s var(--ease-out) both; animation-delay: calc(var(--k, 0) * 28ms); }
+
+.opts > summary { font-weight: 500; }
+.opt-sum { color: var(--c-text-3); font-weight: 400; margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-bottom: var(--s-2); }
+.opt { display: grid; padding: 8px 10px; border-radius: 12px; background: var(--c-surface-2); font-size: var(--fs-sm); font-weight: 500; }
+.opt small { color: var(--c-text-3); font-size: 11px; font-weight: 500; }
+.nerd-only { display: none; }
+[data-nerd="on"] .nerd-only, [data-nerd="fold"] .nerd-only { display: grid; }
+
+.other-days { margin: var(--s-4) var(--s-4) 0; padding: var(--s-4); display: grid; gap: var(--s-3); }
+.od-bars { display: flex; gap: 6px; align-items: flex-end; height: 112px; }
+.od-bars .b { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+.od-bars .b i { width: 100%; max-width: 26px; height: calc(var(--h) * 64%); border-radius: 7px 7px 3px 3px; background: var(--c-raise); transform-origin: bottom; }
+.od-bars .b small { font: 600 11px var(--font-num); color: var(--c-text-2); }
+.od-bars .b span { font-size: 11px; color: var(--c-text-3); white-space: nowrap; }
+.od-bars .b.is-sel i { background: var(--c-accent); }
+.od-bars .b.is-sel span, .od-bars .b.is-sel small { color: var(--c-text); font-weight: 700; }
+.od-bars .b.is-best i { background: var(--c-good); }
+.od-bars .b.is-best small { color: var(--c-good); }
+.view.is-active .od-bars .b i { animation: wachsen .6s var(--ease-out) both; }
+.view.is-active .od-bars .b:nth-child(2) i { animation-delay: .05s; } .view.is-active .od-bars .b:nth-child(3) i { animation-delay: .1s; }
+.view.is-active .od-bars .b:nth-child(4) i { animation-delay: .15s; } .view.is-active .od-bars .b:nth-child(5) i { animation-delay: .2s; }
+.view.is-active .od-bars .b:nth-child(6) i { animation-delay: .25s; } .view.is-active .od-bars .b:nth-child(7) i { animation-delay: .3s; }
+.advice { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: 14px; background: var(--c-good-soft); }
+.advice p { margin: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
+.advice b { color: var(--c-text); }
+.advice .tm-btn { justify-self: start; }
+
+.list-tools { display: flex; gap: 2px; margin: 0 var(--s-3) var(--s-1); }
+.list-tools span { flex: 1; }
+.list-tools .tm-btn--text { font-size: var(--fs-sm); height: 30px; }
+
+.fare-list { list-style: none; margin: 0; padding: 0 0 var(--s-2); display: grid; }
+.fare-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); padding: 7px 0; border-bottom: 1px solid var(--c-line); font-size: var(--fs-sm); }
+.fare-list li:last-child { border-bottom: 0; }
+.fare-list li > span:first-child { display: grid; }
+.fare-list small { color: var(--c-text-3); font-size: var(--fs-xs); }
+.fare-list .num { font-weight: 700; }
+.fare-list .muted { color: var(--c-text-3); }
+
+.xfer-opts { display: flex; }
+.plan { position: relative; }
+.plan-ctl { position: absolute; left: 6px; top: 6px; z-index: 1; display: grid; justify-items: center; gap: 2px; padding: 3px; border-radius: 10px;
+  background: color-mix(in srgb, var(--c-surface) 85%, transparent); font-size: 11px; font-weight: 700; }
+.plan-ctl button { all: unset; cursor: pointer; width: 22px; text-align: center; color: var(--c-text-2); font-size: 10px; line-height: 16px; }
+.steps { margin: 0; padding-left: 18px; font-size: var(--fs-sm); color: var(--c-text-2); display: grid; gap: 2px; }
+.notice-warn { font-size: var(--fs-sm); padding: 8px 10px; border-radius: 10px; background: var(--c-warn-soft); color: var(--c-warn); font-weight: 500; }
+
+.alert-warn { margin: 0 var(--s-4) var(--s-3); padding: 12px 14px; border-radius: 16px; background: var(--c-warn-soft); color: var(--c-warn); font-size: var(--fs-sm); }
+.alert-warn b { font-weight: 700; }
+.alt-card { margin: 0 var(--s-4) var(--s-4); padding: var(--s-4); display: grid; gap: var(--s-2); }
+.alt-card .tm-btn { justify-self: start; }
+
+/* =====================================================================
+   RUNDE 6: Linie ohne Lücken, Live-Linie bis zum Zug, fahrender Zug
+   ===================================================================== */
+/* Je Zeile ein Stück Linie, um 1 px überlappend – keine Haarrisse zwischen den Zeilen. */
+.tm-stop .rail::before { top: -1px; bottom: -1px; }
+[data-dir="bahn"] .tm-stop.is-first .rail::before { top: 11px; }
+[data-dir="bahn"] .tm-stop.is-last .rail::before { bottom: calc(100% - 11px); }
+/* Ringe mit Rand statt innerem Schatten: dessen Kante ließ einen dunklen Saum an der Linie. */
+[data-dir="bahn"] .tm-stop .rail::after { box-sizing: border-box; border: 3.5px solid var(--leg); box-shadow: none;
+  background: radial-gradient(circle, var(--leg) 0 2.6px, var(--c-surface) 3.2px); background-clip: padding-box; }
+[data-dir="bahn"] .tm-stop.is-minor .rail::after { border-width: 2.5px; background: var(--c-surface); background-clip: padding-box; box-shadow: none; }
+[data-dir="bahn"] .tm-stop.is-first .rail::after, [data-dir="bahn"] .tm-stop.is-last .rail::after, [data-dir="bahn"] .tm-stop.is-key .rail::after {
+  border: 0; background: var(--leg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--leg) 22%, transparent); }
+[data-dir="bahn"] .tm-stops.is-live .tm-stop.is-passed .rail::after { border-color: var(--leg); background: var(--leg); }
+
+/* Live: die volle Linie reicht genau bis zum blauen Punkt (11 px über dem Zeilenende). */
+.tm-stops.is-live .tm-stop.is-passed.is-here .rail::before {
+  background: linear-gradient(var(--leg) 0 calc(100% - 11px), color-mix(in srgb, var(--leg) 28%, transparent) calc(100% - 11px)); }
+
+/* Fortschritt als kleiner Zug, der nach rechts fährt */
+.ride-track { position: relative; padding: 6px 0 2px; }
+.ride-track .rail { position: relative; height: 4px; border-radius: 2px; margin: 9px 0 6px;
+  background: repeating-linear-gradient(90deg, var(--c-line-2) 0 2px, transparent 2px 7px), var(--c-surface-2); }
+.ride-track .done { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; width: calc(var(--pos) * 100%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-accent) 55%, transparent), var(--c-accent)); }
+.mini-train { position: absolute; top: 0; left: calc(var(--pos) * 100%); width: 46px; height: 14px; transform: translateX(-100%); }
+.mini-train .body { fill: var(--c-fern); }
+.mini-train .win { fill: var(--c-bg); }
+.ride-track .ends { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--c-text-3); }
+@property --pos { syntax: '<number>'; inherits: true; initial-value: 0; }
+.ride-track { --pos: var(--p); }
+/* Beim Öffnen fährt der Zug an seine Stelle, danach kriecht er weiter – wie im echten Leben, nur schneller. */
+@keyframes anfahren { from { --pos: .04; } to { --pos: var(--p); } }
+@keyframes kriechen { from { --pos: var(--p); } to { --pos: calc(var(--p) + .06); } }
+.view.is-active .ride-track { animation: anfahren 1.6s .3s var(--ease-out) both, kriechen 90s 1.9s linear forwards; }
+.mini-train { filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+</style>
+</head>
+<body>
+
+<div class="studio">
+  <span><b>Richtung</b><span class="grp" data-set="dir"><button data-v="bahn">Bahn</button><button data-v="technik">Technik</button></span></span>
+  <span><b>Design</b><span class="grp" data-set="theme"><button data-v="dark">Dunkel</button><button data-v="light">Hell</button></span></span>
+  <span><b>Gerät</b><span class="grp" data-set="view"><button data-v="phone">Handy</button><button data-v="desktop">Desktop</button></span></span>
+  <span><b>Nerd-Angaben</b><span class="grp" data-set="nerd"><button data-v="off">Normal</button><button data-v="on">Nerd</button><button data-v="fold">Eingeklappt</button></span></span>
+  <span class="hint">Entwurf mit echten Daten (München → Zürich, 23.12.). Beide Richtungen benutzen dieselben Bausteine – nur Farben, Schrift, Ecken und ein paar Regeln unterscheiden sich. „Eingeklappt“: kein Modus mehr, Nerd-Angaben in jeder Verbindung unter „Mehr“.</span>
+</div>
+
+<div class="stage">
+
+  <!-- ===================== HANDY 1: bedienbar ===================== -->
+  <div class="phone-wrap">
+    <p class="frame-label">Handy · zum Ausprobieren: Reiter unten, Verbindung antippen, Infos-Reiter</p>
+    <div class="phone app" id="p1">
+      <div class="views">
+
+        <!-- Ansicht: Verbindungen -->
+        <section class="view is-active" data-view="conn">
+          <div class="scroll">
+            <div class="tm-top">
+              <h1>Verbindungen</h1>
+              <button class="tm-btn tm-btn--icon" title="So rechnet train-maxxing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+              <button class="tm-btn tm-btn--icon" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+            </div>
+
+            <div class="search tm-card in" style="--i:0">
+              <div class="od">
+                <div class="tm-input"><span class="dot"></span>München Hbf</div>
+                <div class="tm-input"><span class="dot dot--to"></span>Zürich HB</div>
+                <button class="tm-btn tm-btn--icon swap" title="Tauschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg></button>
+              </div>
+              <div class="when">
+                <div class="tm-input"><span class="num">Mi 23.12. · 08:00</span><span class="ph" style="margin-left:auto">ab</span></div>
+                <button class="tm-btn tm-btn--secondary">Jetzt</button>
+              </div>
+              <div class="profile">
+                <div class="chips"><span class="chip">2. Kl.</span><span class="chip">Halbtax</span><span class="chip">BahnCard 25</span><span class="chip">Gehtempo normal</span></div>
+                <button class="tm-btn tm-btn--text">Ändern</button>
+              </div>
+              <details class="tm-disclosure opts"><summary>Optionen <span class="opt-sum">kürzester Umstieg · alle Verkehrsmittel</span></summary>
+                <div class="opt-grid">
+                  <span class="opt"><small>Umsteigezeit</small>kürzestmöglich</span>
+                  <span class="opt"><small>Verkehrsmittel</small>alle</span>
+                  <span class="opt"><small>Über</small>+ Zwischenhalt</span>
+                  <span class="opt"><small>Nachtzug</small>Hotelnacht 0 €</span>
+                  <span class="opt"><small>Zeit</small>Abfahrt ▾</span>
+                  <span class="opt nerd-only"><small>Nerd</small>Lieblingszüge, -strecken</span>
+                </div>
+              </details>
+              <button class="tm-btn tm-btn--primary tm-btn--block">Verbindungen suchen</button>
+            </div>
+
+            <div class="days in" style="--i:1">
+              <span class="tm-label">Günstigste Abfahrt am Tag</span>
+              <div class="row">
+                <div class="d"><small class="num">06:00</small><b>59 €</b></div>
+                <div class="d is-sel"><small class="num">08:00</small><b>100 €</b></div>
+                <div class="d"><small class="num">10:00</small><b>100 €</b></div>
+                <div class="d"><small class="num">13:00</small><b>100 €</b></div>
+                <div class="d"><small class="num">16:00</small><b>80 €</b></div>
+                <div class="d is-best"><small class="num">19:00</small><b>42 €</b></div>
+              </div>
+            </div>
+
+            <div class="other-days tm-card in" style="--i:2">
+              <span class="tm-label">Günstiger an einem anderen Tag?</span>
+              <div class="od-bars">
+                <div class="b" style="--h:.83"><small class="num">59 €</small><i></i><span>Mo 21.</span></div>
+                <div class="b" style="--h:.64"><small class="num">45 €</small><i></i><span>Di 22.</span></div>
+                <div class="b is-sel" style="--h:.59"><small class="num">42 €</small><i></i><span>Mi 23.</span></div>
+                <div class="b" style="--h:.41"><small class="num">29 €</small><i></i><span>Do 24.</span></div>
+                <div class="b is-best" style="--h:.32"><small class="num">23 €</small><i></i><span>Fr 25.</span></div>
+                <div class="b" style="--h:.49"><small class="num">35 €</small><i></i><span>Sa 26.</span></div>
+                <div class="b" style="--h:.69"><small class="num">49 €</small><i></i><span>So 27.</span></div>
+              </div>
+              <div class="advice"><p><b>Am Fr 25.12. ab 23 €</b>, 19 € weniger als an deinem Reisetag. Am Feiertag selbst fahren wenige Leute, die günstigen Kontingente sind länger zu haben.</p>
+                <button class="tm-btn tm-btn--secondary tm-btn--sm">Fr 25.12. ansehen</button></div>
+            </div>
+
+            <div class="list-head in" style="--i:3">
+              <span class="tm-label">6 Verbindungen</span>
+              <div class="tm-seg" data-slide><button aria-pressed="true">Abfahrt</button><button>Preis</button><button>Dauer</button><i class="thumb"></i></div>
+            </div>
+
+            <div class="list-tools in" style="--i:3"><button class="tm-btn tm-btn--text">↑ Frühere Verbindungen</button><span></span><button class="tm-btn tm-btn--text">Pendelstrecke</button><button class="tm-btn tm-btn--text">Auf der Karte</button></div>
+            <div class="list">
+              <article class="conn tm-card in" style="--i:3">
+                <div class="main">
+                  <div class="times num"><span class="tm-time"><span>08:52</span></span><span class="arrow">→</span><span class="tm-time"><span>12:28</span></span></div>
+                  <div class="price">99,99 €<small>Echtpreis DB</small></div>
+                  <div class="sub"><span class="num">3:36 h</span><span class="sep">·</span><span>direkt</span><span class="sep">·</span><span class="tm-track"><b>28</b><small>Abschn. 27–36</small></span></div>
+                </div>
+                <div class="bar"><i style="flex:216;--cat:var(--c-fern)"></i></div>
+                <div class="trains"><span class="tm-line" data-cat="ec"><b>EC</b><span>196</span></span><span class="tm-badge tm-badge--good">schnellste</span><span class="tm-badge tm-badge--warn">sehr voll</span></div>
+                <div class="nerd"><span>Fahrzeug <b>Astoro ETR 610</b></span><span><b>331 km</b> Schiene</span><span>pünktlich <b>60 %</b></span><span>Komfort <b>7,2</b></span></div>
+                <details class="tm-disclosure nerd-fold"><summary>Mehr</summary><div class="nerd"><span>Fahrzeug <b>Astoro ETR 610</b></span><span><b>331 km</b> Schiene</span><span>pünktlich <b>60 %</b></span><span>Komfort <b>7,2</b></span></div></details>
+                <div class="detail-wrap"><div class="detail">
+                  <ol class="tm-stops" style="--leg:var(--c-fern)">
+                    <li class="tm-stop is-first"><span class="tm-time"><span>08:52</span></span><span class="rail"></span><span class="name">München Hbf</span><span class="tm-track"><b>28</b></span></li>
+                    <li class="tm-stop is-ride"><span></span><span class="rail"></span><span class="ride"><span class="tm-line" data-cat="ec"><b>EC</b><span>196</span></span><span>nach Zürich HB · 3:36 h</span><button class="tm-btn tm-btn--text" data-more>8 Halte</button></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:0"><span class="tm-time"><span>09:36</span></span><span class="rail"></span><span class="name">Buchloe</span><span class="tm-track"><b>2</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:1"><span class="tm-time"><span>09:56</span></span><span class="rail"></span><span class="name">Memmingen</span><span class="tm-track"><b>3</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:2"><span class="tm-time"><span>10:42</span></span><span class="rail"></span><span class="name">Lindau-Reutin</span><span class="tm-track"><b>1</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:3"><span class="tm-time"><span>10:51</span></span><span class="rail"></span><span class="name">Bregenz</span><span class="tm-track"><b>2</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:4"><span class="tm-time"><span>11:04</span></span><span class="rail"></span><span class="name">St. Margrethen</span><span class="tm-track"><b>3</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:5"><span class="tm-time"><span>11:30</span></span><span class="rail"></span><span class="name">St. Gallen</span><span class="tm-track"><b>1</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:6"><span class="tm-time"><span>12:01</span></span><span class="rail"></span><span class="name">Winterthur</span><span class="tm-track"><b>4</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:7"><span class="tm-time"><span>12:13</span></span><span class="rail"></span><span class="name">Zürich Flughafen</span><span class="tm-track"><b>2</b></span></li>
+                    <li class="tm-stop is-last"><span class="tm-time"><span>12:28</span></span><span class="rail"></span><span class="name">Zürich HB</span><span class="tm-track"><b>31</b></span></li>
+                  </ol>
+                </div></div>
+              </article>
+
+              <article class="conn tm-card in is-sel is-open" style="--i:4">
+                <div class="main">
+                  <div class="times num"><span class="tm-time is-bit-late"><s>09:02</s><span>09:06</span></span><span class="arrow">→</span><span class="tm-time"><span>14:28</span></span></div>
+                  <div class="price">41,99 €<small>Sparpreis DB</small></div>
+                  <div class="sub"><span class="num">5:26 h</span><span class="sep">·</span><span>2 Umstiege</span><span class="sep">·</span><span class="tm-track"><b>14</b></span></div>
+                </div>
+                <div class="bar"><i style="flex:132;--cat:var(--c-fern)"></i><i class="wait" style="flex:8"></i><i style="flex:126;--cat:var(--c-fern)"></i><i class="wait" style="flex:6"></i><i style="flex:58;--cat:var(--c-fern)"></i></div>
+                <div class="trains"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span class="tm-line" data-cat="ic"><b>IC</b><span>2085</span></span><span class="tm-line" data-cat="ic"><b>IC</b><span>485</span></span><span class="tm-badge tm-badge--good">günstigste</span><span class="tm-badge tm-badge--warn">77 % klappt</span></div>
+                <div class="nerd"><span>Fahrzeuge <b>ICE 4 · IC 2 · IC</b></span><span><b>412 km</b> Schiene</span><span>pünktlich <b>63 %</b></span></div>
+                <details class="tm-disclosure nerd-fold"><summary>Mehr</summary><div class="nerd"><span>Fahrzeuge <b>ICE 4 · IC 2 · IC</b></span><span><b>412 km</b> Schiene</span><span>pünktlich <b>63 %</b></span></div></details>
+
+                <div class="detail-wrap"><div class="detail">
+                  <details class="tm-disclosure route" open><summary>Route auf der Karte</summary><div class="mini-map"><svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="var(--c-map-land)"/><path d="M0 118 C80 112 140 128 210 122 C260 118 290 126 320 124" stroke="var(--c-line-2)" fill="none"/><path class="draw r2" d="M285 92 L238 70 L190 46 L120 54 L62 40" fill="none" stroke="var(--c-map-route)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><g font-size="10" font-weight="600" fill="var(--c-text)" font-family="var(--font)"><circle cx="285" cy="92" r="5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="2.5"/><text x="252" y="110">München</text><circle cx="190" cy="46" r="3.5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="2"/><text x="196" y="40">Ulm</text><circle cx="62" cy="40" r="5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="2.5"/><text x="34" y="62">Stuttgart</text></g></svg></div></details>
+                  <ol class="tm-stops" style="--leg:var(--c-fern)">
+                    <li class="tm-stop is-first"><span class="tm-time is-bit-late"><s>09:02</s><span>09:06</span></span><span class="rail"></span><span class="name">München Hbf</span><span class="tm-track"><b>14</b></span></li>
+                    <li class="tm-stop is-ride"><span></span><span class="rail"></span><span class="ride"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span>nach Karlsruhe · 2:12 h</span><button class="tm-btn tm-btn--text" data-info>Infos</button></span></li>
+                    <li class="tm-stop is-minor"><span class="tm-time"><span>09:30</span></span><span class="rail"></span><span class="name">Augsburg Hbf</span><span></span></li>
+                    <li class="tm-stop is-minor"><span class="tm-time"><span>10:14</span></span><span class="rail"></span><span class="name">Ulm Hbf</span><span></span></li>
+                    <li class="tm-stop is-last is-transfer"><span class="tm-time"><span>11:14</span></span><span class="rail"></span><span class="name">Stuttgart Hbf</span><span class="tm-track"><b>9</b></span><span class="meta">Ausstieg rechts</span></li>
+                  </ol>
+
+                  <div class="info-box" id="info">
+                    <div class="tm-tabs" role="tablist"><button aria-selected="true" data-tab="wagen">Wagenreihung</button><button data-tab="punkt">Pünktlichkeit</button><button data-tab="zug">Zug</button><button data-tab="wetter">Wetter</button><button data-tab="karte">Karte</button><i class="ink"></i></div>
+                    <div class="panes">
+                      <div class="pane is-active" data-pane="wagen">
+                        <div class="train-seq" data-seq="ice4"></div>
+                        <span class="seq-note"><b>1. Klasse</b> in Abschnitt A–B · Bordbistro in C · Zug fährt Richtung A</span>
+                      </div>
+                      <div class="pane" data-pane="punkt">
+                        <div class="punct-head"><div class="tm-seg" data-slide data-punct><button aria-pressed="true" data-days="7">7 Tage</button><button data-days="30">30 Tage</button><i class="thumb"></i></div>
+                          <span class="seq-note"><b>63 %</b> pünktlich · Ø +8 min</span></div>
+                        <div class="punct" data-punct-chart></div>
+                        <div class="punct-legend"><span><i class="ok"></i>bis 5 min</span><span><i class="warn"></i>bis 15 min</span><span><i class="bad"></i>später</span><span class="x">✕ ausgefallen</span></div>
+                      </div>
+                      <div class="pane" data-pane="zug">
+                        <div class="zug-head"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span class="seq-note"><b>ICE 4</b> · Baureihe 412 · 13 Wagen</span></div>
+                        <span class="seq-note">Kommt vermutlich als <b>ICE 1218</b> aus Wien Hbf, an 08:41.</span>
+                        <ol class="tm-stops is-run" style="--leg:var(--c-fern)">
+                          <li class="tm-stop is-first is-off"><span class="tm-time"><span>07:01</span></span><span class="rail"></span><span class="name">Salzburg Hbf</span><span class="tm-track"><b>3</b></span></li>
+                          <li class="tm-stop is-minor is-off"><span class="tm-time"><span>07:44</span></span><span class="rail"></span><span class="name">Rosenheim</span><span class="tm-track"><b>2</b></span></li>
+                          <li class="tm-stop is-key is-key-start"><span class="tm-time is-bit-late"><s>09:02</s><span>09:06</span></span><span class="rail"></span><span class="name">München Hbf</span><span class="tm-track"><b>14</b></span><span class="meta">dein Einstieg</span></li>
+                          <li class="tm-stop is-minor"><span class="tm-time"><span>09:09</span></span><span class="rail"></span><span class="name">München-Pasing</span><span class="tm-track"><b>10</b></span></li>
+                          <li class="tm-stop is-minor"><span class="tm-time"><span>09:30</span></span><span class="rail"></span><span class="name">Augsburg Hbf</span><span class="tm-track"><b>3</b></span></li>
+                          <li class="tm-stop is-minor"><span class="tm-time"><span>10:14</span></span><span class="rail"></span><span class="name">Ulm Hbf</span><span class="tm-track"><b>2</b></span></li>
+                          <li class="tm-stop is-key is-key-end"><span class="tm-time"><span>11:14</span></span><span class="rail"></span><span class="name">Stuttgart Hbf</span><span class="tm-track"><b>9</b></span><span class="meta">dein Ausstieg</span></li>
+                          <li class="tm-stop is-minor is-off"><span class="tm-time"><span>11:41</span></span><span class="rail"></span><span class="name">Vaihingen (Enz)</span><span class="tm-track"><b>4</b></span></li>
+                          <li class="tm-stop is-last is-off"><span class="tm-time"><span>12:08</span></span><span class="rail"></span><span class="name">Karlsruhe Hbf</span><span class="tm-track"><b>3</b></span></li>
+                        </ol>
+                      </div>
+                      <div class="pane" data-pane="wetter">
+                        <ul class="wx-list">
+                          <li><span class="wx-ico">☁️</span><span class="wx-place"><b>München Hbf</b><small>Abfahrt 09:06 · bewölkt</small></span><span class="wx-temp num">2°</span></li>
+                          <li><span class="wx-ico">🌫️</span><span class="wx-place"><b>Ulm Hbf</b><small>10:14 · Nebel</small></span><span class="wx-temp num">1°</span></li>
+                          <li><span class="wx-ico">🌧️</span><span class="wx-place"><b>Stuttgart Hbf</b><small>Umstieg 11:14 · Regen, 70 %</small></span><span class="wx-temp num">4°</span></li>
+                          <li><span class="wx-ico">⛅</span><span class="wx-place"><b>Zürich HB</b><small>Ankunft 14:28 · heiter</small></span><span class="wx-temp num">5°</span></li>
+                        </ul>
+                        <span class="seq-note">ⓘ Vorhersage des DWD (MOSMIX), nächste Wetterstation.</span>
+                      </div>
+                      <div class="pane" data-pane="karte"><div class="mini-map"><svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="var(--c-map-land)"/><path d="M0 118 C80 112 140 128 210 122 C260 118 290 126 320 124" stroke="var(--c-line-2)" fill="none"/><path class="draw" d="M285 92 L238 70 L190 46 L120 54 L62 40" fill="none" stroke="var(--c-map-route)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><g font-size="10" font-weight="600" fill="var(--c-text)" font-family="var(--font)"><circle cx="285" cy="92" r="5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="2.5"/><text x="252" y="110">München</text><circle cx="190" cy="46" r="3.5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="2"/><text x="196" y="40">Ulm</text><circle cx="62" cy="40" r="5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="2.5"/><text x="34" y="62">Stuttgart</text></g></svg></div></div>
+                    </div>
+                  </div>
+
+                  <div class="xfer">
+                    <div class="top"><strong>Umstieg Stuttgart Hbf</strong><span class="tm-track"><b>9</b></span>→<span class="tm-track"><b>4</b></span><span class="tm-badge tm-badge--warn" style="margin-left:auto">4 min</span></div>
+                    <div class="xfer-opts"><div class="tm-seg" data-slide><button aria-pressed="true">Kürzester Weg</button><button>Stufenfrei</button><i class="thumb"></i></div></div>
+                    <div class="plan"><div class="plan-ctl"><button>▲</button><span class="num">+1</span><button>▼</button></div><svg viewBox="0 0 300 92" preserveAspectRatio="none"><path class="walkpath" d="M60 80 V30 H180 V12" fill="none" stroke="var(--c-warn)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="80" r="5" fill="var(--c-text)"/><circle cx="180" cy="12" r="5" fill="var(--c-accent)"/></svg></div>
+                    <ol class="steps"><li>Treppe hoch zur Ebene +1</li><li>ca. 80 m über den Querbahnsteig</li><li>Treppe runter zu Gl. 4 · vorne aussteigen</li></ol>
+                    <div class="notice-warn">Rolltreppe EG ↔ UG außer Betrieb (laut DB, gerade eben)</div>
+                    <div class="xfer-risk"><div class="gauge"><i style="--p:.77"></i></div><b>77 % klappt</b></div>
+                    <span class="seq-note">Hätte an 11 von 14 Tagen gereicht. ICE 568 kam zuletzt im Schnitt 4 min später, IC 2085 wartet nicht. Falls es nicht klappt: IC 2087 um 12:18, eine Stunde später in Zürich.</span>
+                  </div>
+
+                  <ol class="tm-stops" style="--leg:var(--c-fern)">
+                    <li class="tm-stop is-first is-transfer"><span class="tm-time"><span>11:18</span></span><span class="rail"></span><span class="name">Stuttgart Hbf</span><span class="tm-track"><b>4</b></span></li>
+                    <li class="tm-stop is-ride"><span></span><span class="rail"></span><span class="ride"><span class="tm-line" data-cat="ic"><b>IC</b><span>2085</span></span><span>nach Singen · 2:06 h</span><button class="tm-btn tm-btn--text" data-more>9 Halte</button></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:0"><span class="tm-time"><span>11:38</span></span><span class="rail"></span><span class="name">Böblingen</span><span class="tm-track"><b>5</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:1"><span class="tm-time"><span>11:49</span></span><span class="rail"></span><span class="name">Herrenberg</span><span class="tm-track"><b>2</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:2"><span class="tm-time"><span>12:08</span></span><span class="rail"></span><span class="name">Horb</span><span class="tm-track"><b>1</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:3"><span class="tm-time"><span>12:22</span></span><span class="rail"></span><span class="name">Sulz (Neckar)</span><span class="tm-track"><b>1</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:4"><span class="tm-time"><span>12:30</span></span><span class="rail"></span><span class="name">Oberndorf (Neckar)</span><span class="tm-track"><b>2</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:5"><span class="tm-time"><span>12:45</span></span><span class="rail"></span><span class="name">Rottweil</span><span class="tm-track"><b>3</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:6"><span class="tm-time"><span>12:56</span></span><span class="rail"></span><span class="name">Spaichingen</span><span class="tm-track"><b>1</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:7"><span class="tm-time"><span>13:06</span></span><span class="rail"></span><span class="name">Tuttlingen</span><span class="tm-track"><b>2</b></span></li>
+                    <li class="tm-stop is-minor is-more" style="--k:8"><span class="tm-time"><span>13:16</span></span><span class="rail"></span><span class="name">Engen</span><span class="tm-track"><b>1</b></span></li>
+                    <li class="tm-stop is-last"><span class="tm-time"><span>13:24</span></span><span class="rail"></span><span class="name">Singen (Hohentwiel)</span><span class="tm-track is-changed"><b>3</b><small>statt 2</small></span></li>
+                  </ol>
+
+                  <details class="tm-disclosure fares"><summary>Tarife und Bedingungen</summary>
+                    <ul class="fare-list">
+                      <li><span><b>Sparpreis</b><small>zuggebunden · Storno gegen Gebühr</small></span><span class="num">41,99 €</span></li>
+                      <li><span><b>Super Sparpreis</b><small>ausverkauft</small></span><span class="num muted">–</span></li>
+                      <li><span><b>Flexpreis</b><small>freie Zugwahl · mit BahnCard 25</small></span><span class="num">97,40 €</span></li>
+                      <li><span><b>Sitzplatz</b><small>Reservierung</small></span><span class="num">+5,50 €</span></li>
+                    </ul></details>
+                  <details class="tm-disclosure"><summary>Preis für den Schweizer Teil</summary>
+                    <ul class="fare-list"><li><span><b>Singen – Zürich HB</b><small>mit Halbtax · Echtpreis SBB</small></span><span class="num">10,70 CHF</span></li></ul></details>
+                  <div class="actions">
+                    <button class="tm-btn tm-btn--primary tm-btn--sm">Live verfolgen</button>
+                    <button class="tm-btn tm-btn--secondary tm-btn--sm" data-star>☆ Merken</button>
+                    <button class="tm-btn tm-btn--secondary tm-btn--sm">Rückfahrt</button>
+                  </div>
+                  <div class="shops"><span class="tm-label">Buchen</span><button class="tm-btn tm-btn--secondary tm-btn--sm">DB</button><button class="tm-btn tm-btn--secondary tm-btn--sm">SBB</button><button class="tm-btn tm-btn--secondary tm-btn--sm">ÖBB</button></div>
+                </div></div>
+              </article>
+
+              <article class="conn tm-card in" style="--i:5">
+                <div class="main">
+                  <div class="times num"><span class="tm-time"><span>10:52</span></span><span class="arrow">→</span><span class="tm-time"><span>14:28</span></span></div>
+                  <div class="price">69,99 €<small>Echtpreis DB</small></div>
+                  <div class="sub"><span class="num">3:36 h</span><span class="sep">·</span><span>direkt</span><span class="sep">·</span><span class="tm-track"><b>28</b><small>Abschn. 27–36</small></span></div>
+                </div>
+                <div class="bar"><i style="flex:216;--cat:var(--c-fern)"></i></div>
+                <div class="trains"><span class="tm-line" data-cat="ec"><b>EC</b><span>194</span></span><span class="tm-badge">bequemste</span></div>
+                <div class="detail-wrap"><div class="detail">
+                  <ol class="tm-stops" style="--leg:var(--c-fern)">
+                    <li class="tm-stop is-first"><span class="tm-time"><span>10:52</span></span><span class="rail"></span><span class="name">München Hbf</span><span class="tm-track"><b>28</b></span></li>
+                    <li class="tm-stop is-ride"><span></span><span class="rail"></span><span class="ride"><span class="tm-line" data-cat="ec"><b>EC</b><span>194</span></span><span>nach Zürich HB · 3:36 h</span><button class="tm-btn tm-btn--text">8 Halte</button></span></li>
+                    <li class="tm-stop is-last"><span class="tm-time"><span>14:28</span></span><span class="rail"></span><span class="name">Zürich HB</span><span class="tm-track"><b>31</b></span></li>
+                  </ol>
+                </div></div>
+              </article>
+
+              <article class="conn tm-card in" style="--i:6">
+                <div class="main">
+                  <div class="times num"><span class="tm-time"><span>11:24</span></span><span class="arrow">→</span><span class="tm-time"><span>15:46</span></span></div>
+                  <div class="price"><span class="ca">ca. 52 €</span><small>geschätzt</small></div>
+                  <div class="sub"><span class="num">4:22 h</span><span class="sep">·</span><span>2 Umstiege</span><span class="sep">·</span><span class="tm-track"><b>2S</b></span></div>
+                </div>
+                <div class="bar"><i style="flex:4;--cat:#1e8a4a"></i><i class="walk" style="flex:10"></i><i style="flex:255;--cat:#8a5a1e"></i><i class="walk" style="flex:12"></i><i style="flex:8;--cat:#1e8a4a"></i></div>
+                <div class="trains"><span class="tm-line" data-cat="s"><b>S</b><span>8</span></span><span class="tm-line" data-cat="bus"><b>Bus</b><span>N191</span></span><span class="tm-line" data-cat="s"><b>S</b><span>2</span></span><span class="tm-badge tm-badge--info">2 Fußwege</span></div>
+                <div class="detail-wrap"><div class="detail">
+                  <ol class="tm-stops" style="--leg:#1e8a4a">
+                    <li class="tm-stop is-first"><span class="tm-time"><span>11:24</span></span><span class="rail"></span><span class="name">München Hbf (tief)</span><span class="tm-track"><b>2</b><small>S</small></span></li>
+                    <li class="tm-stop is-ride"><span></span><span class="rail"></span><span class="ride"><span class="tm-line" data-cat="s"><b>S</b><span>8</span></span><span>1 min</span></span></li>
+                    <li class="tm-stop is-last"><span class="tm-time"><span>11:25</span></span><span class="rail"></span><span class="name">Hackerbrücke</span><span class="tm-track"><b>2</b></span></li>
+                  </ol>
+                  <div class="walkrow"><span class="rail-walk"></span><span>Zu Fuß 10 min · 100 m zum ZOB</span></div>
+                  <ol class="tm-stops" style="--leg:#8a5a1e">
+                    <li class="tm-stop is-first"><span class="tm-time"><span>11:35</span></span><span class="rail"></span><span class="name">München ZOB</span><span></span></li>
+                    <li class="tm-stop is-ride"><span></span><span class="rail"></span><span class="ride"><span class="tm-line" data-cat="bus"><b>Bus</b><span>N191</span></span><span>4:15 h</span></span></li>
+                    <li class="tm-stop is-last"><span class="tm-time"><span>15:50</span></span><span class="rail"></span><span class="name">Zürich, Busbahnhof</span><span></span></li>
+                  </ol>
+                </div></div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ansicht: Reisen (nur angedeutet) -->
+        <section class="view" data-view="trips">
+          <div class="scroll">
+            <div class="tm-top"><h1>Reisen</h1></div>
+            <div class="next tm-card in" style="--i:0">
+              <span class="tm-label">Nächste Reise · morgen</span>
+              <div class="next-main"><span class="num">09:06</span><span>München Hbf → Zürich HB</span></div>
+              <div class="trains"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span class="tm-track"><b>14</b></span><span class="tm-badge tm-badge--warn">+4 min</span></div>
+              <button class="tm-btn tm-btn--primary tm-btn--sm">Live verfolgen</button>
+            </div>
+            <p class="empty in" style="--i:1">Hier stehen die gemerkten Reisen – gleiche Karten wie in der Liste.</p>
+          </div>
+        </section>
+
+        <!-- Ansicht: Live-Karte (nur angedeutet) -->
+        <section class="view" data-view="map">
+          <div class="map full">
+            <svg viewBox="0 0 390 760" preserveAspectRatio="xMidYMid slice">
+              <rect width="390" height="760" fill="var(--c-map-land)"/>
+              <path d="M150 470 C190 455 250 452 280 470 C292 485 280 505 250 508 C210 512 165 505 150 492 Z" fill="var(--c-map-water)"/>
+              <path class="draw" d="M330 300 L260 260 L200 210 L120 225 L115 330 L130 470 L80 590" fill="none" stroke="var(--c-map-route)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+              <g class="trains-dots"><circle cx="230" cy="236" r="6"/><circle cx="118" cy="290" r="6" class="late"/><circle cx="300" cy="420" r="6"/><circle cx="60" cy="380" r="6" class="late"/><circle cx="210" cy="600" r="6"/></g>
+            </svg>
+          </div>
+        </section>
+
+        <!-- Ansicht: Abfahrten -->
+        <section class="view" data-view="board">
+          <div class="scroll">
+            <div class="tm-top"><h1>Abfahrten</h1></div>
+            <div class="board-form tm-card in" style="--i:0">
+              <div class="tm-input">München Hbf<span class="ph" style="margin-left:auto">☆</span></div>
+              <div class="row"><div class="tm-seg" data-slide><button aria-pressed="true">Abfahrt</button><button>Ankunft</button><i class="thumb"></i></div>
+                <div class="tm-input num" style="flex:1;height:40px">jetzt</div></div>
+            </div>
+            <div class="filters in" style="--i:1"><span class="f is-on">Alle</span><span class="f">Fernverkehr</span><span class="f">Nahverkehr</span><span class="f">S-Bahn</span><span class="f">U-Bahn</span><span class="f">Tram</span><span class="f">Bus</span></div>
+            <div class="deps tm-card in" style="--i:2">
+              <div class="dep"><span class="tm-time is-late"><s>08:55</s><span>09:05</span></span><span class="tm-line" data-cat="s"><b>S</b><span>1</span></span><span class="dir">Leuchtenbergring</span><span class="tm-track"><b>1</b></span><span class="note"><span class="bad">+10</span> · in 2 min</span></div>
+              <div class="dep"><span class="tm-time"><span>09:02</span></span><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span class="dir">Karlsruhe Hbf</span><span class="tm-track"><b>14</b></span><span class="note">über Augsburg, Ulm, Stuttgart</span></div>
+              <div class="dep"><span class="tm-time is-bit-late"><s>08:59</s><span>09:03</span></span><span class="tm-line" data-cat="s"><b>S</b><span>3</span></span><span class="dir">Holzkirchen</span><span class="tm-track"><b>1</b></span><span class="note"><span class="warn">+4</span> · jetzt</span></div>
+              <div class="dep"><span class="tm-time"><span>09:06</span></span><span class="tm-line" data-cat="u"><b>U</b><span>4</span></span><span class="dir">Arabellapark</span><span class="tm-track"><b>2</b><small>U</small></span><span class="note">in 5 min</span></div>
+              <div class="dep"><span class="tm-time"><span>09:12</span></span><span class="tm-line" data-cat="re"><b>RE</b><span>4</span></span><span class="dir">Mühldorf (Oberbay)</span><span class="tm-track is-changed"><b>6</b><small>statt 5</small></span><span class="note"><span class="warn">Gleiswechsel</span></span></div>
+              <div class="dep"><span class="tm-time"><span>09:16</span></span><span class="tm-line" data-cat="ec"><b>EC</b><span>194</span></span><span class="dir">Zürich HB</span><span class="tm-track"><b>28</b></span><span class="note">Abschnitt 27–36</span></div>
+              <div class="dep"><span class="tm-time is-late"><s>09:20</s><span>—</span></span><span class="tm-line" data-cat="re"><b>RB</b><span>54</span></span><span class="dir">Kufstein</span><span class="tm-track"><b>12</b></span><span class="note"><span class="bad">fällt aus</span> · Störung am Zug</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <nav class="tm-tabbar">
+        <a data-go="conn" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h11M15 7l-3-3M15 7l-3 3M20 17H9M9 17l3-3M9 17l3 3"/></svg>Verbindungen</a>
+        <a data-go="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Reisen<span class="count">1</span></a>
+        <a data-go="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Live-Karte</a>
+        <a data-go="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Abfahrten</a>
+        <i class="tab-ink"></i>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ===================== HANDY 2: Live-Verfolgung ===================== -->
+  <div class="phone-wrap">
+    <p class="frame-label">Handy · Live-Verfolgung (Linie: gefahren, jetzt, kommt)</p>
+    <div class="phone app">
+      <div class="views"><section class="view is-active"><div class="scroll">
+        <div class="tm-top"><h1>Unterwegs</h1>
+          <button class="tm-btn tm-btn--icon" title="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+        <div class="alert-warn in" style="--i:0"><b>Gleiswechsel in Stuttgart</b> – Ankunft auf Gl. 9 statt Gl. 8</div>
+        <div class="live-head tm-card in" style="--i:0">
+          <div class="lh-top"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span>nach Karlsruhe Hbf</span><span class="tm-badge tm-badge--warn" style="margin-left:auto">+4 min</span></div>
+          <div class="eta"><div><span class="tm-label">Ankunft Stuttgart</span><span class="num big">11:18</span><s class="num">11:14</s></div><div class="eta-right"><span class="tm-label">noch</span><span class="num big">47 min</span></div></div>
+          <div class="ride-track" style="--p:.58">
+            <div class="rail"><i class="done"></i></div>
+            <svg class="mini-train" viewBox="0 0 46 14" aria-hidden="true">
+              <rect x="0.5" y="2.5" width="18" height="9" rx="2.5" class="body"/><rect x="3" y="4.6" width="13" height="2.6" rx="1" class="win"/>
+              <path d="M21 2.5 H33 C38.5 2.5 43 6 45 9.6 Q45.6 11.5 43.6 11.5 H21 Z" class="body"/><rect x="23.5" y="4.6" width="9" height="2.6" rx="1" class="win"/><path d="M35 4.6 C38.5 4.8 40.6 6.2 41.8 7.2 H35 Z" class="win"/>
+            </svg>
+            <div class="ends"><span>München</span><span>Stuttgart</span></div>
+          </div>
+          <div class="live-actions"><button class="tm-btn tm-btn--secondary tm-btn--sm">Mitfahren (GPS)</button><button class="tm-btn tm-btn--secondary tm-btn--sm">🔔 An</button><button class="tm-btn tm-btn--secondary tm-btn--sm">Teilen</button></div>
+        </div>
+
+        <div class="live-stops tm-card in" style="--i:1">
+          <ol class="tm-stops is-live" style="--leg:var(--c-fern)">
+            <li class="tm-stop is-first is-passed"><span class="tm-time is-bit-late"><s>09:02</s><span>09:06</span></span><span class="rail"></span><span class="name">München Hbf</span><span class="tm-track"><b>14</b></span></li>
+            <li class="tm-stop is-minor is-passed"><span class="tm-time is-bit-late"><s>09:09</s><span>09:13</span></span><span class="rail"></span><span class="name">München-Pasing</span><span class="tm-track"><b>10</b></span></li>
+            <li class="tm-stop is-minor is-passed"><span class="tm-time is-bit-late"><s>09:30</s><span>09:35</span></span><span class="rail"></span><span class="name">Augsburg Hbf</span><span class="tm-track"><b>3</b></span></li>
+            <li class="tm-stop is-minor is-passed is-here"><span class="tm-time is-bit-late"><s>10:14</s><span>10:18</span></span><span class="rail"></span><span class="name">Ulm Hbf</span><span class="tm-track"><b>2</b></span>
+              <span class="meta"><span class="here-chip">zwischen Ulm und Stuttgart</span></span></li>
+            <li class="tm-stop is-minor"><span class="tm-time is-bit-late"><s>10:52</s><span>10:56</span></span><span class="rail"></span><span class="name">Plochingen</span><span class="tm-track"><b>1</b></span></li>
+            <li class="tm-stop is-last is-transfer"><span class="tm-time is-bit-late"><s>11:14</s><span>11:18</span></span><span class="rail"></span><span class="name">Stuttgart Hbf</span><span class="tm-track"><b>9</b></span>
+              <span class="meta">Umstieg zu IC 2085, Gleis 4 · <span class="warn-t">noch 0 min Puffer</span></span></li>
+          </ol>
+        </div>
+        <div class="tm-card alt-card in" style="--i:2">
+          <span class="tm-label">Früher ankommen?</span>
+          <p class="seq-note">Im Zug bleiben bis <b>Karlsruhe</b>, dort <b>EC 9</b> nach Zürich: an <b>14:02</b> statt 14:28. Die Zugbindung ist aufgehoben.</p>
+          <button class="tm-btn tm-btn--secondary tm-btn--sm">Diese Verbindung nehmen</button>
+          <details class="tm-disclosure"><summary>Fahrgastrechte</summary><p class="seq-note">Ab 20 min Verspätung am Ziel darfst du einen anderen Zug nehmen, ab 60 min gibt es 25 % des Preises zurück.</p></details>
+        </div>
+      </div></section></div>
+    </div>
+  </div>
+
+  <!-- ===================== DESKTOP ===================== -->
+  <div class="desk-wrap">
+    <p class="frame-label">Desktop · Liste und Karte nebeneinander</p>
+    <div class="desk app">
+      <div class="bar">
+        <span class="brand">train-maxxing</span>
+        <nav><a aria-current="page">Verbindungen</a><a>Reisen</a><a>Live-Karte</a><a>Abfahrten</a></nav>
+        <div class="right">
+          <button class="tm-btn tm-btn--icon" title="So rechnet train-maxxing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+          <button class="tm-btn tm-btn--icon" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg></button>
+        </div>
+      </div>
+      <div class="body">
+        <div class="side">
+          <div class="search tm-card">
+            <div class="od">
+              <div class="tm-input"><span class="dot"></span>München Hbf</div>
+              <div class="tm-input"><span class="dot dot--to"></span>Zürich HB</div>
+            </div>
+            <div class="when"><div class="tm-input"><span class="num">Mi 23.12. · 08:00</span></div><button class="tm-btn tm-btn--primary">Suchen</button></div>
+            <div class="profile"><div class="chips"><span class="chip">2. Kl.</span><span class="chip">Halbtax</span><span class="chip">BahnCard 25</span></div><button class="tm-btn tm-btn--text">Ändern</button></div>
+          </div>
+          <div class="list-head"><span class="tm-label">6 Verbindungen</span><div class="tm-seg"><button aria-pressed="true">Abfahrt</button><button>Preis</button><button>Dauer</button></div></div>
+          <div class="list">
+            <article class="conn tm-card">
+              <div class="main"><div class="times num"><span class="tm-time"><span>08:52</span></span><span class="arrow">→</span><span class="tm-time"><span>12:28</span></span></div><div class="price">99,99 €<small>Echtpreis DB</small></div>
+                <div class="sub"><span class="num">3:36 h</span><span class="sep">·</span><span>direkt</span><span class="sep">·</span><span class="tm-track"><b>28</b><small>Abschn. 27–36</small></span></div></div>
+              <div class="bar"><i style="flex:216;--cat:var(--c-fern)"></i></div>
+              <div class="trains"><span class="tm-line" data-cat="ec"><b>EC</b><span>196</span></span><span class="tm-badge tm-badge--good">schnellste</span><span class="tm-badge tm-badge--warn">sehr voll</span></div>
+              <div class="nerd"><span>Fahrzeug <b>Astoro ETR 610</b></span><span><b>331 km</b></span><span>pünktlich <b>60 %</b></span></div>
+              <details class="tm-disclosure nerd-fold"><summary>Mehr</summary><div class="nerd"><span>Fahrzeug <b>Astoro ETR 610</b></span><span><b>331 km</b></span><span>pünktlich <b>60 %</b></span></div></details>
+            </article>
+            <article class="conn tm-card is-sel">
+              <div class="main"><div class="times num"><span class="tm-time is-bit-late"><s>09:02</s><span>09:06</span></span><span class="arrow">→</span><span class="tm-time"><span>14:28</span></span></div><div class="price">41,99 €<small>Sparpreis DB</small></div>
+                <div class="sub"><span class="num">5:26 h</span><span class="sep">·</span><span>2 Umstiege</span><span class="sep">·</span><span class="tm-track"><b>14</b></span></div></div>
+              <div class="bar"><i style="flex:132;--cat:var(--c-fern)"></i><i class="wait" style="flex:8"></i><i style="flex:126;--cat:var(--c-fern)"></i><i class="wait" style="flex:6"></i><i style="flex:58;--cat:var(--c-fern)"></i></div>
+              <div class="trains"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span class="tm-line" data-cat="ic"><b>IC</b><span>2085</span></span><span class="tm-line" data-cat="ic"><b>IC</b><span>485</span></span><span class="tm-badge tm-badge--good">günstigste</span><span class="tm-badge tm-badge--warn">77 % klappt</span></div>
+              <div class="nerd"><span>Fahrzeuge <b>ICE 4 · IC 2 · IC</b></span><span><b>412 km</b></span><span>pünktlich <b>63 %</b></span></div>
+              <details class="tm-disclosure nerd-fold"><summary>Mehr</summary><div class="nerd"><span>Fahrzeuge <b>ICE 4 · IC 2 · IC</b></span><span><b>412 km</b></span><span>pünktlich <b>63 %</b></span></div></details>
+            </article>
+            <article class="conn tm-card">
+              <div class="main"><div class="times num"><span class="tm-time"><span>10:52</span></span><span class="arrow">→</span><span class="tm-time"><span>14:28</span></span></div><div class="price">69,99 €<small>Echtpreis DB</small></div>
+                <div class="sub"><span class="num">3:36 h</span><span class="sep">·</span><span>direkt</span></div></div>
+              <div class="bar"><i style="flex:216;--cat:var(--c-fern)"></i></div>
+              <div class="trains"><span class="tm-line" data-cat="ec"><b>EC</b><span>194</span></span><span class="tm-badge">bequemste</span></div>
+            </article>
+            <article class="conn tm-card">
+              <div class="main"><div class="times num"><span class="tm-time"><span>11:24</span></span><span class="arrow">→</span><span class="tm-time"><span>15:46</span></span></div><div class="price"><span class="ca">ca. 52 €</span><small>geschätzt</small></div>
+                <div class="sub"><span class="num">4:22 h</span><span class="sep">·</span><span>2 Umstiege</span></div></div>
+              <div class="bar"><i style="flex:4;--cat:#1e8a4a"></i><i class="walk" style="flex:10"></i><i style="flex:255;--cat:#8a5a1e"></i><i class="walk" style="flex:12"></i><i style="flex:8;--cat:#1e8a4a"></i></div>
+              <div class="trains"><span class="tm-line" data-cat="s"><b>S</b><span>8</span></span><span class="tm-line" data-cat="bus"><b>Bus</b><span>N191</span></span><span class="tm-line" data-cat="s"><b>S</b><span>2</span></span><span class="tm-badge tm-badge--info">2 Fußwege</span></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="map">
+          <svg viewBox="0 0 820 750" preserveAspectRatio="xMidYMid slice">
+            <rect width="820" height="750" fill="var(--c-map)"/>
+            <path d="M0 0 H820 V750 H0 Z" fill="var(--c-map-land)"/>
+            <path d="M380 470 C430 455 500 450 540 470 C560 485 545 510 505 515 C460 520 400 510 375 495 C365 485 368 475 380 470 Z" fill="var(--c-map-water)"/>
+            <path d="M120 560 C150 548 190 552 205 566 C200 580 160 585 130 578 Z" fill="var(--c-map-water)"/>
+            <g stroke="var(--c-line)" stroke-width="1" fill="none" opacity=".7">
+              <path d="M0 520 C200 540 300 600 420 590 C560 580 640 640 820 650"/>
+              <path d="M260 0 C280 200 240 380 300 750"/>
+              <path d="M600 0 C620 160 690 300 700 750"/>
+            </g>
+            <!-- andere Treffer, blass -->
+            <path d="M700 300 L560 250 L420 190 L300 210 L290 330 L310 470 L240 600" fill="none" stroke="var(--c-text-3)" stroke-width="3" opacity=".45" stroke-linejoin="round"/>
+            <path d="M700 300 L640 380 L590 450 L520 500 L420 520 L320 560 L240 600" fill="none" stroke="var(--c-text-3)" stroke-width="3" opacity=".45" stroke-linejoin="round"/>
+            <!-- gewählte Verbindung -->
+            <path d="M700 300 L560 250 L420 190 L300 210 L290 330 L310 470 L240 600" fill="none" stroke="var(--c-map-route)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+            <g font-family="var(--font)" font-size="13" font-weight="600" fill="var(--c-text)">
+              <circle cx="700" cy="300" r="7" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="3"/><text x="714" y="296">München Hbf</text>
+              <circle cx="420" cy="190" r="5" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="3"/><text x="430" y="180">Ulm</text>
+              <circle cx="300" cy="210" r="6" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="3"/><text x="230" y="200">Stuttgart</text>
+              <circle cx="310" cy="470" r="6" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="3"/><text x="322" y="466">Singen</text>
+              <circle cx="240" cy="600" r="7" fill="var(--c-surface)" stroke="var(--c-map-route)" stroke-width="3"/><text x="254" y="606">Zürich HB</text>
+            </g>
+          </svg>
+          <div class="ctl"><button class="tm-btn tm-btn--icon">+</button><button class="tm-btn tm-btn--icon">−</button><button class="tm-btn tm-btn--icon">◎</button></div>
+          <div class="panel tm-card">
+            <div class="main" style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:var(--fs-lg);font-weight:650">09:06 → 14:28</span><span class="num" style="font-weight:700">41,99 €</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tm-line" data-cat="ice"><b>ICE</b><span>568</span></span><span class="tm-line" data-cat="ic"><b>IC</b><span>2085</span></span><span class="tm-line" data-cat="ic"><b>IC</b><span>485</span></span></div>
+            <ol class="tm-stops" style="--leg:var(--c-fern)">
+              <li class="tm-stop is-first"><span class="tm-time is-bit-late"><s>09:02</s><span>09:06</span></span><span class="rail"></span><span class="name">München Hbf</span><span class="tm-track"><b>14</b></span></li>
+              <li class="tm-stop"><span class="tm-time"><span>11:14</span></span><span class="rail"></span><span class="name">Stuttgart Hbf</span><span class="tm-track"><b>9</b></span><span class="meta"><span class="tm-badge tm-badge--warn">4 min</span> Umstieg zu Gleis 4 · 250 m</span></li>
+              <li class="tm-stop"><span class="tm-time"><span>13:24</span></span><span class="rail"></span><span class="name">Singen (Htw)</span><span class="tm-track is-changed"><b>3</b></span><span class="meta"><span class="tm-badge">6 min</span> Umstieg</span></li>
+              <li class="tm-stop is-last"><span class="tm-time"><span>14:28</span></span><span class="rail"></span><span class="name">Zürich HB</span><span class="tm-track"><b>31</b></span></li>
+            </ol>
+            <div class="actions"><button class="tm-btn tm-btn--primary tm-btn--sm">Live verfolgen</button><button class="tm-btn tm-btn--secondary tm-btn--sm">Details</button><button class="tm-btn tm-btn--secondary tm-btn--sm">☆</button></div>
+          </div>
+          <div class="legend tm-card"><span><i></i>gewählte Verbindung</span><span><i class="other"></i>weitere Treffer</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- Schalter oben (Richtung, Design, Gerät, Nerd) ----------
+  const root = document.documentElement;
+  const sets = ['dir', 'theme', 'view', 'nerd'];
+  const aus = location.hash.slice(1).split('-');
+  sets.forEach((k, i) => { if (aus[i]) root.dataset[k] = aus[i]; });
+  function zeigen() {
+    document.querySelectorAll('.studio [data-set]').forEach((g) => {
+      g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(root.dataset[g.dataset.set] === b.dataset.v)));
+    });
+    history.replaceState(null, '', '#' + sets.map((k) => root.dataset[k]).join('-'));
+    const d = document.querySelector('.desk');
+    const s = Math.min(1, (innerWidth - 40) / 1280);
+    d.style.transform = s < 1 ? `scale(${s})` : '';
+    d.parentElement.style.height = s < 1 ? `${800 * s + 30}px` : '';
+    requestAnimationFrame(alleStriche);
+  }
+  document.querySelectorAll('.studio [data-set]').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    root.dataset[g.dataset.set] = b.dataset.v; zeigen();
+  }));
+  addEventListener('resize', zeigen);
+
+  // ---------- Gleitende Markierungen (Reiter, Umschalter, Infos) ----------
+  function unter(ink, ziel, mitHoehe = false) {
+    if (!ink || !ziel) return;
+    const p = ink.parentElement.getBoundingClientRect();
+    const r = ziel.getBoundingClientRect();
+    const s = p.width / ink.parentElement.offsetWidth || 1;   // Desktop ist skaliert
+    ink.style.left = `${(r.left - p.left) / s}px`;
+    ink.style.width = `${r.width / s}px`;
+  }
+  function alleStriche() {
+    document.querySelectorAll('.tm-tabbar').forEach((t) => unter(t.querySelector('.tab-ink'), t.querySelector('a[aria-current]')));
+    document.querySelectorAll('.tm-seg[data-slide]').forEach((g) => unter(g.querySelector('.thumb'), g.querySelector('[aria-pressed="true"]')));
+    document.querySelectorAll('.tm-tabs').forEach((t) => unter(t.querySelector('.ink'), t.querySelector('[aria-selected="true"]')));
+  }
+
+  // ---------- Reiter unten: Ansicht wechseln, Richtung je nach Reihenfolge ----------
+  const p1 = document.getElementById('p1');
+  const reihe = ['conn', 'trips', 'map', 'board'];
+  p1.querySelectorAll('.tm-tabbar a').forEach((a) => a.addEventListener('click', () => {
+    const alt = p1.querySelector('.view.is-active');
+    const neu = p1.querySelector(`.view[data-view="${a.dataset.go}"]`);
+    if (alt === neu) { neu.querySelector('.scroll')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const vor = reihe.indexOf(a.dataset.go) > reihe.indexOf(alt.dataset.view);
+    neu.style.setProperty('--dx', vor ? '28px' : '-28px');
+    alt.style.setProperty('--dx', vor ? '-28px' : '28px');
+    alt.classList.remove('is-active');
+    neu.classList.add('is-active');
+    p1.querySelectorAll('.tm-tabbar a').forEach((x) => x.toggleAttribute('aria-current', x === a));
+    alleStriche();
+  }));
+
+  // ---------- Verbindung antippen: auf- und zuklappen ----------
+  document.querySelectorAll('#p1 .conn').forEach((c) => c.addEventListener('click', (e) => {
+    if (e.target.closest('.detail, button, summary, details')) return;
+    const auf = !c.classList.contains('is-open');
+    document.querySelectorAll('#p1 .conn').forEach((x) => { x.classList.remove('is-open', 'is-sel'); });
+    if (auf) { c.classList.add('is-open', 'is-sel'); setTimeout(() => c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 120); }
+    requestAnimationFrame(alleStriche);
+  }));
+
+  // ---------- Umschalter ----------
+  document.querySelectorAll('.tm-seg[data-slide]').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    unter(g.querySelector('.thumb'), b);
+  }));
+
+  // ---------- Infos-Reiter ----------
+  document.querySelectorAll('.info-box').forEach((box) => box.querySelector('.tm-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    box.querySelectorAll('.tm-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    box.querySelectorAll('.pane').forEach((p) => p.classList.toggle('is-active', p.dataset.pane === b.dataset.tab));
+    unter(box.querySelector('.ink'), b);
+  }));
+
+  // ---------- Merken ----------
+  document.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => {
+    const an = !b.classList.contains('is-starred');
+    b.classList.toggle('is-starred', an);
+    b.textContent = an ? '★ Gemerkt' : '☆ Merken';
+  }));
+
+  // ---------- Wagenreihung als Zug zeichnen ----------
+  const ZUEGE = {
+    ice4: [
+      { k: 'kopf', kl: 1, n: 11 }, { kl: 1, n: 12 }, { kl: 1, n: 13 }, { k: 'bistro', n: 14 },
+      { kl: 2, n: 15 }, { kl: 2, n: 16 }, { kl: 2, n: 17, rad: true }, { kl: 2, n: 18 }, { k: 'ende', kl: 2, n: 19 },
+    ],
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs = {}, kids = []) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    kids.forEach((k) => e.append(k));
+    return e;
+  };
+  function zug(box, wagen) {
+    // SCHLICHT: je Wagen eine Fläche, nur Kopf und Ende mit ICE-3-Nase.
+    // 1. Klasse gelb unterstrichen, Bistro und Fahrrad als kleines Zeichen.
+    const W = 344, x0 = 18, gap = 3, y = 22, h = 20;
+    const gew = wagen.map((c) => (c.k === 'kopf' || c.k === 'ende' ? 1.45 : 1));
+    const w1 = (W - x0 * 2 - gap * (wagen.length - 1)) / gew.reduce((a, b) => a + b, 0);
+    const svg = mk('svg', { viewBox: `0 0 ${W} 62`, role: 'img', 'aria-label': 'Wagenreihung' });
+    const sek = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const sw = (W - x0 * 2) / sek.length;
+    svg.append(mk('rect', { class: 'hi', x: x0, y: 2, width: sw * 2, height: 14, rx: 7 }));
+    sek.forEach((s, i) => {
+      svg.append(mk('text', { class: 'sec' + (i < 2 ? ' is-hi' : ''), x: x0 + sw * i + sw / 2, y: 12.5, 'text-anchor': 'middle' }, [document.createTextNode(s)]));
+      if (i) svg.append(mk('line', { class: 'tick', x1: x0 + sw * i, x2: x0 + sw * i, y1: 4, y2: 14 }));
+    });
+    let x = x0;
+    wagen.forEach((c, i) => {
+      const w = w1 * gew[i];
+      const L = w * 0.55;
+      const g = mk('g', { class: 'car', style: `--n:${wagen.length - i}` });
+      const r = 5;
+      const d = c.k === 'kopf'
+        ? `M${x + w},${y} H${x + L} C${x + L * 0.4},${y} ${x + 2},${y + h * 0.45} ${x + 0.6},${y + h * 0.78} Q${x},${y + h} ${x + 4},${y + h} H${x + w} Z`
+        : c.k === 'ende'
+          ? `M${x},${y} H${x + w - L} C${x + w - L * 0.4},${y} ${x + w - 2},${y + h * 0.45} ${x + w - 0.6},${y + h * 0.78} Q${x + w},${y + h} ${x + w - 4},${y + h} H${x} Z`
+          : `M${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x + r} Q${x},${y + h} ${x},${y + h - r} V${y + r} Q${x},${y} ${x + r},${y} Z`;
+      g.append(mk('path', { d, fill: 'var(--car-body)', stroke: 'var(--car-stroke)', 'stroke-width': 1 }));
+      if (c.kl === 1) {
+        const a = c.k === 'kopf' ? x + L : x + 3, b = c.k === 'ende' ? x + w - L : x + w - 3;
+        g.append(mk('rect', { x: a, y: y + h - 4.5, width: b - a, height: 2.5, rx: 1.2, fill: 'var(--car-first)' }));
+      }
+      const cx = x + (c.k === 'kopf' ? (w + L) / 2 : c.k === 'ende' ? (w - L) / 2 : w / 2), cy = y + h / 2;
+      if (c.k === 'bistro') g.append(mk('path', { d: `M${cx - 4},${cy - 3} h7 v3 a3.5 3.5 0 0 1 -7 0 Z M${cx + 3},${cy - 2} a2 2 0 0 1 0 3`, fill: 'none', stroke: 'var(--car-window)', 'stroke-width': 1.3 }));
+      if (c.rad) {
+        g.append(mk('circle', { cx: cx - 3.5, cy: cy + 1, r: 2.4, fill: 'none', stroke: 'var(--car-window)', 'stroke-width': 1.1 }));
+        g.append(mk('circle', { cx: cx + 3.5, cy: cy + 1, r: 2.4, fill: 'none', stroke: 'var(--car-window)', 'stroke-width': 1.1 }));
+      }
+      g.append(mk('text', { class: 'num', x: cx, y: y + h + 12, 'text-anchor': 'middle' }, [document.createTextNode(String(c.n))]));
+      svg.append(g);
+      x += w + gap;
+    });
+    svg.append(mk('path', { class: 'dir', d: `M1,${y + h / 2} l7,-5 v3 h6 v4 h-6 v3 Z` }));
+    box.replaceChildren(svg);
+  }
+  document.querySelectorAll('[data-seq]').forEach((b) => zug(b, ZUEGE[b.dataset.seq]));
+
+
+  // ---------- Pünktlichkeit: 7 / 30 Tage ----------
+  const P7 = [3, 8, 0, 14, 22, 'x', 5];
+  const P30 = [4, 2, 0, 9, 1, 3, 12, 0, 6, 2, 18, 4, 0, 1, 7, 3, 'x', 2, 5, 0, 11, 3, 1, 26, 4, 3, 8, 0, 14, 22].map((v, i) => (i === 29 ? 5 : v));
+  function punct(box, tage) {
+    const werte = tage === 7 ? P7 : P30;
+    const max = 30;
+    const heute = new Date(2026, 11, 22);
+    const wt = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+    box.style.setProperty('--gap', tage === 7 ? '12px' : '2px');
+    box.style.setProperty('--bw', tage === 7 ? '12px' : '100%');
+    const axis = `<div class="axis">${[30, 15, 0].map((m, i) => `<span style="top:${i * 50}%">${m ? '+' + m : '0'}</span>`).join('')}</div>`;
+    const cols = werte.map((v, i) => v === 'x'
+      ? `<div class="col x" style="--n:${i}"></div>`
+      : `<div class="col" style="--n:${i}"><i class="${v > 15 ? 'bad' : v > 5 ? 'warn' : ''}" style="--h:${Math.min(v, max) / max}" title="+${v} min"></i></div>`).join('');
+    const days = werte.map((v, i) => {
+      const d = new Date(heute); d.setDate(d.getDate() - (werte.length - 1 - i));
+      if (tage === 7) return `<span>${wt[d.getDay()]}\n${d.getDate()}.</span>`;
+      return `<span>${i % 7 === 2 || i === werte.length - 1 ? d.getDate() + '.' : ''}</span>`;
+    }).join('');
+    box.innerHTML = `${axis}<div class="plot">${cols}</div><div class="days">${days}</div>`;
+  }
+  document.querySelectorAll('[data-punct-chart]').forEach((b) => punct(b, 7));
+  document.querySelectorAll('[data-punct]').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const chart = g.closest('.pane').querySelector('[data-punct-chart]');
+    punct(chart, Number(b.dataset.days));
+    chart.querySelectorAll('.col i').forEach((i) => { i.style.animation = 'none'; void i.offsetWidth; i.style.animation = ''; });
+  }));
+
+  // ---------- „x Halte“ klappt die Zwischenhalte auf ----------
+  document.querySelectorAll('[data-more]').forEach((b) => {
+    const text = b.textContent;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const ol = b.closest('.tm-stops');
+      const auf = ol.classList.toggle('show-more');
+      b.textContent = auf ? 'weniger' : text;
+    });
+  });
+  // Desktop: die gewählte Route zeichnet sich
+  document.querySelector('.desk .map svg path[stroke="var(--c-map-route)"]')?.classList.add('draw');
+
+  zeigen();
+  (document.fonts?.ready || Promise.resolve()).then(alleStriche);
+</script>
+</body>
+</html>
