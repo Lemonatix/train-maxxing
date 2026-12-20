@@ -907,6 +907,29 @@ function handleLines(Http $http, array $config, Cache $cache): void
  * Live-Verfolgung, die gemerkten Reisen und mehrere Züge am selben Bahnhof
  * teilen sich so dieselbe Abfrage.
  */
+/**
+ * Was der Server über die Baureihe einzelner Züge gelernt hat (Fleet) -
+ * ohne neue Suche. Für gemerkte Reisen: dort stand sonst für immer die
+ * Baureihe vom Tag des Merkens (ICE 562 als ICE 4, gelernt vor 52 Tagen).
+ *
+ * trains=ICE562@2026-12-22,ICE1064@2026-12-22 (höchstens 40)
+ */
+function handleFleet(array $config): void
+{
+    $fleet = new Fleet((string) $config['cache_dir']);
+    $out = [];
+    foreach (array_slice(explode(',', (string) ($_GET['trains'] ?? '')), 0, 40) as $z) {
+        if (!preg_match('/^([A-Z]{1,5})(\d{1,6})(?:@(\d{4}-\d{2}-\d{2}))?$/', trim($z), $m)) {
+            continue;
+        }
+        $t = $fleet->lookup($m[1], $m[2], $m[3] ?? null);
+        if ($t !== null) {
+            $out[$m[1] . $m[2]] = $t;
+        }
+    }
+    ok(['series' => (object) $out]);
+}
+
 function handleInbound(Http $http, array $config, Cache $cache): void
 {
     $station = trim((string) ($_GET['station'] ?? ''));
