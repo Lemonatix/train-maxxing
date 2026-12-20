@@ -53,6 +53,79 @@ final class Inbound
      */
     private const NOT_RAIL = ['U', 'STR', 'TRAM', 'BUS', 'SEV', 'ALT', 'AST', 'SCHIFF', 'FAEHRE'];
 
+    /**
+     * SICHER STATT VERMUTET: Am Reisetag nennt die Wagenreihung der DB je
+     * Zugteil die Triebzugnummer ("ICE8057"). Fahren der einfahrende und der
+     * abfahrende Zug mit derselben Nummer, ist es dasselbe Fahrzeug - dann
+     * heißt es "kommt als", nicht "vermutlich". Zeigen beide Reihungen
+     * verschiedene Triebzüge, war die Schätzung falsch und fällt weg. Fehlt
+     * eine Reihung (Regionalzug, nicht am Reisetag, endet hier und die DB
+     * kennt sie nicht), bleibt es bei der Schätzung.
+     *
+     * @param list<array> $links      aus match()
+     * @param callable    $einheiten  fn(string $kat, string $nr, string $zeitIso, ?string $eva = null): ?list<string>
+     * @return list<array>
+     */
+    public static function confirm(array $links, callable $einheiten, int $hoechstens = 6): array
+    {
+        $out = [];
+        foreach ($links as $l) {
+            $kat = strtoupper((string) ($l['departure']['category'] ?? ''));
+            $katAn = strtoupper((string) ($l['inbound']['category'] ?? ''));
+            if ($hoechstens > 0 && in_array($kat, self::SEQUENCE_CATS, true) && in_array($katAn, self::SEQUENCE_CATS, true)) {
+                $hoechstens--;
+                $ab = $einheiten($kat, (string) $l['departure']['trainNumber'], (string) $l['departure']['planned']);
+                $an = null;
+                if ($ab) {
+                    $an = $einheiten($katAn, (string) $l['inbound']['trainNumber'], (string) $l['inbound']['planned']);
+                    // Endet der Zug hier, kennt die DB seine Reihung hier
+                    // nicht - wohl aber am Startbahnhof. Der steht samt
+                    // Abfahrtszeit in der Fahrtkennung (jid).
+                    $start = $an === null ? self::origin((string) ($l['inbound']['jid'] ?? '')) : null;
+                    if ($start !== null) {
+                        $an = $einheiten($katAn, (string) $l['inbound']['trainNumber'], $start[1], $start[0]);
+                    }
+                }
+                if ($ab && $an) {
+                    $gemeinsam = array_values(array_intersect($ab, $an));
+                    if ($gemeinsam === []) {
+                        continue;
+                    }
+                    $l['confidence'] = 'units';
+                    $l['units'] = $gemeinsam;
+                }
+            }
+            $out[] = $l;
+        }
+        return $out;
+    }
+
+    /**
+     * Startbahnhof und Abfahrtszeit dort aus einer HAFAS-Fahrtkennung:
+     * "...#DA#201226#1S#8002548#1T#1353#..." -> ['8002548', '2026-12-20T13:53:00+01:00'].
+     * Über Mitternacht stimmt das Datum nicht immer - dann findet die DB
+     * eben keine Reihung, und es bleibt bei der Schätzung.
+     *
+     * @return ?array{0:string,1:string}
+     */
+    public static function origin(string $jid): ?array
+    {
+        if (!preg_match('/#DA#(\d{2})(\d{2})(\d{2})#1S#(\d{7})#1T#(\d{3,4})#/', $jid, $m)) {
+            return null;
+        }
+        $hm = str_pad($m[5], 4, '0', STR_PAD_LEFT);
+        try {
+            $t = new DateTimeImmutable("20{$m[3]}-{$m[2]}-{$m[1]} " . substr($hm, 0, 2) . ':' . substr($hm, 2) . ':00',
+                new DateTimeZone('Europe/Berlin'));
+        } catch (Throwable) {
+            return null;
+        }
+        return [$m[4], $t->format('c')];
+    }
+
+    /** Züge mit Wagenreihung der DB. */
+    private const SEQUENCE_CATS = ['ICE', 'IC', 'EC', 'ECE'];
+
     /** Fernverkehr - alles andere gilt als Regionalverkehr. */
     private const LONG_DISTANCE = ['ICE', 'IC', 'EC', 'ECE', 'RJ', 'RJX', 'NJ', 'EN', 'FLX', 'TGV', 'IR', 'D', 'WB'];
 
@@ -210,6 +283,10 @@ final class Inbound
                 'line'        => (string) ($d['line'] ?? ''),
                 'planned'     => $d['planned'],
                 'platform'    => self::platform($d),
+                // Für "wendet auf ...": womit und wohin es weitergeht.
+                'name'        => (string) ($d['name'] ?? ''),
+                'category'    => (string) ($d['category'] ?? ''),
+                'to'          => (string) ($d['direction'] ?? ''),
             ],
             'inbound' => [
                 'name'        => (string) ($a['name'] ?? ''),
