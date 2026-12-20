@@ -63,7 +63,7 @@ export function setupForm() {
     const tt = $('#time-text');
     if (dt) {
       dt.textContent = d
-        ? new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })
+        ? new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })
         : 'Datum';
     }
     if (tt) tt.textContent = t || 'Uhrzeit';
