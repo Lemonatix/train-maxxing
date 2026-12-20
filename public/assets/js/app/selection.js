@@ -5,6 +5,7 @@
  * dieselben wie vorher; was mehrere Teile brauchen, wird importiert.
  */
 import { RouteMap } from '../map.js';
+import { formatTime } from '../scoring.js';
 import { $, PAGE_SIZE, map, state } from './state.js';
 import { draw, loadLines, loadWalks } from './search.js';
 import { drawTripTabs } from './controls.js';
@@ -117,12 +118,86 @@ export function showRoutePreview(index) {
   }
   previewJourney = entry.journey;
   // Erst im Dokument messen - außerhalb ist die Karte null Pixel groß.
-  routePreview.setData([entry], 0, null);
+  if (seite) {
+    // Desktop: alle sichtbaren Treffer blass, die gewählte kräftig - und ein
+    // Tipp auf eine andere Linie wählt sie (wie auf der großen Karte).
+    routePreview.setData(state.ranked.slice(0, state.visible), index, select);
+    sidePanel(seite, entry, card);
+  } else {
+    routePreview.setData([entry], 0, null);
+  }
   if (neu && huelle.open && ziel.isConnected) {
     routePreview.fit();
     routePreview.render();
   }
   addRouteStubs();
+}
+
+/**
+ * Über der Desktop-Karte: die gewählte Verbindung kurz (Zeiten, Preis, Züge,
+ * Halte mit Umstiegen) und eine Legende. Zuklappbar; der Zustand bleibt.
+ */
+let sideOffen = true;
+function sidePanel(seite, entry, card) {
+  seite.querySelector('.side-map__panel')?.remove();
+  seite.querySelector('.side-map__legend')?.remove();
+  const j = entry.journey;
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+  const box = el('details', 'side-map__panel');
+  box.open = sideOffen;
+  box.addEventListener('toggle', () => { sideOffen = box.open; });
+  const sum = el('summary', 'side-map__head');
+  const zeit = (plan, real) => {
+    const s = el('span', 'side-map__time');
+    if (real && formatTime(real) !== formatTime(plan)) {
+      s.append(el('s', null, formatTime(plan)), el('b', 'is-late', formatTime(real)));
+    } else s.append(el('b', null, formatTime(plan)));
+    return s;
+  };
+  sum.append(zeit(j.departure, j.departureReal), el('span', 'side-map__arrow', '→'), zeit(j.arrival, j.arrivalReal));
+  sum.append(el('span', 'side-map__price', card.querySelector('.journey__price')?.textContent || ''));
+  box.append(sum);
+  const chain = card.querySelector('.chain')?.cloneNode(true);
+  if (chain) box.append(chain);
+  const halte = el('ol', 'side-map__stops');
+  const zuege = (j.legs || []).filter((l) => l.mode === 'train');
+  zuege.forEach((l, i) => {
+    const ab = el('li', 'side-map__stop' + (i === 0 ? ' is-first' : ''));
+    ab.append(zeit(l.departure, l.departureReal), el('span', 'side-map__name', l.from?.name || ''));
+    if (l.from?.platform) ab.append(el('span', 'side-map__gl', `Gl. ${l.from.platformReal || l.from.platform}`));
+    // Zwischen zwei Zügen eine Zeile Umstieg statt zweier gleicher Halte
+    if (i > 0 && l.transferMin != null) {
+      ab.append(el('span', 'side-map__xfer', `${l.transferMin} min Umstieg`));
+    }
+    halte.append(ab);
+    if (i === zuege.length - 1) {
+      const an = el('li', 'side-map__stop is-last');
+      an.append(zeit(l.arrival, l.arrivalReal), el('span', 'side-map__name', l.to?.name || ''));
+      if (l.to?.platform) an.append(el('span', 'side-map__gl', `Gl. ${l.to.platformReal || l.to.platform}`));
+      halte.append(an);
+    }
+  });
+  box.append(halte);
+  const knoepfe = el('div', 'side-map__actions');
+  const live = el('button', 'btn btn--primary', 'Live verfolgen');
+  live.type = 'button';
+  live.addEventListener('click', () => [...card.querySelectorAll('.card-actions button')].find((b) => /verfolg/i.test(b.textContent))?.click());
+  const details = el('button', 'live-btn', 'Details');
+  details.type = 'button';
+  details.addEventListener('click', () => {
+    const d = [...card.querySelectorAll('details.journey__details')].find((x) => !x.classList.contains('journey__route'));
+    if (d && !d.open) d.querySelector('summary')?.click();
+    card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+  const stern = el('button', 'live-btn', '☆');
+  stern.type = 'button';
+  stern.title = 'Merken';
+  stern.addEventListener('click', () => card.querySelector('.save-btn')?.click());
+  knoepfe.append(live, details, stern);
+  box.append(knoepfe);
+  const legende = el('div', 'side-map__legend');
+  legende.append(el('span', 'is-mine', 'gewählte Verbindung'), el('span', 'is-other', 'weitere Treffer'));
+  seite.append(box, legende);
 }
 
 /** Die Kartenspalte neben der Liste, wenn das Fenster breit genug ist. */
