@@ -154,6 +154,20 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
   const box = el('div', 'wagen__zug');
   box.append(el('p', 'wagen__head',
     `${rolle} ${trainLabel(leg)}${seq.platform ? ` · Gleis ${seq.platform}` : ''}`));
+  // WELCHES FAHRZEUG (v2.0, wie bahn.expert): Baureihe und je Zugteil die
+  // Triebzugnummer samt Taufnamen - "ICE 3 (BR 403) · Tz 331 „Westerland/Sylt“".
+  const einheiten = [];
+  for (const t of seq.trains || []) {
+    if (!t.unit || einheiten.some((x) => x.unit === t.unit)) continue;
+    einheiten.push(t);
+  }
+  const zuege = einheiten.map((t) => `Tz ${Number(t.unit)}${t.unitName ? ` „${t.unitName}“` : ''}`);
+  const wer = [seq.seriesName, zuege.join(' + ')].filter(Boolean).join(' · ');
+  if (wer) {
+    const p = el('p', 'wagen__unit', wer);
+    p.title = 'Baureihe und Triebzug laut Wagenreihung der DB; Taufnamen aus der Wikipedia.';
+    box.append(p);
+  }
   if (richtung) {
     // Über der Reihung, über die ganze Breite: wohin der Zug abfährt.
     const sek = [...(seq.sectors || [])].sort((a, b) => a.start - b.start);
