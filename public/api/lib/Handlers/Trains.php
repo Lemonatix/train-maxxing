@@ -192,6 +192,9 @@ function liveTrainCells(float $south, float $west, float $north, float $east): a
     return $out;
 }
 
+/** Zugläufe so kurz merken (Sekunden): die Live-Verfolgung fragt alle 15 s. */
+const LIVE_TTL = 12;
+
 /**
  * Der komplette Lauf eines Zuges mit Halten und Verspätung.
  * Kurz gecacht - Echtzeitdaten ändern sich, aber nicht im Sekundentakt.
@@ -209,7 +212,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
             fail('Parameter "db" ist ungültig.', 400);
         }
         $key = 'jddb:' . md5($dbId);
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -243,7 +246,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
             fail('Die Schweizer Quelle ist abgeschaltet.', 400);
         }
         $key = 'jdch:' . md5(json_encode($leg));
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -306,7 +309,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
             fail('Parameter "line", "dep" und "arr" sind erforderlich.', 400);
         }
         $key = 'jdmvg:' . md5(json_encode($leg));
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -346,7 +349,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         }
         $leg = ['from' => [(float) $a[1], (float) $a[2]], 'to' => [(float) $b[1], (float) $b[2]], 'dep' => $dep];
         $key = 'jdgb:' . md5(json_encode($leg));
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -372,7 +375,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         }
         $leg = ['num' => $nlNum, 'dep' => $dep];
         $key = 'jdnl:' . md5(json_encode($leg));
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -400,7 +403,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         }
         $leg = ['num' => $frNum, 'dep' => $dep];
         $key = 'jdfr:' . md5(json_encode($leg));
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -433,7 +436,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         $leg = ['num' => $num, 'dep' => $dep, 'arr' => $arr,
             'fromLat' => (float) $a[1], 'fromLon' => (float) $a[2], 'toLat' => (float) $b[1], 'toLon' => (float) $b[2]];
         $key = 'jdbe:' . md5(json_encode($leg));
-        $cached = $cache->get($key, 30);
+        $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
         }
@@ -484,7 +487,7 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
     };
 
     $key    = 'jd:' . md5($jid);
-    $cached = $cache->get($key, 60);
+    $cached = $cache->get($key, LIVE_TTL);
     if ($cached !== null) {
         ok(['train' => $historie($cached), 'cached' => true]);
     }
