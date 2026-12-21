@@ -14,7 +14,8 @@ export function lateBy(plannedIso, actualIso) {
   const a = Date.parse(plannedIso || '');
   const b = Date.parse(actualIso || '');
   if (Number.isNaN(a) || Number.isNaN(b)) return null;
-  return Math.round((b - a) / 60000);
+  // In angezeigten Minuten: 7:59:00 und 7:59:40 sind beide "7:59".
+  return Math.floor(b / 60000) - Math.floor(a / 60000);
 }
 
 /**
