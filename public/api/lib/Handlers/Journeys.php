@@ -1245,15 +1245,9 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
                 $priceSource = 'db';
                 $notices[]   = $matched . ' von ' . count($journeys) . ' Verbindungen mit Echtpreis der DB.';
             }
-
-            // Nur BahnCards rechnet die DB selbst. Alles andere kommt aus
-            // unserem Modell - das gehört transparent gemacht.
-            $ownAbos = array_values(array_diff($discounts, $priced['usedDiscounts']));
-            if ($matched > 0 && $ownAbos !== []) {
-                $notices[] = 'Die DB kennt nur BahnCards. '
-                    . implode(', ', $ownAbos)
-                    . ' wird auf den Echtpreis hochgerechnet und ist damit eine Schätzung.';
-            }
+            // Abos, die die DB nicht kennt, rechnet unser Modell ein. Das sagt
+            // der Info-Dialog unter "Preise" - als Hinweis über jeder Suche
+            // war es nur Text (v2.0).
         } elseif (!$priced['ok'] && $journeys !== []) {
             $notices[] = $priced['error'];
         }
