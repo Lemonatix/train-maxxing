@@ -4,7 +4,7 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { MIN_STATION_SPAN_M, TILES, latToY, lonToX, pointsOf, xToLon, yToLat } from './util.js';
+import { MIN_STATION_SPAN_M, STATION_MAX_ZOOM, TILES, latToY, lonToX, pointsOf, xToLon, yToLat } from './util.js';
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const gesturesMethods = {
@@ -253,7 +253,7 @@ export const gesturesMethods = {
    */
   zoomSmooth(delta, px, py) {
     const ziel = (this._zoomZiel ?? this.zoom) + delta;
-    this._zoomZiel = Math.max(TILES.minZoom, Math.min(TILES.maxZoom, ziel));
+    this._zoomZiel = Math.max(TILES.minZoom, Math.min(this.maxZ(), ziel));
     this._zoomAnker = [px, py];
     if (this._zoomLauf) return;
 
@@ -292,7 +292,7 @@ export const gesturesMethods = {
   zoomBy(delta, px, py, quiet = false) {
     this.hideRoutePopup();
     const z0 = this.zoom;
-    const z1 = Math.max(TILES.minZoom, Math.min(TILES.maxZoom, z0 + delta));
+    const z1 = Math.max(TILES.minZoom, Math.min(this.maxZ(), z0 + delta));
     if (z1 === z0) return;
 
     const { w, h } = this.size();
@@ -320,6 +320,21 @@ export const gesturesMethods = {
   },
 
   /** Setzt Ausschnitt und Zoom so, dass alles Gezeigte hineinpasst. */
+  /** Wie nah heran: im Bahnhof über die letzte Kachelstufe hinaus, vergrößert. */
+  maxZ() {
+    return this.mode === 'station' ? STATION_MAX_ZOOM : TILES.maxZoom;
+  },
+
+  /**
+   * Rand um die Route: ein Achtel der kürzeren Seite, höchstens `max`. In
+   * den kleinen Karten am Handy ging mit festen 40 px ein Drittel der Höhe
+   * verloren, und die Route war entsprechend klein.
+   */
+  randFuer(max) {
+    const { w, h } = this.size();
+    return Math.max(20, Math.min(max, Math.min(w, h) / 8));
+  },
+
   fit() {
     this.stopZoomSmooth();
     const pts = [];
@@ -338,7 +353,11 @@ export const gesturesMethods = {
       // Ein eingezeichneter Laufweg gehört ganz ins Bild - er kann weiter
       // ausholen als die beiden Gleispunkte, etwa über den Querbahnsteig.
       for (const p of this.station?.walk?.points || []) pts.push([p[0], p[1]]);
-      if (pts.length < 2) {
+      for (const p of [...(this.station?.walk?.elbows?.from || []), ...(this.station?.walk?.elbows?.to || [])]) pts.push([p[0], p[1]]);
+      // Nur wenn KEINES der beiden Gleise bekannt ist, der ganze Bahnhof.
+      // Ein Punkt reicht: Gleis 3 und 4 an einem Bahnsteig liegen oft auf
+      // demselben, und die Karte zeigte dann alle Gleise statt des einen.
+      if (pts.length < 1) {
         for (const gl of gleise) pts.push(gl.pos);
       }
 
@@ -350,7 +369,7 @@ export const gesturesMethods = {
       // Die Untergrenze verhindert nur den Grenzfall, dass zwei Punkte
       // praktisch aufeinanderliegen und die Karte bis auf den Zentimeter
       // hineinzoomt. Zwanzig Meter reichen dafür.
-      if (pts.length >= 2) {
+      if (pts.length >= 1) {
         const mLat = pts.reduce((a, q) => a + q[0], 0) / pts.length;
         const mLon = pts.reduce((a, q) => a + q[1], 0) / pts.length;
         const dLat = MIN_STATION_SPAN_M / 2 / 111_320;
@@ -359,7 +378,7 @@ export const gesturesMethods = {
         pts.push([mLat - dLat, mLon - dLon], [mLat + dLat, mLon + dLon]);
       }
 
-      this.fitPoints(pts, 55);
+      this.fitPoints(pts, this.randFuer(46));
       return;
     }
 
@@ -379,7 +398,7 @@ export const gesturesMethods = {
     for (const e of this.ranked) pts.push(...pointsOf(e.journey));
     // Ohne Suchergebnisse trotzdem etwas zeigen: die verfolgte Route.
     if (pts.length < 2 && this.tracked) pts.push(...this.tracked.geometry.flat());
-    this.fitPoints(pts);
+    this.fitPoints(pts, this.randFuer(40));
   },
 
   /** Ausschnitt so wählen, dass alle Punkte hineinpassen. */
@@ -412,16 +431,48 @@ export const gesturesMethods = {
     }
 
     const { w, h } = this.size();
-    let z = TILES.maxZoom;
-    while (z > TILES.minZoom) {
-      const dx = Math.abs(lonToX(maxLon, z) - lonToX(minLon, z));
-      const dy = Math.abs(latToY(minLat, z) - latToY(maxLat, z));
-      if (dx <= w - 2 * pad && dy <= h - 2 * pad) break;
-      z -= 0.5;
+    const stufe = this.mode === 'station' ? 0.25 : 0.5;
+    const zoomFuer = (f) => {
+      let z = this.maxZ();
+      while (z > TILES.minZoom) {
+        const dx = Math.abs(lonToX(maxLon, z) - lonToX(minLon, z));
+        const dy = Math.abs(latToY(minLat, z) - latToY(maxLat, z));
+        if (dx <= f.w - 2 * pad && dy <= f.h - 2 * pad) break;
+        z -= stufe;
+      }
+      return z;
+    };
+    // Von den freien Flächen die, in der die Route am größten wird.
+    let beste = null;
+    for (const f of this.freieFlaechen(w, h)) {
+      const z = zoomFuer(f);
+      if (!beste || z > beste.z) beste = { ...f, z };
     }
 
+    const { z } = beste;
+    const x = (lonToX(minLon, z) + lonToX(maxLon, z)) / 2 - (beste.x + beste.w / 2 - w / 2);
+    const y = (latToY(minLat, z) + latToY(maxLat, z)) / 2 - (beste.y + beste.h / 2 - h / 2);
     this.zoom = z;
-    this.center = { lat: (minLat + maxLat) / 2, lon: (minLon + maxLon) / 2 };
+    this.center = { lat: yToLat(y, z), lon: xToLon(x, z) };
+  },
+
+  /**
+   * Wo auf der Karte ist Platz? Liegt das Fenster mit der Verbindung darüber,
+   * rechts davon oder darunter - Frankfurt lag sonst dahinter, und die halbe
+   * Route war nicht zu sehen. Ist dort kaum Platz, gilt die ganze Karte.
+   */
+  freieFlaechen(w, h) {
+    const ganz = [{ x: 0, y: 0, w, h }];
+    const wahl = ':scope > .side-map__panel';
+    const fenster = this.el.querySelector(wahl) || this.el.closest('.side-map')?.querySelector(wahl);
+    const f = fenster?.getBoundingClientRect();
+    if (!f?.width) return ganz;
+    const k = (this.viewport || this.el).getBoundingClientRect();
+    const rechts = f.right - k.left;
+    const unten = f.bottom - k.top;
+    const frei = [{ x: rechts, y: 0, w: w - rechts, h }, { x: 0, y: unten, w, h: h - unten }]
+      .filter((r) => r.w >= 220 && r.h >= 180);
+    return frei.length ? frei : ganz;
   },
 
   /**
