@@ -78,9 +78,47 @@ Ab jetzt fragt der Browser nach Benutzername und Passwort.
   merkt es sich. Über „Zum Startbildschirm hinzufügen“ wie eine App.
 - **Aktualisieren:** nur `public/` neu hochladen (bzw. die geänderten
   Dateien). `.htaccess`, `.htpasswd` und `config.local.php` bleiben.
-- **Mitteilungen (Push):** brauchen wie auf der normalen Seite einen
-  Cronjob, hier auf `/train-maxxing-v2/public/api/push_worker.php`. Ohne ihn
-  geht alles andere, nur die Erinnerungen kommen nicht.
+- **Cronjob:** siehe nächster Abschnitt.
+
+## 6. Cronjob einrichten
+
+Einmal pro Minute. Er verschickt die Mitteilungen bei gesperrtem Bildschirm,
+misst die Verspätung von gestern und heute (das DB-Archiv hinkt einen Tag
+nach) und lernt die Baureihen. Ohne ihn fehlen genau diese drei Dinge.
+
+Auf der Hauptseite läuft er schon. Am einfachsten dort nachsehen, wo er
+eingetragen ist, und ihn kopieren:
+
+- **Aufruf über eine Adresse** (cron-job.org oder ähnlich): denselben Eintrag
+  noch einmal anlegen und nur den vorderen Teil ändern. Aus
+  `https://mika-riesterer.de/train-maxxing/public/api/…` wird
+  `https://v2.mika-riesterer.de/api/…`; `?action=pushtick&key=…` bleibt
+  gleich, solange `config.local.php` eine Kopie der Hauptseite ist.
+  Ist der Passwortschutz an, dort unter „HTTP-Authentifizierung“ Benutzername
+  und Passwort eintragen.
+- **Cronjob bei IONOS** (nicht in jedem Paket): denselben Befehl noch einmal,
+  mit `/train-maxxing-v2/` statt `/train-maxxing/` im Pfad:
+  `php …/train-maxxing-v2/public/api/push_worker.php`, jede Minute.
+
+Prüfen: `https://v2.mika-riesterer.de/api/?action=pushkey` zeigt nach ein bis
+zwei Minuten `"running":true`.
+
+## 7. Gelerntes mitnehmen
+
+`fleet-kopieren.php` nach `/train-maxxing-v2/public/api/` laden, einmal
+aufrufen, danach löschen. Kopiert Baureihen und gemessene Verspätungen von der
+Hauptseite. Mehrfach aufrufen schadet nicht: Vorhandene Messwerte bleiben, es
+kommen nur fehlende Tage dazu.
+
+## 8. Wenn v2 später die Hauptseite wird
+
+Die alte Seite vorher als Ganzes umbenennen, nicht löschen. In den neuen
+Hauptordner gehören aus der alten: `public/api/config.local.php`,
+`public/api/fcm-service-account.json`, `public/api/data/delfi/`,
+`public/api/data/gb_fares/`, `public/downloads/` und der ganze Ordner
+`public/api/cache/` (Messwerte, Baureihen, angemeldete Mitteilungen,
+abgeglichene Reisen, geteilte Verbindungen). Der Cronjob der Hauptseite läuft
+dann weiter; der für v2 kann weg.
 
 ## Prüfen, dass der Schutz greift
 
