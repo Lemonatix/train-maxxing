@@ -6,8 +6,8 @@
  */
 import { wantsInbound, inboundFor, inboundText } from '../inbound.js';
 import { trainLabel } from '../map.js';
-import { exitSideBadge, platformLabel, gleisNr } from '../render.js';
-import { IS_IOS, IS_STANDALONE, el, fmtTime } from './util.js';
+import { exitSideBadge, gleisWort, platformLabel } from '../render.js';
+import { IS_IOS, IS_STANDALONE, el, fmtTime, minutenSpaet } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 import { tripAlerts } from './alerts.js';
 import { typeOf } from '../data/trains.js';
@@ -27,42 +27,32 @@ export const viewMethods = {
     const box = el('section', 'live__alerts' + (zeilen.some((z) => z.level >= 3) ? ' is-bad' : ''));
     box.setAttribute('role', 'status');
     box.append(el('strong', 'live__alerts-title', 'Wichtig für deine Reise'));
-    for (const z of zeilen.slice(0, 4)) box.append(el('p', `live__alert is-l${z.level}`, z.text));
+    // Lange Meldungen auf drei Zeilen gekürzt, ein Tipp zeigt sie ganz. Was
+    // offen ist, bleibt es beim nächsten Auffrischen.
+    this.offeneHinweise ??= new Set();
+    const zeile = (z) => {
+      const p = el('p', `live__alert is-l${z.level}`, z.text);
+      if (z.text.length <= 110) return p;
+      const zeigen = (an) => { p.classList.toggle('is-open', an); p.setAttribute('aria-expanded', String(an)); };
+      const um = () => {
+        const an = !this.offeneHinweise.has(z.text);
+        if (an) this.offeneHinweise.add(z.text); else this.offeneHinweise.delete(z.text);
+        zeigen(an);
+      };
+      p.classList.add('is-long');
+      p.tabIndex = 0;
+      p.setAttribute('role', 'button');
+      zeigen(this.offeneHinweise.has(z.text));
+      p.addEventListener('click', um);
+      p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); um(); } });
+      return p;
+    };
+    for (const z of zeilen.slice(0, 4)) box.append(zeile(z));
     if (zeilen.length > 4) {
       const mehr = el('details', 'live__alerts-more');
       mehr.append(el('summary', null, zeilen.length === 5 ? 'ein weiterer Hinweis' : `${zeilen.length - 4} weitere Hinweise`),
-        ...zeilen.slice(4).map((z) => el('p', `live__alert is-l${z.level}`, z.text)));
+        ...zeilen.slice(4).map(zeile));
       box.append(mehr);
-    }
-    return box;
-  },
-
-  /** Kasten mit allen Gleiswechseln, die noch vor einem liegen. */
-  renderPlatformChanges() {
-    const jetzt = Date.now();
-    const zeilen = [];
-    for (const entry of this.legs) {
-      const an = Date.parse(entry.leg.arrivalReal || entry.leg.arrival || '');
-      if (Number.isFinite(an) && an < jetzt) continue;
-      if (LiveTracker.isCancelled(entry)) continue;
-      const label = trainLabel(entry.leg);
-      for (const g of LiveTracker.platformChanges(entry)) {
-        if (g.where === 'ab') {
-          const ab = Date.parse(entry.leg.departureReal || entry.leg.departure || '');
-          if (Number.isFinite(ab) && ab < jetzt - 60_000) continue; // schon eingestiegen
-        }
-        zeilen.push({ label, ...g });
-      }
-    }
-    if (!zeilen.length) return null;
-    const box = el('div', 'live__platforms');
-    box.setAttribute('role', 'status');
-    for (const z of zeilen) {
-      const p = el('p', 'live__platform-change');
-      p.append(el('strong', null, 'Gleiswechsel'), ` ${z.label} – ${z.where === 'ab' ? 'Abfahrt' : 'Ankunft'} ${z.name}: `);
-      const neu = platformLabel('leg__platform is-changed', z.now);
-      p.append(neu, ` statt `, el('s', null, `Gl. ${gleisNr(z.planned)}`));
-      box.append(p);
     }
     return box;
   },
@@ -89,7 +79,7 @@ export const viewMethods = {
     const name = ziel.leg.to?.name || 'am Ziel';
     const box = el('p', 'live__eta');
     const zeile = (label, at, ca) => {
-      const diff = Number.isFinite(plan) ? Math.round((at - plan) / 60000) : null;
+      const diff = Number.isFinite(plan) ? minutenSpaet(plan, at) : null;
       box.append(el('span', 'live__eta-label', label));
       // Weicht sie ab, steht die geplante Ankunft durchgestrichen davor -
       // wie in der Trefferliste: Plan und neue Zeit auf einen Blick.
@@ -306,8 +296,8 @@ export const viewMethods = {
         text = 'Auch bei gesperrtem Bildschirm: Abfahrt 15 Min vorher, Umstieg 5 Min vorher (Nahverkehr 2), '
           + 'Ankunft, Verspätung (sobald sie sich um 5 Min ändert), Gleiswechsel, Ausfall.';
       } else if (this.push?.on) {
-        text = 'Hinweise vorerst nur, solange diese Seite offen ist — der Server-Takt für den '
-          + 'gesperrten Bildschirm läuft gerade nicht.';
+        text = 'Gerade nur, solange die App offen ist: Auf diesem Server läuft der Minutentakt nicht, '
+          + 'der die Hinweise bei gesperrtem Bildschirm verschickt.';
       } else if (IS_IOS && !IS_STANDALONE) {
         text = 'Bei gesperrtem Bildschirm geht es auf dem iPhone nur als App: in Safari Teilen → '
           + '„Zum Home-Bildschirm", dann dort „Benachrichtigen".';
@@ -426,61 +416,8 @@ export const viewMethods = {
     // seltener Ist-Zeiten, sagen aber immerhin, wo es langgeht.
     const stops = data?.stops?.length ? data.stops : (leg.stops || []);
 
-    // MELDUNGEN: NUR VOM EIGENEN ABSCHNITT, und nur einmal.
-    //
-    // Ein Zuglauf reicht weiter als die eigene Fahrt. Auf München–Freiburg
-    // standen unter dem ICE ein defekter Aufzug in Salzburg und ein nicht
-    // barrierefreier Bahnsteig in Villach — beides richtig, beides Hunderte
-    // Kilometer entfernt, weil derselbe Zug dort vorher entlangkam. Jede
-    // Meldung bringt deshalb ihren Geltungsbereich mit; hier wird er gegen
-    // das eigene Teilstück geschnitten.
-    const [vonIdx, bisIdx] = LiveTracker.ownSection(leg, stops);
-    const neu = [];
-    for (const m of data?.messages || []) {
-      const text = typeof m === 'string' ? m : m?.text;
-      if (!text || this.gezeigteMeldungen.has(text)) continue;
-
-      // Meldung ohne Verortung gilt für den ganzen Lauf, also auch für uns.
-      if (vonIdx >= 0 && typeof m === 'object'
-        && Number.isInteger(m.from) && Number.isInteger(m.to)
-        && (Math.max(m.from, m.to) < vonIdx || Math.min(m.from, m.to) > bisIdx)) {
-        continue;
-      }
-
-      this.gezeigteMeldungen.add(text);
-      // Ein Grund von der Tafel ist als solcher erkennbar.
-      neu.push(typeof m === 'object' && m?.reason ? `Grund: ${text}` : text);
-      if (neu.length >= 3) break;
-    }
-
-    // Zwei Zeilen, dann "…" - ein Tipp zeigt den ganzen Satz. Die
-    // HAFAS-Überschriften sind zwar gekürzt, aber 130 Zeichen sind auf dem
-    // Telefon trotzdem vier Zeilen.
-    const zeile = (text) => {
-      const z = el('p', 'live__leg-msg', text);
-      z.title = text;
-      z.tabIndex = 0;
-      z.setAttribute('role', 'button');
-      z.setAttribute('aria-expanded', 'false');
-      const umschalten = () => {
-        const offen = z.classList.toggle('is-open');
-        z.setAttribute('aria-expanded', String(offen));
-      };
-      z.addEventListener('click', umschalten);
-      z.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); umschalten(); }
-      });
-      return z;
-    };
-    if (neu.length > 0) box.append(zeile(neu[0]));
-    if (neu.length > 1) {
-      const mehr = el('details', 'live__msgs');
-      mehr.append(el('summary', null,
-        neu.length === 2 ? 'eine weitere Meldung' : `${neu.length - 1} weitere Meldungen`));
-      for (const m of neu.slice(1)) mehr.append(zeile(m));
-      box.append(mehr);
-    }
-
+    // Die Meldungen des Zuges stehen oben in der Kopfkarte unter "Wichtig
+    // für deine Reise" (renderAlerts) - hier standen dieselben noch einmal.
     if (stops.length) box.append(this.renderStops(leg, stops));
     return box;
   },
@@ -516,7 +453,7 @@ export const viewMethods = {
         const r = fmtTime(real);
         if (r && r !== p) {
           time.classList.add('is-shifted');
-          const spaet = Math.round((Date.parse(real) - Date.parse(plan)) / 60000);
+          const spaet = minutenSpaet(Date.parse(plan), Date.parse(real));
           const ist = el('span', 'live__stop-real' + (spaet < 5 ? ' is-minor' : ''), r);
           ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
           z.append(ist);
@@ -585,10 +522,10 @@ export const viewMethods = {
         const plan = i === 0 && slice.length > 1 ? leg.from?.platform
           : ende ? leg.to?.platform
           : s.platformPlanned;
-        const pill = platformLabel('live__stop-platform', gleis);
+        const pill = platformLabel('live__stop-platform', gleis, leg);
         if (plan && !LiveTracker.samePlatform(plan, gleis)) {
           pill.classList.add('is-changed');
-          pill.title = `Gleiswechsel: jetzt Gleis ${gleis} statt ${plan}`;
+          pill.title = `${gleisWort(leg, true)}wechsel: jetzt ${gleisWort(leg, true)} ${gleis} statt ${plan}`;
           pill.append(el('s', 'live__stop-platform-old', String(plan)));
         }
         li.append(pill);
