@@ -5,7 +5,7 @@
  * dieselben wie vorher; was mehrere Teile brauchen, wird importiert.
  */
 import { api } from '../api.js';
-import { delayChart, punctualitySwitch, gleisNr } from '../render.js';
+import { delayChart, punctualitySwitch, gleisNr, gleisWort } from '../render.js';
 import { trainLabel, TRACKED_JID } from '../map.js';
 import { LiveTracker } from '../live.js';
 import { $, live, map, state } from './state.js';
@@ -547,7 +547,7 @@ export function renderTrainPanel(panel, head, t) {
     if (s.platform) {
       const pl = document.createElement('span');
       pl.className = 'train-panel__platform';
-      pl.textContent = 'Gl. ' + gleisNr(s.platform);
+      pl.textContent = `${gleisWort(t)} ${gleisNr(s.platform)}`;
       li.append(pl);
     }
     if (typeof s.delay === 'number' && s.delay > 0) {
