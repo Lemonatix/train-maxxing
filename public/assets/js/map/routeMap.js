@@ -4,6 +4,7 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
+import { ORT_ICON } from '../icons.js';
 import { FULL_RENDER_MS, NS, SETTLE_MS, TILES, latToY, levelName, lonToX, xToLon, yToLat } from './util.js';
 import { gesturesMethods, gesturesStatics } from './gestures.js';
 import { liveLayerMethods, liveLayerStatics } from './liveLayer.js';
@@ -94,7 +95,8 @@ export class RouteMap {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'map__btn' + (extraClass ? ' ' + extraClass : '');
-      b.textContent = label;
+      if (label.startsWith('<svg')) b.innerHTML = label;
+      else b.textContent = label;
       b.title = title;
       b.setAttribute('aria-label', title);
       b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
@@ -114,7 +116,7 @@ export class RouteMap {
     // ohnehin nur den Umstieg, und drinnen taugt GPS nichts.
     if (this.mode !== 'station') {
       // Kleine Lücke vor dem Standort-Button, damit er als eigene Gruppe wirkt.
-      controls.append(btn('◎', 'Meinen Standort zeigen', (b) => this.locate(b), 'map__btn--locate'));
+      controls.append(btn(ORT_ICON, 'Meinen Standort zeigen', (b) => this.locate(b), 'map__btn--locate'));
     }
 
     const attr = document.createElement('a');
