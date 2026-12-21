@@ -6,6 +6,7 @@
  */
 import { RouteMap } from '../map.js';
 import { formatTime } from '../scoring.js';
+import { gleisWort } from '../render/platform.js';
 import { $, PAGE_SIZE, map, state } from './state.js';
 import { draw, loadLines, loadWalks } from './search.js';
 import { drawTripTabs } from './controls.js';
@@ -188,7 +189,7 @@ function sidePanel(seite, entry, card, { gross = false } = {}) {
   zuege.forEach((l, i) => {
     const ab = el('li', 'side-map__stop' + (i === 0 ? ' is-first' : ''));
     ab.append(zeit(l.departure, l.departureReal), el('span', 'side-map__name', l.from?.name || ''));
-    if (l.from?.platform) ab.append(el('span', 'side-map__gl', `Gl. ${l.from.platformReal || l.from.platform}`));
+    if (l.from?.platform) ab.append(el('span', 'side-map__gl', `${gleisWort(l)} ${l.from.platformReal || l.from.platform}`));
     // Zwischen zwei Zügen eine Zeile Umstieg statt zweier gleicher Halte
     if (i > 0 && l.transferMin != null) {
       ab.append(el('span', 'side-map__xfer', `${l.transferMin} min Umstieg`));
@@ -197,7 +198,7 @@ function sidePanel(seite, entry, card, { gross = false } = {}) {
     if (i === zuege.length - 1) {
       const an = el('li', 'side-map__stop is-last');
       an.append(zeit(l.arrival, l.arrivalReal), el('span', 'side-map__name', l.to?.name || ''));
-      if (l.to?.platform) an.append(el('span', 'side-map__gl', `Gl. ${l.to.platformReal || l.to.platform}`));
+      if (l.to?.platform) an.append(el('span', 'side-map__gl', `${gleisWort(l)} ${l.to.platformReal || l.to.platform}`));
       halte.append(an);
     }
   });
