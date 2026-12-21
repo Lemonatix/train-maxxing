@@ -82,6 +82,8 @@ function handlePushSubscribe(Http $http, array $config): void
     $slim = pushSlim($journey);
     $watch->save($sub, $slim, PushWatch::cleanLead($body['lead'] ?? null));
 
+    $zuletzt = $watch->lastTick();
+    $laeuft = $zuletzt !== null && time() - $zuletzt < 3 * max(60, (int) ($config['push']['interval'] ?? 60));
     $bestaetigt = null;
     if (!empty($body['confirm'])) {
         $legs = PushWatch::normalize($slim);
@@ -89,7 +91,11 @@ function handlePushSubscribe(Http $http, array $config): void
         $r = $push->send($sub, [
             'title' => 'Benachrichtigungen sind an',
             'body'  => ($strecke !== '' ? $strecke . ': ' : '')
-                . 'Umstiege kündige ich vorher an, dazu Verspätungen, Gleiswechsel und Ausfälle - auch bei gesperrtem Bildschirm.',
+                // Nur versprechen, was stimmt: ohne Cronjob kommt nach dieser
+                // Bestätigung nichts mehr aufs gesperrte Telefon.
+                . ($laeuft
+                    ? 'Umstiege kündige ich vorher an, dazu Verspätungen, Gleiswechsel und Ausfälle - auch bei gesperrtem Bildschirm.'
+                    : 'Hinweise kommen gerade nur, solange die App offen ist - der Minutentakt des Servers läuft nicht.'),
             'tag'   => 'train-maxxing-start-bestaetigung',
             'url'   => './',
         ], 300);
@@ -98,10 +104,9 @@ function handlePushSubscribe(Http $http, array $config): void
             $watch->remove($endpoint);
         }
     }
-    $zuletzt = $watch->lastTick();
     ok([
         'confirmed' => $bestaetigt,
-        'running'   => $zuletzt !== null && time() - $zuletzt < 3 * max(60, (int) ($config['push']['interval'] ?? 60)),
+        'running'   => $laeuft,
     ]);
 }
 
