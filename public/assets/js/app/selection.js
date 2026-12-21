@@ -139,6 +139,7 @@ export function showRoutePreview(index) {
     card.insertBefore(huelle, vor);
   }
   previewJourney = entry.journey;
+  routePreview.nurGewaehlte = Boolean(seite);
   // Erst im Dokument messen - außerhalb ist die Karte null Pixel groß.
   if (seite) {
     // Desktop: alle sichtbaren Treffer blass, die gewählte kräftig - und ein
@@ -147,6 +148,10 @@ export function showRoutePreview(index) {
     sidePanel(seite, entry, card);
   } else {
     routePreview.setData([entry], 0, null);
+    // Vorher am breiten Fenster: Reisefenster und Legende gehören nur zur
+    // Karte neben der Liste - sonst lägen sie jetzt über dem Suchformular.
+    document.querySelector('#side-map > .side-map__panel')?.remove();
+    huelle.querySelector('.side-map__legend')?.remove();
   }
   // Steht das Fenster schon auf der großen Karte, zeigt es die neue Wahl.
   const gk = document.getElementById('map');
@@ -263,8 +268,10 @@ function sideMapSlot() {
 BREIT?.addEventListener?.('change', () => {
   const i = state.ranked.findIndex((e) => e.journey === previewJourney);
   if (i >= 0) showRoutePreview(i);
-  // Erst breit gezogen, nachdem die Liste schon stand: die Spalte nicht leer lassen.
-  else if (BREIT.matches && state.ranked.length) showRoutePreview(Math.min(state.selectedIndex, state.ranked.length - 1));
+  // Erst breit gezogen, nachdem die Liste schon stand - oder die Liste wurde
+  // nach den Preisen neu gebaut und die gezeigte Verbindung ist darin ein
+  // neues Objekt: dann gilt die gewählte.
+  else if ((BREIT.matches || previewJourney) && state.ranked.length) showRoutePreview(Math.min(state.selectedIndex, state.ranked.length - 1));
 });
 
 export function hideRoutePreview() {
