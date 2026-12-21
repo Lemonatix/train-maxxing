@@ -56,7 +56,8 @@ export function setupStationInputs() {
   // Stern am Feld: den gewählten Bahnhof als Favorit merken.
   for (const field of ['from', 'to']) {
     $(`#${field}-star`).addEventListener('click', () => {
-      if (state[field]) places.toggle(state[field]);
+      if (sternOrt(field)) places.toggle(state[field]);
+      else $(`#${field}`).focus(); // zeigt Favoriten und zuletzt benutzte Orte
     });
   }
   places.onChange(renderStars);
@@ -211,7 +212,7 @@ export async function useMyLocation({ suchen = true, leise = false } = {}) {
   }
   const label = [...btn.childNodes];
   btn.disabled = true;
-  btn.textContent = '◎ suche …';
+  btn.replaceChildren(label[0], ' suche …');
   try {
     const pos = await currentPosition();
     const { latitude: lat, longitude: lon, accuracy } = pos.coords;
@@ -329,14 +330,32 @@ export function searchCommute(c, date) {
   runSearch();
 }
 
+/** Der Ort, den der Stern am Feld merken würde - oder null. */
+function sternOrt(field) {
+  const loc = state[field];
+  const glatt = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  return loc?.id && !loc.here && glatt($(`#${field}`).value) === glatt(loc.name) ? loc : null;
+}
+
+/**
+ * Die Sterne an "Von" und "Nach". IMMER DA (v2.0): Ohne gewählten Ort waren
+ * sie versteckt, und bei "Nach" sah es aus, als gäbe es keinen. Blass heißt:
+ * noch nichts zu merken - ein Tipp öffnet dann die Liste mit den Favoriten.
+ */
 export function renderStars() {
   for (const field of ['from', 'to']) {
     const btn = $(`#${field}-star`);
     if (!btn) continue;
-    const loc = state[field];
-    const passt = loc && !loc.here && $(`#${field}`).value.trim() === loc.name;
-    btn.hidden = !passt;
-    if (!passt) continue;
+    const loc = sternOrt(field);
+    btn.classList.toggle('is-empty', !loc);
+    if (!loc) {
+      btn.textContent = '☆';
+      btn.classList.remove('is-on');
+      btn.title = 'Favoriten zeigen';
+      btn.setAttribute('aria-label', field === 'from' ? 'Favoriten für den Start zeigen' : 'Favoriten für das Ziel zeigen');
+      btn.removeAttribute('aria-pressed');
+      continue;
+    }
     const fav = places.isFavorite(loc);
     btn.textContent = fav ? '★' : '☆';
     btn.classList.toggle('is-on', fav);
