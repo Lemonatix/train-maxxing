@@ -129,11 +129,16 @@ export const viewMethods = {
     if (!an?.live) return null;
     zeile(an.at < Date.now() ? `Angekommen in ${name}` : `Ankunft ${name} voraussichtlich`, an.at, false);
     // v2.0 wie im Entwurf: rechts groß, wie lange es noch dauert.
-    const rest = Math.round((an.at - Date.now()) / 60000);
+    // Vor der Abfahrt zählt, wann es losgeht - "noch 14:21 h" bis zur
+    // Ankunft las sich, als säße man schon im Zug.
+    const erster = this.legs[0];
+    const ab = LiveTracker.legTime(erster, 'departure')?.at ?? Date.parse(erster.leg.departure || '');
+    const vorher = Number.isFinite(ab) && ab > Date.now();
+    const rest = Math.ceil(((vorher ? ab : an.at) - Date.now()) / 60000);
     if (rest > 0) {
       const r = el('span', 'live__eta-rest');
       const text = rest < 60 ? `${rest} min` : `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')} h`;
-      r.append(el('span', 'live__eta-rest-label', 'noch'), el('strong', 'live__eta-rest-value', text));
+      r.append(el('span', 'live__eta-rest-label', vorher ? 'Reise startet in' : 'noch'), el('strong', 'live__eta-rest-value', text));
       box.append(r);
     }
     return box;
