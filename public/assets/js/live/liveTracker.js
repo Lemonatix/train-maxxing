@@ -185,6 +185,7 @@ export class LiveTracker {
     if (!this.journey || this.loading) return;
     // Angekommen und eine Viertelstunde vorbei: die Verfolgung hat sich erledigt.
     if (this.isOver()) { this.stop(); return; }
+    this.checkPushTakt();
 
     this.loading = true;
     this.render();
@@ -375,12 +376,12 @@ export class LiveTracker {
     // v2.0, WIE IM ENTWURF: oben was wichtig ist, dann eine Karte mit Zug,
     // Ankunft, kleinem Zug und Knöpfen, darunter eine mit den Halten, ganz
     // unten die Fahrgastrechte.
-    // "Wichtig für deine Reise" steht IN der Kopfkarte, unter dem Zug.
+    // "Wichtig für deine Reise" steht in der Kopfkarte unter den Knöpfen.
     const kopf = el('div', 'live__card live__card--head');
     const head = this.renderHead();
-    kopf.append(...[head.querySelector(':scope > .live__title'), this.renderAlerts(), this.renderEta(),
+    kopf.append(...[head.querySelector(':scope > .live__title'), this.renderEta(),
       this.renderRideTrack(), head.querySelector(':scope > .live__ctl'),
-      head.querySelector(':scope > .live__notify-note')].filter(Boolean));
+      head.querySelector(':scope > .live__notify-note'), this.renderAlerts()].filter(Boolean));
     p.append(kopf);
     this.renderDeskMap();
     const koerper = el('div', 'live__card live__card--body');
