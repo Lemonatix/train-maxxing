@@ -761,10 +761,10 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 #search-form .swap:active { transform: translateY(-50%) scale(0.94); }
 
 /* Tag und Uhrzeit in einem Feld, "ab"/"an" darin, "Jetzt" daneben */
-#search-form .row--when {
+:is(#search-form, #board-form) .row--when {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; margin: 0.6rem 0 0.25rem;
 }
-#search-form .when {
+:is(#search-form, #board-form) .when {
   display: flex; align-items: center; gap: 0.3rem; min-width: 0; height: 50px;
   padding: 0 0.35rem 0 0.95rem; border-radius: 16px; background: var(--field-bg); overflow: hidden;
 }
@@ -992,15 +992,36 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
   .journey__stations > .journey__arrow { display: none; }
 }
 
-/* ---------- 38. Datum und Uhrzeit: eigener Text, Feld unsichtbar darüber -- */
-#search-form .when__part { position: relative; flex: none; display: inline-flex; align-items: center; }
-#search-form .when__text { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; pointer-events: none; }
-#search-form .when__part > input[type="date"], #search-form .when__part > input[type="time"] {
-  position: absolute; inset: -8px -4px; width: calc(100% + 8px); height: calc(100% + 16px); max-width: none;
-  margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 16px;
+/* ---------- 38. Datum und Uhrzeit: tippbarer Text, Symbol für die Auswahl -- */
+:is(#search-form, #board-form) .when__part { flex: none; display: inline-flex; align-items: center; }
+:is(#search-form, #board-form) .when__text {
+  /* Die genaue Breite setzt felder.js nach dem Text. */
+  width: 6.6em; height: 42px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
+  font-family: var(--font-main); font-size: 16px; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  color: var(--text); text-align: left;
 }
-#search-form .when:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-#search-form .when__sep { padding: 0 0.3rem; }
+:is(#search-form, #board-form) .when__text:focus { outline: none; }
+:is(#search-form, #board-form) .when__text::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+:is(#search-form, #board-form) .when__pick {
+  position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 44px; color: var(--text-muted); cursor: pointer;
+}
+:is(#search-form, #board-form) .when__pick svg { width: 16px; height: 16px; }
+:is(#search-form, #board-form) .when__pick > input {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; margin: 0; padding: 0; border: 0;
+  opacity: 0; cursor: pointer; font-size: 16px;
+}
+:is(#search-form, #board-form) .when__pick > input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+:is(#search-form, #board-form) .when:has(.when__text:focus) { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  :is(#search-form, #board-form) .when__pick:hover { color: var(--accent); }
+}
+@media (max-width: 384px) {
+  /* Schmale Handys: Die Uhrzeit tippt sich schnell, der Kalender zählt mehr. */
+  #search-form .when { padding-left: 0.65rem; gap: 0.1rem; }
+  #search-form .when__pick { width: 23px; }
+  #search-form .when__part--time .when__pick { display: none; }
+  #search-form .when__part--time { padding-left: 0.2rem; }
+}
 .side-map__star.is-on { color: var(--amber); }
 
 
@@ -1161,3 +1182,46 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop.is-past + .live__stop:not(.is-past) > .live__stop-name::before { left: calc(7.4em + 0.45rem + 9.5px - 8px); }
 /* „Einstieg ab“ ebenso in einer Zeile */
 .live__stop-tline--board .live__stop-kind { width: auto; }
+
+/* ---------- 48. Suchfelder: lange Ortsnamen -------------------------- */
+/* Steht ein Ort im Feld, reicht vom Standort-Knopf das Zeichen - der Platz
+   gehört dem Namen. Was dann noch zu lang ist, setzt felder.js kleiner. */
+#search-form .row--stations .field.is-filled .here-btn__t { display: none; }
+#search-form .row--stations .field.is-filled input { padding-right: 106px; text-overflow: ellipsis; }
+#search-form .row--stations .field.is-filled:nth-of-type(2) input { padding-right: 84px; }
+
+/* ---------- 49. Abfahrten: Formular aus denselben Teilen wie die Suche --- */
+#board-form { border-radius: 26px; gap: 0.6rem; }
+#board-form > .field { position: relative; margin: 0; }
+#board-form > .field::before {
+  content: ''; position: absolute; z-index: 1; left: 14px; top: 20px; width: 10px; height: 10px; box-sizing: border-box;
+  border-radius: 50%; border: 2.5px solid var(--accent); pointer-events: none;
+}
+#board-form > .field > .field__head { position: absolute; z-index: 2; top: 25px; right: 12px; transform: translateY(-50%); margin: 0; min-height: 0; }
+#board-form > .field > .field__head > label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+#board-form #board-station { height: 50px; border-radius: 16px; padding-left: 36px; padding-right: 46px; font-weight: 500; text-overflow: ellipsis; }
+#board-form .row--when { margin: 0; }
+#board-form .seg { margin-left: auto; padding: 3px; border: 0; border-radius: 999px; background: var(--surface-raise); }
+#board-form .seg__btn { min-height: 34px; padding: 0 0.7rem; border: 0; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+#board-form .seg__btn.is-active { background: var(--accent); color: var(--accent-text); }
+#board-form .board__go { min-height: 48px; font-size: 1.05rem; font-weight: 650; }
+
+/* ---------- 50. Live: Hinweise unter den Knöpfen, Start und Ziel als Punkte */
+.live__card--head .live__alerts { margin: 0.85rem 0 0; }
+/* Gekürzt wird auf ganze Zeilen; ohne Polster an der Meldung selbst lugt
+   keine halbe vierte Zeile hervor. */
+.live__alert { white-space: pre-line; padding: 0; }
+.live__alert.is-l1 { color: var(--text-dim); }
+.live__alert.is-long { cursor: pointer; }
+.live__alert.is-long:not(.is-open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.live__alert + .live__alert { margin-top: 0.45rem; }
+/* Der kleine Zug fährt von Punkt zu Punkt: der Start voll, das Ziel hohl. */
+.live__ride-rail { margin-left: 4px; margin-right: 4px; }
+.live__ride-rail::before, .live__ride-rail::after {
+  content: ''; position: absolute; z-index: 1; top: 50%; width: 12px; height: 12px; margin-top: -6px; box-sizing: border-box; border-radius: 50%;
+}
+.live__ride-rail::before { left: -4px; background: var(--accent); }
+.live__ride-rail::after { right: -4px; background: var(--surface); border: 3px solid var(--text-dim); }
+.live__ride-train { z-index: 2; }
