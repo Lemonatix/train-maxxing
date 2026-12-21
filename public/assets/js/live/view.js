@@ -546,11 +546,10 @@ export const viewMethods = {
           }
         }
       }
-      // An Zwischenhalten die Ankunft nur bei längerem Halt (ab 3 min) -
-      // sonst sagt die Abfahrt dasselbe, und die Liste bleibt knapp wie im
-      // Entwurf. Am Ausstieg immer.
-      const halt = Date.parse(s.departure || '') - Date.parse(s.arrival || '');
-      if (i > 0 && (i === slice.length - 1 || !(halt < 180_000))) zeile('an', s.arrival, s.arrivalReal);
+      // An jedem Halt Ankunft und Abfahrt, beide beschriftet - vorher fehlte
+      // die Ankunft bei kurzen Halten, und mit Verspätung standen die Zeiten
+      // je Halt anders untereinander.
+      if (i > 0) zeile('an', s.arrival, s.arrivalReal);
       if (i < slice.length - 1 || slice.length === 1) zeile('ab', s.departure, s.departureReal);
       if (!zeiten.childElementCount) zeiten.append(el('span', 'live__stop-time', '--:--'));
       li.append(zeiten);
