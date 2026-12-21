@@ -13,7 +13,7 @@ import { tripAlerts } from './live/alerts.js';
 import { LiveTracker, GRUND_RE } from './live.js';
 import { trainLabel, RouteMap } from './map.js';
 import { journeyToIcs, icsFileName, downloadIcs } from './ics.js';
-import { renderJourneyCard } from './render.js';
+import { gleisWort, renderJourneyCard } from './render.js';
 import { typeOf } from './data/trains.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
@@ -399,7 +399,7 @@ export function initTrips(root, actions) {
     const erster = j.legs.find((l) => l.mode !== 'walk') || j.legs[0];
     const ab = Date.parse(erster?.departureReal || erster?.departure || t.journey.departure);
     const plan = Date.parse(erster?.departure || t.journey.departure);
-    const delay = Number.isFinite(ab) && Number.isFinite(plan) ? Math.round((ab - plan) / 60000) : 0;
+    const delay = Number.isFinite(ab) && Number.isFinite(plan) ? Math.floor(ab / 60000) - Math.floor(plan / 60000) : 0;
     const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     const min = Math.round((ab - jetzt) / 60000);
     const bis = min <= 0 ? 'fährt jetzt' : min < 60 ? `in ${min} min`
@@ -440,7 +440,7 @@ export function initTrips(root, actions) {
 
     const info = [];
     const gl = erster?.from?.platformReal || erster?.from?.platform;
-    if (gl) info.push(erster?.from?.platformReal ? `Gleis ${gl} (statt ${erster.from.platform})` : `Gleis ${gl}`);
+    if (gl) info.push(erster?.from?.platformReal ? `${gleisWort(erster, true)} ${gl} (statt ${erster.from.platform})` : `${gleisWort(erster, true)} ${gl}`);
     const umstiege = j.legs.filter((l) => l.mode !== 'walk').length - 1;
     info.push(umstiege <= 0 ? 'direkt' : `${umstiege} Umstieg${umstiege === 1 ? '' : 'e'}`);
     box.append(el('p', 'trips__next-info', info.join(' · ')));
