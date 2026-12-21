@@ -2479,7 +2479,7 @@ details.live__msg .live__msg-text {
 }
 
 .live__msgs > summary::-webkit-details-marker { display: none; }
-.live__msgs > summary::before { content: '▸ '; }
+.live__msgs > summary::before { content: '› '; }
 .live__msgs[open] > summary::before { content: '▾ '; }
 .live__msgs > summary:hover { color: var(--accent); }
 .live__risk-text { font-size: 0.8rem; color: var(--text-dim); }
@@ -3549,7 +3549,7 @@ details.live__msg .live__msg-text {
 .xfer__outages-title { margin: 0; font-weight: 600; color: var(--rose); cursor: pointer; list-style: none; }
 .xfer__outages-title::-webkit-details-marker { display: none; }
 .xfer__outages-title::before {
-  content: '▸';
+  content: '›';
   display: inline-block;
   width: 1.1em;
   transition: transform var(--close-ms, 340ms) var(--ease-expand);
@@ -3982,7 +3982,7 @@ details.live__msg .live__msg-text {
    während die Höhe noch weich aufging - das sah aus wie ein Zucken. Jetzt
    dreht sich das Dreieck im Takt der Höhe, wie bei den Verbindungsdetails. */
 .leg__stops-sum::before {
-  content: '▸';
+  content: '›';
   display: inline-block;
   width: 1.1em;
   transition: transform var(--close-ms, 340ms) var(--ease-expand);
@@ -4414,7 +4414,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
 }
 .mvg-ticker__summary::-webkit-details-marker { display: none; }
 .mvg-ticker__summary::before {
-  content: "▸";
+  content: "›";
   display: inline-block;
   transition: transform 120ms ease;
   color: var(--text-dim);
@@ -4549,7 +4549,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
 
 /* Dasselbe Dreieck wie an den Ländergruppen — hier eine Ebene tiefer. */
 .works__summary::before {
-  content: '▸';
+  content: '›';
   position: absolute;
   left: 0;
   color: var(--text-dim);
@@ -4605,7 +4605,7 @@ dialog.info[open] { display: flex; flex-direction: column; }
 
 .works__land-summary::-webkit-details-marker { display: none; }
 .works__land-summary::before {
-  content: "▸";
+  content: "›";
   display: inline-block;
   transition: transform 120ms ease;
 }
@@ -5771,7 +5771,7 @@ details.is-opening[open] > :not(summary) {
 :is(.journey__details, details.section) > summary { list-style: none; }
 :is(.journey__details, details.section) > summary::-webkit-details-marker { display: none; }
 :is(.journey__details, details.section) > summary::before {
-  content: '▸';
+  content: '›';
   display: inline-block;
   width: 1.1em;
   transition: transform var(--close-ms) var(--ease-expand);
