@@ -9,6 +9,8 @@
  * Kalender bzw. Uhr - und bleibt die eine Stelle, an der der Wert steht.
  */
 
+import { auswahl } from './auswahl.js';
+
 const zwei = (n) => String(n).padStart(2, '0');
 
 /** Gibt es diesen Tag? -> "2026-12-21" oder null (31.2. gibt es nicht). */
@@ -74,29 +76,25 @@ function beiWert(feld, tun) {
   feld.addEventListener('change', tun);
 }
 
-let messer = null;
 /**
- * Breite eines Textes in der Schrift des Feldes, in Pixeln. Mit einem echten
- * Element, nicht mit einer Leinwand: Die kennt die gleich breiten Ziffern
- * (tabular-nums) nicht, und in Firefox fehlte dem Datum die letzte Stelle.
+ * Misst die Breite des längsten von mehreren Texten in der Schrift des Feldes,
+ * in Pixeln. `neu` läuft, sobald sich die Breite ändert - auch wenn die Schrift
+ * erst später geladen ist: Je nach Zeitpunkt fehlte dem Datum sonst die letzte
+ * Stelle. Mit einem echten Element, nicht mit einer Leinwand: Die kennt
+ * die gleich breiten Ziffern (tabular-nums) nicht.
  */
-function breite(feld, text) {
-  if (!messer) {
-    messer = document.createElement('span');
-    messer.setAttribute('aria-hidden', 'true');
-    messer.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none;';
-    document.body.append(messer);
-  }
-  const cs = getComputedStyle(feld);
-  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontVariantNumeric', 'letterSpacing']) messer.style[k] = cs[k];
-  messer.textContent = text;
-  return messer.getBoundingClientRect().width;
-}
-
-/** Jetzt, und noch einmal, sobald die Schrift geladen ist. */
-function beiSchrift(tun) {
-  document.fonts?.ready.then(tun);
-  document.fonts?.addEventListener?.('loadingdone', tun);
+function breitenmesser(feld, neu) {
+  const messer = document.createElement('span');
+  messer.setAttribute('aria-hidden', 'true');
+  messer.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none;';
+  document.body.append(messer);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => neu()).observe(messer);
+  return (...texte) => {
+    const cs = getComputedStyle(feld);
+    for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontVariantNumeric', 'letterSpacing']) messer.style[k] = cs[k];
+    messer.textContent = texte.join('\n');
+    return messer.getBoundingClientRect().width;
+  };
 }
 
 /**
@@ -114,8 +112,9 @@ export function tippbar(art, feld, text) {
 
   // Das Feld genau so breit wie sein Text - am PC war das Datum sonst
   // abgeschnitten, oder vor dem Symbol klaffte eine Lücke.
+  const miss = breitenmesser(text, () => messen());
   const messen = () => {
-    const w = Math.max(breite(text, lang(feld.value) || (datum ? 'Mo., 00.00.00' : '00:00')), breite(text, kurz(feld.value)));
+    const w = miss(lang(feld.value) || (datum ? 'Mo., 00.00.00' : '00:00'), kurz(feld.value));
     if (w > 0) text.style.width = `${Math.ceil(w) + 3}px`;
   };
   const zeige = () => { if (!tippt) text.value = lang(feld.value); messen(); };
@@ -125,7 +124,15 @@ export function tippbar(art, feld, text) {
     feld.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
-  beiWert(feld, zeige);
+  // Am PC: Kalender bzw. Uhr unter dem Feld, siehe auswahl.js.
+  const fenster = auswahl(art, text, {
+    wert: () => feld.value,
+    waehle: (v) => {
+      setze(v);
+      if (tippt) { text.value = kurz(feld.value); text.select(); }
+    },
+  });
+  beiWert(feld, () => { zeige(); fenster.zeige(); });
   text.addEventListener('focus', () => {
     tippt = true;
     text.value = kurz(feld.value);
@@ -152,10 +159,6 @@ export function tippbar(art, feld, text) {
       text.select();
     }
   });
-  // Am PC öffnet ein Klick aufs Symbol die Auswahl; am Handy tut es der
-  // Browser von selbst.
-  feld.addEventListener('click', () => { try { feld.showPicker?.(); } catch { /* nicht erlaubt */ } });
-  beiSchrift(messen);
   zeige();
 }
 
@@ -166,6 +169,7 @@ export function tippbar(art, feld, text) {
  */
 export function passeNamenEin(feld) {
   if (!feld) return;
+  const miss = breitenmesser(feld, () => tun());
   const tun = () => {
     const voll = feld.value.trim() !== '';
     feld.closest('.field')?.classList.toggle('is-filled', voll);
@@ -174,13 +178,12 @@ export function passeNamenEin(feld) {
     const cs = getComputedStyle(feld);
     const platz = feld.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
     const px = parseFloat(cs.fontSize);
-    const w = breite(feld, feld.value);
+    const w = miss(feld.value);
     if (w > platz && platz > 0) feld.style.fontSize = `${Math.max(11, Math.floor((px * platz / w) * 10) / 10)}px`;
   };
   beiWert(feld, tun);
   feld.addEventListener('focus', tun);
   feld.addEventListener('blur', tun);
   if (typeof ResizeObserver === 'function') new ResizeObserver(tun).observe(feld);
-  beiSchrift(tun);
   tun();
 }
