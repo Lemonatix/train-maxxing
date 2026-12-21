@@ -7,7 +7,7 @@
 import { api } from '../api.js';
 import { typeOf } from '../data/trains.js';
 import { affectsWindow } from '../mvgTicker.js';
-import { MVG_FALLBACK_MIN } from './util.js';
+import { MVG_FALLBACK_MIN, minutenSpaet } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
@@ -688,7 +688,7 @@ export const sourcesStatics = {
     for (const [plan, real] of [[aus?.arrival, aus?.arrivalReal], [ein?.departure, ein?.departureReal]]) {
       const p = Date.parse(plan || '');
       const r = Date.parse(real || '');
-      if (Number.isFinite(p) && Number.isFinite(r)) return Math.round((r - p) / 60000);
+      if (Number.isFinite(p) && Number.isFinite(r)) return minutenSpaet(p, r);
     }
     return entry.data ? (entry.data.delay ?? 0) : LiveTracker.delayOf(entry);
   },
@@ -765,7 +765,7 @@ export const sourcesStatics = {
     for (const [plan, real] of pairs) {
       const p = Date.parse(plan || '');
       const r = Date.parse(real || '');
-      if (Number.isFinite(p) && Number.isFinite(r)) return Math.round((r - p) / 60000);
+      if (Number.isFinite(p) && Number.isFinite(r)) return minutenSpaet(p, r);
     }
     return Number.isFinite(entry.data?.delay) ? entry.data.delay : 0;
   },
