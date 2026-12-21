@@ -163,6 +163,13 @@ export const fmtTime = (iso) => {
     : d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
 };
 
+/**
+ * Verspätung in Minuten, so wie die Uhrzeiten DASTEHEN: 7:59:00 geplant und
+ * 7:59:40 erwartet sind beide "7:59", also 0. Gerundet kam +1 heraus, und
+ * daneben stand 7:59 durchgestrichen neben 7:59.
+ */
+export const minutenSpaet = (plan, real) => Math.floor(real / 60_000) - Math.floor(plan / 60_000);
+
 /** Entfernung zweier Punkte in Metern. */
 export function distance(aLat, aLon, bLat, bLon) {
   const R = 6371000;
