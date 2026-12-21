@@ -24,7 +24,9 @@ export const WALK_ARROW_PX = 46;
  * mit und weiss, wo man steht. Liegen die beiden Gleise weiter auseinander,
  * bestimmen sie den Ausschnitt weiterhin selbst.
  */
-export const MIN_STATION_SPAN_M = 50;
+export const MIN_STATION_SPAN_M = 40;
+/** Im Lageplan näher als die feinste Kachelstufe (19) - die Kacheln werden dann vergrößert. */
+export const STATION_MAX_ZOOM = 21;
 
 /**
  * Kachelquelle: OpenStreetMap, direkt.
