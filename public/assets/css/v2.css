@@ -1129,3 +1129,9 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop.has-board::after { top: calc(0.15em + 1.4rem + 0.8em - 5px); }
 .live__stop.has-board:first-child::after, .live__stop.has-board:last-child::after { top: calc(0.15em + 1.4rem + 0.8em - 7px); }
 .live__stop.has-board:first-child::before { top: calc(0.15em + 1.4rem + 0.8em); }
+
+/* ---------- 45. Störungen und Baustellen erst nach den Verbindungen ------ */
+/* Solange die Suche läuft (Platzhalter-Karten), stehen sie nicht zwischen
+   Formular und Ergebnissen - sonst erscheinen sie oben und springen nach
+   unten, sobald die Verbindungen da sind. */
+#view-search:has(.journey--skeleton) > :is(#mvg-ticker, #works) { display: none; }
