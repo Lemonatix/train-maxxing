@@ -209,7 +209,7 @@ export async function useMyLocation({ suchen = true, leise = false } = {}) {
     melde('Der Standort geht nur über HTTPS und in einem Browser mit Standortfreigabe.', 'status status--error');
     return;
   }
-  const label = btn.textContent;
+  const label = [...btn.childNodes];
   btn.disabled = true;
   btn.textContent = '◎ suche …';
   try {
@@ -236,7 +236,7 @@ export async function useMyLocation({ suchen = true, leise = false } = {}) {
     melde(geoErrorText(err?.code ? err : { code: 2 }), 'status status--error');
   } finally {
     btn.disabled = false;
-    btn.textContent = label;
+    btn.replaceChildren(...label);
   }
 }
 
