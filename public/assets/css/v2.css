@@ -384,6 +384,7 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 /* ---------- 13. Desktop: Liste links, Karte rechts ---------------------- */
 
 .side-map:empty { display: none; }
+@media (max-width: 1179px) { #side-map { display: none; } }
 @media (min-width: 1180px) {
   .wrap { max-width: 1440px; }
   #view-search:not([hidden]) {
@@ -786,11 +787,11 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 #search-form .when__mode:has(> input:checked) .when__an { background: var(--accent); color: var(--accent-text); }
 #search-form .when__mode:not(:has(> input:checked)) .when__ab { color: var(--text-dim); }
 #search-form .when__mode:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-#search-form .when__now {
+:is(#search-form, #board-form) .when__now {
   width: auto; min-height: 50px; height: 50px; padding: 0 0.95rem; border-radius: 16px;
   border-color: transparent; background: var(--field-bg); color: var(--text); font-weight: 600;
 }
-#search-form .when__now:hover { background: var(--field-bg-hover); }
+:is(#search-form, #board-form) .when__now:hover { background: var(--field-bg-hover); }
 
 /* ---------- 30. Verbindungskarte: Kopf wie im Entwurf ------------------ */
 
@@ -1225,3 +1226,43 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__ride-rail::before { left: -4px; background: var(--accent); }
 .live__ride-rail::after { right: -4px; background: var(--surface); border: 3px solid var(--text-dim); }
 .live__ride-train { z-index: 2; }
+
+/* ---------- 51. Kalender und Uhr am PC (auswahl.js) -------------------- */
+:is(#search-form, #board-form) .row--when { position: relative; }
+@media (hover: hover) and (pointer: fine) {
+  /* Am PC öffnet unser Fenster, nicht das des Browsers. */
+  :is(#search-form, #board-form) .when__pick > input { pointer-events: none; }
+}
+.pick {
+  position: absolute; z-index: 70; top: calc(100% + 6px); left: 0; padding: 0.75rem; border-radius: 20px;
+  background: var(--surface-solid); box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-lg);
+  animation: pick-auf 160ms var(--ease-out);
+}
+@keyframes pick-auf { from { opacity: 0; transform: translateY(-6px); } }
+.pick button { border: 0; background: none; color: var(--text); font-family: var(--font-main); cursor: pointer; font-variant-numeric: tabular-nums; }
+.pick--date { width: 292px; }
+.pick--time { width: 172px; }
+.pick__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
+.pick__title { font-size: 0.95rem; font-weight: 650; }
+.pick .pick__nav { width: 34px; height: 34px; border-radius: 50%; font-size: 1.25rem; line-height: 1; color: var(--text-dim); }
+.pick__days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; justify-items: center; }
+.pick__wd { padding: 0.2rem 0; font-size: 0.72rem; color: var(--text-muted); text-align: center; }
+.pick .pick__day { width: 36px; height: 36px; border-radius: 50%; font-size: 0.88rem; }
+.pick .pick__day.is-past, .pick .pick__day.is-other { color: var(--text-muted); }
+.pick .pick__day.is-other { opacity: 0.55; }
+.pick .pick__day.is-today { box-shadow: inset 0 0 0 1.5px var(--border-strong); font-weight: 700; }
+.pick button:hover { background: var(--surface-raise); }
+.pick button.is-on { background: var(--accent); color: var(--accent-text); font-weight: 700; opacity: 1; }
+.pick__foot { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
+.pick .pick__quick { flex: 1; height: 34px; border-radius: 999px; background: var(--surface-raise); font-size: 0.82rem; font-weight: 600; }
+.pick__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.pick__col { position: relative; height: 216px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; gap: 2px; }
+.pick .pick__num { height: 34px; border-radius: 10px; font-size: 0.95rem; }
+
+/* ---------- 52. Standort-Symbol, Sterne immer da ---------------------- */
+.ico-ort { width: 1.25em; height: 1.25em; vertical-align: -0.28em; }
+.map__btn .ico-ort { width: 19px; height: 19px; vertical-align: 0; }
+#search-form .here-btn .ico-ort { width: 18px; height: 18px; vertical-align: -5px; }
+#search-form .fav-star.is-empty { opacity: 0.5; }
+#search-form .row--stations .field:not(.is-filled) input { padding-right: 166px; }
+#search-form .row--stations .field:not(.is-filled):nth-of-type(2) input { padding-right: 90px; }
