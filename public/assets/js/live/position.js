@@ -83,6 +83,26 @@ export const positionMethods = {
   },
 
   /**
+   * Wo der Punkt steht, wenn gerade kein Zug fährt: am Abfahrtsbahnhof des
+   * nächsten Zuges (vor der Fahrt, beim Umstieg), sonst am Ziel.
+   */
+  waitingPosition(now = Date.now()) {
+    const ort = (p, s) => (Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? [p.lat, p.lon]
+      : Number.isFinite(s?.lat) && Number.isFinite(s?.lon) ? [s.lat, s.lon] : null);
+    const naechster = this.legs.find((e) => Date.parse(e.leg.departureReal || e.leg.departure || '') > now);
+    if (naechster) {
+      const s0 = (naechster.data?.stops || naechster.leg.stops || []).find((s) => s.lat != null);
+      const p = ort(naechster.leg.from, s0);
+      if (p) return { lat: p[0], lon: p[1], label: trainLabel(naechster.leg), estimated: true, waiting: true };
+    }
+    const letzter = this.legs[this.legs.length - 1];
+    if (!letzter) return null;
+    const st = [...(letzter.data?.stops || letzter.leg.stops || [])].reverse().find((s) => s.lat != null);
+    const p = ort(letzter.leg.to, st);
+    return p ? { lat: p[0], lon: p[1], label: trainLabel(letzter.leg), estimated: true, waiting: true } : null;
+  },
+
+  /**
    * Wo ist der Zug gerade?
    *
    * Zwei Wege, in dieser Reihenfolge:
@@ -104,7 +124,10 @@ export const positionMethods = {
     const now = Date.now();
 
     const current = this.currentEntry();
-    if (!current) return null;
+    // KEIN ZUG UNTERWEGS (vor der Abfahrt, beim Umstieg, nach der Ankunft):
+    // der Punkt steht am Bahnhof, an dem es als Nächstes losgeht - oder am
+    // Ziel. Vorher fehlte er dann ganz.
+    if (!current) return this.waitingPosition(now);
 
     const label = trainLabel(current.leg);
 
@@ -190,6 +213,19 @@ export const positionMethods = {
       // der Punkt sichtbar neben der Linie, auf der er fahren sollte.
       const [lat, lon] = snapToLine(guess, line) || guess;
       return { lat, lon, label, estimated: true };
+    }
+
+    // AM BAHNSTEIG: zwischen Ankunft und Abfahrt eines Halts steht der Zug
+    // dort - vorher fiel diese Zeit durch jedes Fahrt-Stück, und der Punkt
+    // verschwand bei jedem Halt. Ebenso vor der Abfahrt am ersten Halt.
+    for (const [k, st] of stops.entries()) {
+      const an = k === 0 ? -Infinity : timeOf(st, 'arr');
+      const ab = k === stops.length - 1 ? Infinity : timeOf(st, 'dep');
+      if (Number.isFinite(an) || Number.isFinite(ab)) {
+        if ((Number.isFinite(an) ? now >= an : true) && (Number.isFinite(ab) ? now <= ab : true)) {
+          return { lat: st.lat, lon: st.lon, label, estimated: true };
+        }
+      }
     }
 
     // Zwischen dem letzten Halt des Laufs und der tatsächlichen Ankunft:
