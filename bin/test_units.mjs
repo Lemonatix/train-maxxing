@@ -1064,6 +1064,27 @@ console.log('\nWettersymbol');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nDatum und Uhrzeit tippen, Steig beim Bus, angezeigte Minuten');
+{
+  const { parseDatum, parseZeit } = await import('../public/assets/js/app/felder.js');
+  const { gleisWort } = await import('../public/assets/js/render/platform.js');
+  const { minutenSpaet } = await import('../public/assets/js/live/util.js');
+  const heute = new Date(2026, 11, 21, 11);
+  pruefe('Datum: mit und ohne Punkte, ohne Jahr das nächste Mal, Unsinn abgelehnt',
+    ['21.12.26', '21.12.2026', '221226', '2212', '20.12.', '5', '31.2.26', 'abc', ''].map((x) => parseDatum(x, heute)),
+    ['2026-12-21', '2026-12-21', '2026-12-22', '2026-12-22', '2027-12-20', '2027-01-05', null, null, null]);
+  pruefe('Datum: der angezeigte Text mit Wochentag lässt sich wieder lesen', parseDatum('Di., 22.12.26', heute), '2026-12-22');
+  pruefe('Uhrzeit: 8, 830, 0830, 8.30; 24:10 und 8:75 abgelehnt',
+    ['8', '830', '0830', '8.30', '24:10', '8:75'].map(parseZeit), ['08:00', '08:30', '08:30', '08:30', null, null]);
+  pruefe('Bus hält am Steig, Zug am Gleis',
+    [gleisWort({ mode: 'train', category: 'Bus', line: '181' }), gleisWort({ mode: 'train', category: 'ICE', line: 'ICE 618' }), gleisWort(null, true)],
+    ['Steig', 'Gl.', 'Gleis']);
+  const t = (x) => Date.parse(`2026-12-21T${x}+01:00`);
+  pruefe('7:59:00 geplant, 7:59:40 erwartet: 0 min, nicht +1',
+    [minutenSpaet(t('07:59:00'), t('07:59:40')), minutenSpaet(t('07:59:50'), t('08:00:10'))], [0, 1]);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nGleis von U-Bahn und S-Bahn');
 {
   const { platformText } = await import('../public/assets/js/render.js');
