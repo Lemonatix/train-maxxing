@@ -1076,6 +1076,11 @@ console.log('\nDatum und Uhrzeit tippen, Steig beim Bus, angezeigte Minuten');
   pruefe('Datum: der angezeigte Text mit Wochentag lässt sich wieder lesen', parseDatum('Di., 22.12.26', heute), '2026-12-22');
   pruefe('Uhrzeit: 8, 830, 0830, 8.30; 24:10 und 8:75 abgelehnt',
     ['8', '830', '0830', '8.30', '24:10', '8:75'].map(parseZeit), ['08:00', '08:30', '08:30', '08:30', null, null]);
+  const { monatsblatt } = await import('../public/assets/js/app/auswahl.js');
+  const dez = monatsblatt(2026, 11);
+  const feb = monatsblatt(2027, 1);
+  pruefe('Kalenderblatt: ganze Wochen ab Montag (Dezember 2026, Februar 2027 mit genau vier)',
+    [dez[0], dez.at(-1), dez.length, feb[0], feb.length], ['2026-11-30', '2027-01-03', 35, '2027-02-01', 28]);
   pruefe('Bus hält am Steig, Zug am Gleis',
     [gleisWort({ mode: 'train', category: 'Bus', line: '181' }), gleisWort({ mode: 'train', category: 'ICE', line: 'ICE 618' }), gleisWort(null, true)],
     ['Steig', 'Gl.', 'Gleis']);
