@@ -14,6 +14,7 @@ import { places } from '../favorites.js';
 import { trips, tripKey } from '../trips.js';
 import { $, PAGE_SIZE, live, map, state } from './state.js';
 import { showTab } from './tabs.js';
+import { passeNamenEin, tippbar } from './felder.js';
 import { addRouteStubs, hideRoutePreview, previewJourney, routePreview, select, showRoutePreview } from './selection.js';
 import { saveSettings } from './persistence.js';
 import { applyMode, drawTripTabs, showSortBar } from './controls.js';
@@ -50,38 +51,11 @@ export function setupForm() {
     if (state.from && state.to) runSearch();
   });
 
-  // Ein Klick irgendwo aufs Feld öffnet Kalender bzw. Uhr (v2.0: das
-  // kleine Symbol im Feld gibt es nicht mehr).
-  for (const id of ['#date', '#time']) {
-    $(id)?.addEventListener('click', (e) => { try { e.target.showPicker?.(); } catch { /* nicht erlaubt */ } });
-  }
-  // Der sichtbare Text zu Datum und Uhrzeit folgt jedem neuen Wert - auch
-  // denen, die der Code setzt (Jetzt, Tagespreise, geteilte Suche).
-  const zeige = () => {
-    const d = $('#date')?.value;
-    const t = $('#time')?.value;
-    const dt = $('#date-text');
-    const tt = $('#time-text');
-    if (dt) {
-      dt.textContent = d
-        ? new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })
-        : 'Datum';
-    }
-    if (tt) tt.textContent = t || 'Uhrzeit';
-  };
-  const wert = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-  for (const id of ['#date', '#time']) {
-    const f = $(id);
-    if (!f || !wert) continue;
-    Object.defineProperty(f, 'value', {
-      configurable: true,
-      get() { return wert.get.call(this); },
-      set(v) { wert.set.call(this, v); zeige(); },
-    });
-    f.addEventListener('input', zeige);
-    f.addEventListener('change', zeige);
-  }
-  zeige();
+  // Datum und Uhrzeit zum Tippen, lange Ortsnamen eingepasst (felder.js).
+  tippbar('date', $('#date'), $('#date-text'));
+  tippbar('time', $('#time'), $('#time-text'));
+  passeNamenEin($('#from'));
+  passeNamenEin($('#to'));
   $('#date').addEventListener('change', (e) => { state.date = e.target.value; });
   $('#time').addEventListener('change', (e) => { state.time = e.target.value; saveSettings(); });
   $('#arrival').addEventListener('change', (e) => { state.arrival = e.target.checked; saveSettings(); });
