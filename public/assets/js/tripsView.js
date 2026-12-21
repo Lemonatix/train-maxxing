@@ -402,8 +402,6 @@ export function initTrips(root, actions) {
     const delay = Number.isFinite(ab) && Number.isFinite(plan) ? Math.floor(ab / 60000) - Math.floor(plan / 60000) : 0;
     const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     const min = Math.round((ab - jetzt) / 60000);
-    const bis = min <= 0 ? 'fährt jetzt' : min < 60 ? `in ${min} min`
-      : min < 24 * 60 ? `in ${Math.floor(min / 60)} h ${min % 60} min` : dayLabel(t.journey.departure);
     const von = t.from?.name || j.legs[0]?.from?.name || '?';
     const nach = t.to?.name || j.legs[j.legs.length - 1]?.to?.name || '?';
 
@@ -426,15 +424,20 @@ export function initTrips(root, actions) {
 
     const eta = el('div', 'trips__next-main');
     const links = el('div', 'trips__next-col');
-    links.append(el('span', 'trips__next-label', `Abfahrt ${erster?.from?.name || von}`));
-    const zeit = el('span', 'trips__next-time', uhr(ab));
-    if (delay > 0) zeit.append(el('s', 'trips__next-plan', uhr(plan)));
+    // Unterwegs zählt die Ankunft, vorher die Abfahrt.
+    const letzter = [...j.legs].reverse().find((l) => l.mode !== 'walk');
+    const an = Date.parse(letzter?.arrivalReal || letzter?.arrival || t.journey.arrival);
+    const unterwegs = min <= 0 && Number.isFinite(an) && an > jetzt;
+    links.append(el('span', 'trips__next-label', unterwegs ? `Ankunft ${nach}` : `Abfahrt ${erster?.from?.name || von}`));
+    const zeit = el('span', 'trips__next-time', uhr(unterwegs ? an : ab));
+    if (delay > 0 && !unterwegs) zeit.append(el('s', 'trips__next-plan', uhr(plan)));
     links.append(zeit);
     const rechts = el('div', 'trips__next-col trips__next-col--right');
     // Kurz, damit es groß neben die Abfahrt passt: "45 min", "13:30 h".
-    const bald = min > 0 && min < 24 * 60;
-    const noch = !bald ? bis : min < 60 ? `${min} min` : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`;
-    rechts.append(el('span', 'trips__next-label', bald ? 'noch' : ''), el('span', 'trips__next-when', noch));
+    // "noch 14:21 h" vor der Abfahrt las sich, als wäre man schon unterwegs.
+    const dauer = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`);
+    rechts.append(el('span', 'trips__next-label', unterwegs ? 'noch' : min > 0 ? 'Reise startet in' : ''),
+      el('span', 'trips__next-when', unterwegs ? dauer(Math.ceil((an - jetzt) / 60000)) : min > 0 ? dauer(min) : 'fährt jetzt'));
     eta.append(links, rechts);
     box.append(eta);
 
