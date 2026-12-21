@@ -6,6 +6,7 @@
 import { LiveTracker } from './liveTracker.js';
 import { GRUND_RE } from './util.js';
 import { trainLabel } from '../map.js';
+import { gleisWort } from '../render/platform.js';
 
 /**
  * Was ist an einer gemerkten Reise gerade wichtig? Aus den nachgeladenen
@@ -53,8 +54,8 @@ export function tripAlerts(journey, runs) {
     // Gleiswechsel an Ein- und Ausstieg - der am Ausstieg zählt für den Umstieg.
     for (const g of LiveTracker.platformChanges(entry)) {
       out.push({ level: 2, text: g.where === 'ab'
-        ? `${label} in ${g.name}: Gleis ${g.now} statt ${g.planned}`
-        : `${label} kommt in ${g.name} auf Gleis ${g.now} an statt ${g.planned}` });
+        ? `${label} in ${g.name}: ${gleisWort(leg, true)} ${g.now} statt ${g.planned}`
+        : `${label} kommt in ${g.name} ${gleisWort(leg) === 'Steig' ? 'an' : 'auf'} ${gleisWort(leg, true)} ${g.now} an statt ${g.planned}` });
     }
 
     for (const text of meldungen) {
