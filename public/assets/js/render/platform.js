@@ -36,13 +36,26 @@ export function exitSideBadge(ort) {
   return b;
 }
 
+/** Ein Bus? Er hält an einem Steig, nicht an einem Gleis. */
+export function isBus(leg) {
+  return Boolean(leg) && typeOf({ ...leg, mode: 'train' })?.label === 'Bus';
+}
+
+/**
+ * "Gl." - oder "Steig" beim Bus: Der 181 kam in Studentenstadt "auf Gl. 5"
+ * an, gemeint ist der Bussteig 5. Ausgeschrieben: "Gleis" / "Steig".
+ */
+export function gleisWort(leg, lang = false) {
+  return isBus(leg) ? 'Steig' : lang ? 'Gleis' : 'Gl.';
+}
+
 /**
  * "Gl. 15" als Kästchen: "Gl." links, die Nummer rechts - mit gleicher
  * Mindestbreite (CSS) stehen so "Gl." UND die Endziffern untereinander,
  * die 2 von "Gl. 2" unter der 5 von "Gl. 15".
  */
-export function platformLabel(className, nr) {
-  const n = el('span', className, 'Gl. ');
+export function platformLabel(className, nr, leg = null) {
+  const n = el('span', className, `${gleisWort(leg)} `);
   n.append(el('span', 'gl__nr', gleisNr(nr)));
   return n;
 }
@@ -50,10 +63,10 @@ export function platformLabel(className, nr) {
 export function platformPill(leg, ort) {
   // Gleiswechsel laut Echtzeit: das neue Gleis, hervorgehoben, das alte im Tooltip.
   const neu = ort.platformReal && String(ort.platformReal) !== String(ort.platform || '') ? ort.platformReal : null;
-  const pill = platformLabel('leg__platform', platformText(leg, neu || ort.platform, ort));
+  const pill = platformLabel('leg__platform', platformText(leg, neu || ort.platform, ort), leg);
   if (neu) {
     pill.classList.add('is-changed');
-    pill.title = ort.platform ? `Gleiswechsel: jetzt Gleis ${neu} statt ${ort.platform}` : `Gleis ${neu} laut Echtzeit`;
+    pill.title = ort.platform ? `${gleisWort(leg, true)}wechsel: jetzt ${gleisWort(leg, true)} ${neu} statt ${ort.platform}` : `${gleisWort(leg, true)} ${neu} laut Echtzeit`;
   } else if (ort.platformSource === 'archiv') {
     pill.classList.add('is-planned');
     pill.title = 'Gleis laut Fahrplan der letzten Tage - die Auskunft nennt gerade keines. Vor Ort prüfen.';
@@ -118,7 +131,7 @@ export function stationsLine(j) {
     s.append(el('span', 'journey__station-dir', richtung));
     s.append(document.createTextNode(` ${ort?.name || '?'}`));
     if (zeigeZeit && zeit) s.append(el('span', 'journey__station-time', ` ${formatTime(zeit)}`));
-    if (gleis) s.append(el('span', 'journey__platform', `Gl. ${platformText(leg, gleis, ort)}`));
+    if (gleis) s.append(el('span', 'journey__platform', `${gleisWort(leg)} ${platformText(leg, gleis, ort)}`));
     return s;
   };
   const anders = (x, y) => Boolean(x && y) && formatTime(x) !== formatTime(y);
