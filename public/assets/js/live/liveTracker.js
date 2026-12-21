@@ -5,7 +5,7 @@
  * was mehrere Teile brauchen, wird importiert.
  */
 import { legGeometryFromRun, RouteMap } from '../map.js';
-import { REFRESH_MS, STALE_AFTER_ARRIVAL_MS, el, messageBox, nativePush, readNotifyPref } from './util.js';
+import { REFRESH_MS, REFRESH_NAH_AB_MS, REFRESH_NAH_MS, STALE_AFTER_ARRIVAL_MS, el, messageBox, nativePush, readNotifyPref } from './util.js';
 import { notifyMethods, notifyStatics } from './notify.js';
 import { sourcesMethods, sourcesStatics } from './sources.js';
 import { journeyStateMethods, journeyStateStatics } from './journeyState.js';
@@ -163,7 +163,17 @@ export class LiveTracker {
 
   startTimer() {
     this.stopTimer();
-    this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+    this.gefragtAm = Date.now();
+    this.timer = setInterval(() => {
+      // Etwas Luft, damit ein leicht zu früher Takt nicht ausfällt.
+      if (Date.now() - this.gefragtAm >= this.takt() - 500) this.refresh();
+    }, 5000);
+  }
+
+  /** Wie oft gefragt wird: ab 45 min vor der Abfahrt alle 15 s, vorher alle 30 s. */
+  takt() {
+    const ab = Date.parse(this.legs[0]?.leg?.departureReal || this.legs[0]?.leg?.departure || '');
+    return Number.isFinite(ab) && ab - Date.now() > REFRESH_NAH_AB_MS ? REFRESH_MS : REFRESH_NAH_MS;
   }
 
   stopTimer() {
@@ -185,6 +195,7 @@ export class LiveTracker {
     if (!this.journey || this.loading) return;
     // Angekommen und eine Viertelstunde vorbei: die Verfolgung hat sich erledigt.
     if (this.isOver()) { this.stop(); return; }
+    this.gefragtAm = Date.now();
     this.checkPushTakt();
 
     this.loading = true;
