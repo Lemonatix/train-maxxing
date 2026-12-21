@@ -7,6 +7,9 @@
 
 
 export const REFRESH_MS = 30_000;
+/** Unterwegs und kurz vor der Abfahrt öfter: da ändern sich Gleis und Verspätung. */
+export const REFRESH_NAH_MS = 15_000;
+export const REFRESH_NAH_AB_MS = 45 * 60_000;
 
 /**
  * Ab wie vielen Minuten Restumsteigezeit wir Entwarnung geben.
