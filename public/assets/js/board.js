@@ -13,11 +13,12 @@
  * "jetzt" zeigt.
  */
 
+import { passeNamenEin, tippbar } from './app/felder.js';
 import { api } from './api.js';
 import { setupAutocomplete, renderFavoriteChips, isStation } from './autocomplete.js';
 import { places } from './favorites.js';
 import { trainLabel } from './map.js';
-import { gleisNr, modeOf } from './render.js';
+import { gleisNr, gleisWort, modeOf } from './render.js';
 import { typeOf } from './data/trains.js';
 
 const BOARD_KEY = 'train-maxxing:board';
@@ -161,6 +162,8 @@ export function initBoard(root) {
   }
 
   const timeInput = $('#board-time');
+  tippbar('time', timeInput, $('#board-time-text'));
+  passeNamenEin(input);
   const setNow = () => {
     s.time = null;
     timeInput.value = localTime(new Date());
@@ -339,7 +342,7 @@ export function initBoard(root) {
     main.append(richtung);
 
     if (e.platform) {
-      const g = el('span', 'dep__plat' + (e.platformChanged ? ' is-changed' : ''), `Gl. ${gleisNr(e.platform)}`);
+      const g = el('span', 'dep__plat' + (e.platformChanged ? ' is-changed' : ''), `${gleisWort(e)} ${gleisNr(e.platform)}`);
       if (e.platformChanged) g.title = 'Gleiswechsel';
       main.append(g);
     }
@@ -419,7 +422,7 @@ export function initBoard(root) {
       li.append(el('span', 'dep__stop-time', p));
       if (r && r !== p) li.append(el('span', 'dep__stop-real', r));
       li.append(el('span', 'dep__stop-name', x.name));
-      if (x.platform) li.append(el('span', 'dep__stop-plat', `Gl. ${gleisNr(x.platform)}`));
+      if (x.platform) li.append(el('span', 'dep__stop-plat', `${gleisWort(e)} ${gleisNr(x.platform)}`));
       ol.append(li);
     }
     const frag = document.createDocumentFragment();
