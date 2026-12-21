@@ -146,8 +146,8 @@
           <!-- Vom eigenen Standort los: der Fahrplan rechnet den Fußweg zur
                nächsten Haltestelle selbst. Siehe useMyLocation() in app.js. -->
           <button type="button" id="from-here" class="here-btn" title="Vom aktuellen Standort aus suchen"
-                  aria-label="Vom aktuellen Standort aus suchen">◎<span class="here-btn__t"> Standort</span></button>
-          <button type="button" id="from-star" class="fav-star" hidden>☆</button>
+                  aria-label="Vom aktuellen Standort aus suchen"><svg class="ico-ort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 1.8v3.2M12 19v3.2M1.8 12H5M19 12h3.2"/></svg><span class="here-btn__t"> Standort</span></button>
+          <button type="button" id="from-star" class="fav-star">☆</button>
         </div>
         <input type="text" id="from" autocomplete="off" placeholder="z.B. Zürich HB"
                role="combobox" aria-expanded="false" aria-controls="from-list" aria-autocomplete="list">
@@ -159,7 +159,7 @@
       <div class="field field--grow">
         <div class="field__head">
           <label for="to">Nach</label>
-          <button type="button" id="to-star" class="fav-star" hidden>☆</button>
+          <button type="button" id="to-star" class="fav-star">☆</button>
         </div>
         <input type="text" id="to" autocomplete="off" placeholder="z.B. Wien Hbf"
                role="combobox" aria-expanded="false" aria-controls="to-list" aria-autocomplete="list">
@@ -504,7 +504,7 @@
       <div class="field">
         <div class="field__head">
           <label for="board-station">Bahnhof oder Haltestelle</label>
-          <button type="button" id="board-star" class="fav-star" hidden>☆</button>
+          <button type="button" id="board-star" class="fav-star">☆</button>
         </div>
         <input type="text" id="board-station" placeholder="z.B. München Hbf"
                role="combobox" aria-expanded="false" aria-controls="board-list" aria-autocomplete="list">
