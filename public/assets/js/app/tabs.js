@@ -55,6 +55,10 @@ export function setupTabs() {
     livePanelPlatz = document.createComment('live-panel');
     views.trips.before(livePanelPlatz);
     livePanelPlatz.after(panel);
+    // Gleich beim Start: Ohne Tab in der Adresse ruft niemand show(), und
+    // eine wiederhergestellte Verfolgung stand nach dem Neuladen unter den
+    // Verbindungen.
+    panel.classList.add('is-elsewhere');
   }
 
   // Die gleitende Linie unter dem aktiven Tab - siehe .tabs__indicator.
