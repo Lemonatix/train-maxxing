@@ -1135,3 +1135,29 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
    Formular und Ergebnissen - sonst erscheinen sie oben und springen nach
    unten, sobald die Verbindungen da sind. */
 #view-search:has(.journey--skeleton) > :is(#mvg-ticker, #works) { display: none; }
+
+/* ---------- 46. Ortsnamen auf der Karte: lesbar, ohne Überlappung ------- */
+/* Inter statt der schmalen Mono-Schrift und dazu der dunkle Rand: bei 9 px
+   liefen die Ränder benachbarter Buchstaben ineinander. Etwas mehr Luft,
+   ein schmalerer, runder Rand. */
+.map__label { letter-spacing: 0.02em; stroke-width: 2.5px; stroke-linejoin: round; font-weight: 500; }
+.map__label.is-major { font-weight: 600; }
+@media (max-width: 640px) {
+  .map__label { font-size: 10px; stroke-width: 2.25px; }
+}
+
+/* ---------- 47. Live-Halte: an/ab an jedem Halt, Plan und Ist nebeneinander */
+/* Jede Zeit eine Zeile: „an 03:49 03:53“ - Plan klein durchgestrichen, Ist
+   kräftig daneben. So ist jeder Halt gleich gebaut, mit und ohne Verspätung. */
+.live__stop-times { width: 7.4em; }
+.live__stop-tline { flex-wrap: nowrap; align-items: baseline; column-gap: 0.3em; white-space: nowrap; }
+.live__stop-kind, .live__stop-times:has(> .live__stop-tline ~ .live__stop-tline) .live__stop-kind {
+  display: inline-block; width: 1.4em; flex: none; font-size: 0.68rem; color: var(--text-muted);
+}
+.live__stop-real, .live__stop-times:has(> .live__stop-tline ~ .live__stop-tline) .live__stop-real { flex-basis: auto; padding-left: 0; }
+.live__stop::before { left: calc(7.4em + 0.45rem + 8px); }
+.live__stop::after { left: calc(7.4em + 0.45rem + 9.5px - 5px); }
+.live__stop:first-child::after, .live__stop:last-child::after { left: calc(7.4em + 0.45rem + 9.5px - 7px); }
+.live__stop.is-past + .live__stop:not(.is-past) > .live__stop-name::before { left: calc(7.4em + 0.45rem + 9.5px - 8px); }
+/* „Einstieg ab“ ebenso in einer Zeile */
+.live__stop-tline--board .live__stop-kind { width: auto; }
