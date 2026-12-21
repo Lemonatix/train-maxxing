@@ -8,6 +8,7 @@ import { notifyLead } from '../settings.js';
 import { api } from '../api.js';
 import { siteUrl } from '../site.js';
 import { trainLabel } from '../map.js';
+import { gleisWort } from '../render/platform.js';
 import { DELAY_STEP_MIN, b64uBytes, fmtTime, nativePermission, nativePush, nativeToken, writeNotifyPref } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 
@@ -122,6 +123,24 @@ ${url.href}`);
       this.push = { on: false, running: false };
       return false;
     }
+  },
+
+  /**
+   * LÄUFT DER SERVER-TAKT INZWISCHEN? Gefragt wurde nur beim Anmelden -
+   * stand er da gerade still, blieb der Satz "nur solange die Seite offen
+   * ist" stehen, obwohl die Hinweise längst kamen (und umgekehrt).
+   * Höchstens alle zwei Minuten, und nur solange die Hinweise an sind.
+   */
+  async checkPushTakt() {
+    if (!this.push?.on || Date.now() - (this.taktGefragt || 0) < 2 * 60_000) return;
+    this.taktGefragt = Date.now();
+    try {
+      const { running } = await api.pushKey();
+      if (this.push?.on && Boolean(running) !== this.push.running) {
+        this.push.running = Boolean(running);
+        this.render();
+      }
+    } catch { /* dann gilt der letzte Stand */ }
   },
 
   /** Beim Server abmelden - die Anmeldung im Browser bleibt für das nächste Mal. */
@@ -248,10 +267,10 @@ ${url.href}`);
         out.push({
           key: `gleis|${i}|${g.where}|${g.name}|${g.now}`,
           level: 1,
-          title: `Gleiswechsel: ${label}`,
+          title: `${gleisWort(entry.leg, true)}wechsel: ${label}`,
           body: g.where === 'ab'
-            ? `In ${g.name} jetzt Gleis ${g.now} statt ${g.planned}.`
-            : `Ankunft in ${g.name} jetzt auf Gleis ${g.now} statt ${g.planned}.`,
+            ? `In ${g.name} jetzt ${gleisWort(entry.leg, true)} ${g.now} statt ${g.planned}.`
+            : `Ankunft in ${g.name} jetzt auf ${gleisWort(entry.leg, true)} ${g.now} statt ${g.planned}.`,
         });
       }
     });
