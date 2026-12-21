@@ -395,7 +395,10 @@ export const gesturesMethods = {
     }
 
 
-    for (const e of this.ranked) pts.push(...pointsOf(e.journey));
+    // Neben der Liste am PC zählt nur die gewählte Route; die übrigen Treffer
+    // liegen blass dahinter und dürfen aus dem Bild ragen.
+    const nur = this.nurGewaehlte ? this.ranked[this.activeIdx] : null;
+    for (const e of nur ? [nur] : this.ranked) pts.push(...pointsOf(e.journey));
     // Ohne Suchergebnisse trotzdem etwas zeigen: die verfolgte Route.
     if (pts.length < 2 && this.tracked) pts.push(...this.tracked.geometry.flat());
     this.fitPoints(pts, this.randFuer(40));
@@ -431,48 +434,19 @@ export const gesturesMethods = {
     }
 
     const { w, h } = this.size();
-    const stufe = this.mode === 'station' ? 0.25 : 0.5;
-    const zoomFuer = (f) => {
-      let z = this.maxZ();
-      while (z > TILES.minZoom) {
-        const dx = Math.abs(lonToX(maxLon, z) - lonToX(minLon, z));
-        const dy = Math.abs(latToY(minLat, z) - latToY(maxLat, z));
-        if (dx <= f.w - 2 * pad && dy <= f.h - 2 * pad) break;
-        z -= stufe;
-      }
-      return z;
-    };
-    // Von den freien Flächen die, in der die Route am größten wird.
-    let beste = null;
-    for (const f of this.freieFlaechen(w, h)) {
-      const z = zoomFuer(f);
-      if (!beste || z > beste.z) beste = { ...f, z };
+    let z = this.maxZ();
+    while (z > TILES.minZoom) {
+      const dx = Math.abs(lonToX(maxLon, z) - lonToX(minLon, z));
+      const dy = Math.abs(latToY(minLat, z) - latToY(maxLat, z));
+      if (dx <= w - 2 * pad && dy <= h - 2 * pad) break;
+      z -= 0.25;
     }
 
-    const { z } = beste;
-    const x = (lonToX(minLon, z) + lonToX(maxLon, z)) / 2 - (beste.x + beste.w / 2 - w / 2);
-    const y = (latToY(minLat, z) + latToY(maxLat, z)) / 2 - (beste.y + beste.h / 2 - h / 2);
     this.zoom = z;
-    this.center = { lat: yToLat(y, z), lon: xToLon(x, z) };
-  },
-
-  /**
-   * Wo auf der Karte ist Platz? Liegt das Fenster mit der Verbindung darüber,
-   * rechts davon oder darunter - Frankfurt lag sonst dahinter, und die halbe
-   * Route war nicht zu sehen. Ist dort kaum Platz, gilt die ganze Karte.
-   */
-  freieFlaechen(w, h) {
-    const ganz = [{ x: 0, y: 0, w, h }];
-    const wahl = ':scope > .side-map__panel';
-    const fenster = this.el.querySelector(wahl) || this.el.closest('.side-map')?.querySelector(wahl);
-    const f = fenster?.getBoundingClientRect();
-    if (!f?.width) return ganz;
-    const k = (this.viewport || this.el).getBoundingClientRect();
-    const rechts = f.right - k.left;
-    const unten = f.bottom - k.top;
-    const frei = [{ x: rechts, y: 0, w: w - rechts, h }, { x: 0, y: unten, w, h: h - unten }]
-      .filter((r) => r.w >= 220 && r.h >= 180);
-    return frei.length ? frei : ganz;
+    this.center = {
+      lat: yToLat((latToY(minLat, z) + latToY(maxLat, z)) / 2, z),
+      lon: (minLon + maxLon) / 2,
+    };
   },
 
   /**
