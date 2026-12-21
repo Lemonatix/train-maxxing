@@ -80,29 +80,37 @@ final class DbDelayArchive
         $alle = [];
         for ($i = $n - 1; $i >= 0; $i--) {
             $tag = date('Y-m-d', strtotime("$heute -$i days"));
-            $alle[$tag] = $this->dayParts($tag);
+            // SOFORT AUF DIESEN EINEN ZUG KÜRZEN. Alle Züge aller 30 Tage
+            // gleichzeitig im Speicher sprengten 128 MB, und die
+            // Pünktlichkeit fehlte dann ganz.
+            foreach ($this->dayParts($tag) as $q => $zuege) {
+                $alle[$tag][$q] = [
+                    count($zuege),
+                    $q === 'at' ? ($zuege[$number] ?? null) : self::lookup($zuege, $category, $number),
+                ];
+            }
+            unset($zuege);
         }
         // Österreich kennt nur Nummern: Kennen DB oder Schweiz den Zug an
         // irgendeinem Tag, ist er nicht der österreichische mit derselben
         // Nummer (RB 5823 der DB gegen REX 5823 der ÖBB).
         $nurNummer = true;
         foreach ($alle as $teile) {
-            if (self::lookup($teile['db'], $category, $number) !== null || self::lookup($teile['ch'], $category, $number) !== null) {
+            if ($teile['db'][1] !== null || $teile['ch'][1] !== null) {
                 $nurNummer = false;
                 break;
             }
         }
         foreach ($alle as $tag => $teile) {
             if (!$nurNummer) {
-                $teile['at'] = [];
+                $teile['at'] = [0, null];
             }
             $wert = null;
             $quelle = null;
-            foreach ($teile as $q => $zuege) {
-                if ($zuege !== []) {
-                    $groesse[$q][$tag] = count($zuege);
+            foreach ($teile as $q => [$anzahl, $w]) {
+                if ($anzahl > 0) {
+                    $groesse[$q][$tag] = $anzahl;
                 }
-                $w = $q === 'at' ? ($zuege[$number] ?? null) : self::lookup($zuege, $category, $number);
                 if ($wert === null && $w !== null) {
                     [$wert, $quelle] = [$w, $q];
                 }
