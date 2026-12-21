@@ -313,7 +313,11 @@ final class PushWatch
         $uhr = static fn(int $t): string => (new DateTimeImmutable('@' . $t))
             ->setTimezone(new DateTimeZone('Europe/Berlin'))->format('H:i');
         $minuten = static fn(int $t): int => max(0, (int) round(($t - $now) / 60));
-        $gl = static fn(?string $p): string => $p !== null && $p !== '' ? ' · Gl. ' . $p : '';
+        // Ein Bus hält an einem Steig, nicht an einem Gleis.
+        $bus = static fn(array $l): bool => preg_match('/^(Bus|SEV)\b/i', (string) ($l['label'] ?? '')) === 1;
+        $wort = static fn(array $l): string => $bus($l) ? 'Steig' : 'Gleis';
+        $gl = static fn(?string $p, array $l): string => $p !== null && $p !== ''
+            ? ($bus($l) ? ' · Steig ' : ' · Gl. ') . $p : '';
         $seite = static fn(array $l): string => ($l['exitSide'] ?? null) !== null ? ' · Ausstieg ' . $l['exitSide'] : '';
         $add = static function (string $key, int $level, string $title, string $body, bool $reminder, bool $change = false) use (&$out): void {
             $out[] = ['key' => $key, 'level' => $level, 'title' => $title, 'body' => $body, 'change' => $change,
@@ -332,7 +336,7 @@ final class PushWatch
             if ($i === 0 && !$l['cancelled'] && $now >= $ab - $vorlauf($leadStart) - $frueh && $now < $ab) {
                 $add('start', 1, 'Abfahrt in ' . $minuten($ab) . ' Min',
                     $l['label'] . ($l['direction'] !== '' ? ' → ' . $l['direction'] : '')
-                    . ' · ' . $uhr($ab) . $gl($plat) . ' · ' . $l['fromName'], true);
+                    . ' · ' . $uhr($ab) . $gl($plat, $l) . ' · ' . $l['fromName'], true);
             }
             if ($now >= $an - $vorlauf($leadAlight) - $frueh && $now < $an + 120 && !$l['cancelled']) {
                 $wann = $minuten($an) > 0 ? 'in ' . $minuten($an) . ' Min' : 'jetzt';
@@ -340,15 +344,15 @@ final class PushWatch
                     $weiter = $legs[$i + 1];
                     $weiterAb = $weiter['depReal'] ?? $weiter['dep'];
                     $zeit = (int) floor(($weiterAb - $an) / 60) - $l['walkAfter'];
-                    $body = 'Ankunft ' . $uhr($an) . $gl($l['arrPlat']) . $seite($l)
+                    $body = 'Ankunft ' . $uhr($an) . $gl($l['arrPlat'], $l) . $seite($l)
                         . ($l['walkAfter'] > 0 ? ' · ' . $l['walkAfter'] . ' Min zu Fuß nach ' . $weiter['fromName'] : '')
                         . ' → ' . $weiter['label'] . ($weiter['direction'] !== '' ? ' nach ' . $weiter['direction'] : '')
-                        . ' um ' . $uhr($weiterAb) . $gl($weiter['plat'] ?? $weiter['platPlanned'])
+                        . ' um ' . $uhr($weiterAb) . $gl($weiter['plat'] ?? $weiter['platPlanned'], $weiter)
                         . ($weiter['cancelled'] ? ' — fällt aus, in der App nach Alternativen schauen'
                             : ' (' . max(0, $zeit) . ' Min zum Umsteigen)');
                     $add('umstieg|' . $i, 1, 'Umstieg ' . $wann . ': ' . $l['toName'], $body, true);
                 } else {
-                    $add('ziel', 1, 'Ankunft ' . $wann . ': ' . $l['toName'], $uhr($an) . $gl($l['arrPlat']) . $seite($l), true);
+                    $add('ziel', 1, 'Ankunft ' . $wann . ': ' . $l['toName'], $uhr($an) . $gl($l['arrPlat'], $l) . $seite($l), true);
                 }
             }
 
@@ -374,15 +378,15 @@ final class PushWatch
                     'Ankunft ' . $l['toName'] . ' jetzt ' . $uhr($an) . '.', false, true);
             }
             if ($now < $ab && $l['plat'] !== null && $l['platPlanned'] !== null && !self::samePlatform($l['plat'], $l['platPlanned'])) {
-                $add('gleis|' . $i . '|' . $l['plat'], 1, 'Gleiswechsel: ' . $l['label'],
-                    'In ' . $l['fromName'] . ' jetzt Gleis ' . $l['plat'] . ' statt ' . $l['platPlanned'] . '.', false);
+                $add('gleis|' . $i . '|' . $l['plat'], 1, $wort($l) . 'wechsel: ' . $l['label'],
+                    'In ' . $l['fromName'] . ' jetzt ' . $wort($l) . ' ' . $l['plat'] . ' statt ' . $l['platPlanned'] . '.', false);
             }
             // Auch am Ausstieg: das neue Ankunftsgleis entscheidet über den
             // Weg zum Anschluss. Vorher meldete nur die Abfahrt.
             $arrPlan = $l['arrPlatPlanned'] ?? null;
             if ($now < $an && $l['arrPlat'] !== null && $arrPlan !== null && !self::samePlatform($l['arrPlat'], $arrPlan)) {
-                $add('gleisan|' . $i . '|' . $l['arrPlat'], 1, 'Gleiswechsel: ' . $l['label'],
-                    'Ankunft in ' . $l['toName'] . ' jetzt auf Gleis ' . $l['arrPlat'] . ' statt ' . $arrPlan . '.', false);
+                $add('gleisan|' . $i . '|' . $l['arrPlat'], 1, $wort($l) . 'wechsel: ' . $l['label'],
+                    'Ankunft in ' . $l['toName'] . ' jetzt auf ' . $wort($l) . ' ' . $l['arrPlat'] . ' statt ' . $arrPlan . '.', false);
             }
             if ($i < $n - 1) {
                 $weiter = $legs[$i + 1];
