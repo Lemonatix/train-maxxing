@@ -10,7 +10,7 @@
 // bisherigen Exporte weiter, damit alle Importe gleich bleiben.
 
 export { renderTripPair, renderJourneyCard, renderResults } from './render/results.js';
-export { exitSideBadge, platformLabel, gleisNr, platformText, isUBahn, stationsLine } from './render/platform.js';
+export { exitSideBadge, platformLabel, gleisNr, gleisWort, isBus, platformText, isUBahn, stationsLine } from './render/platform.js';
 export { wxSymbol, weatherPoints, legWeatherPoints } from './render/weather.js';
 export { swissPart, britishPart, britishFareBody } from './render/fares.js';
 export { taktAuffang } from './render/transfers.js';
