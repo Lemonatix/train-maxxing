@@ -1,0 +1,186 @@
+/**
+ * Eingabefelder (v2.0): Datum und Uhrzeit zum TIPPEN, lange Ortsnamen, die
+ * sich einpassen.
+ *
+ * Vorher war der sichtbare Text zu Datum und Uhrzeit nur eine Anzeige, das
+ * echte Feld lag unsichtbar darüber: Tippen ging am PC blind, am Handy gar
+ * nicht. Jetzt ist der Text selbst das Feld. Das Browserfeld (type=date,
+ * type=time) liegt nur noch über dem kleinen Symbol daneben und öffnet
+ * Kalender bzw. Uhr - und bleibt die eine Stelle, an der der Wert steht.
+ */
+
+const zwei = (n) => String(n).padStart(2, '0');
+
+/** Gibt es diesen Tag? -> "2026-12-21" oder null (31.2. gibt es nicht). */
+function iso(y, m, d) {
+  const t = new Date(y, m - 1, d, 12);
+  return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d ? `${y}-${zwei(m)}-${zwei(d)}` : null;
+}
+
+/**
+ * Getipptes Datum lesen: "21.12.26", "21.12.2026", "21.12.", "211226",
+ * "2112", "21". Ohne Jahr das nächste Mal, dass der Tag kommt; ohne Monat
+ * ebenso.
+ *
+ * @returns {?string} "2026-12-21" oder null
+ */
+export function parseDatum(text, heute = new Date()) {
+  const s = String(text || '').replace(/^\D+/, '').trim();
+  const z = s.replace(/\D/g, '');
+  let teile = s.match(/^(\d{1,2})\D+(\d{1,2})(?:\D+(\d{4}|\d{2}))?\D*$/)?.slice(1);
+  if (!teile && z === s) {
+    if (z.length <= 2) teile = [z];
+    else if (z.length === 4) teile = [z.slice(0, 2), z.slice(2)];
+    else if (z.length === 6 || z.length === 8) teile = [z.slice(0, 2), z.slice(2, 4), z.slice(4)];
+  }
+  if (!teile && /^\d{1,2}\.?$/.test(s)) teile = [z];
+  if (!teile?.[0]) return null;
+  const [d, m, j] = teile.map((x) => (x == null ? null : Number(x)));
+  const [hj, hm] = [heute.getFullYear(), heute.getMonth() + 1];
+  if (m != null && j != null) return iso(j < 100 ? 2000 + j : j, m, d);
+  const ab = `${hj}-${zwei(hm)}-${zwei(heute.getDate())}`;
+  if (m != null) {
+    const t = iso(hj, m, d);
+    return t && t >= ab ? t : iso(hj + 1, m, d);
+  }
+  const t = iso(hj, hm, d);
+  return t && t >= ab ? t : hm === 12 ? iso(hj + 1, 1, d) : iso(hj, hm + 1, d);
+}
+
+/** Getippte Uhrzeit lesen: "8:30", "8.30", "830", "0830", "8" -> "08:30". */
+export function parseZeit(text) {
+  const s = String(text || '').replace(/uhr/i, '').trim();
+  let m = s.match(/^(\d{1,2})\D+(\d{1,2})$/);
+  if (!m && /^\d{1,2}\D?$/.test(s)) m = [s, s.replace(/\D/g, ''), '0'];
+  if (!m && /^\d{3,4}$/.test(s)) m = [s, s.slice(0, -2), s.slice(-2)];
+  if (!m) return null;
+  const [h, min] = [Number(m[1]), Number(m[2])];
+  return h < 24 && min < 60 ? `${zwei(h)}:${zwei(min)}` : null;
+}
+
+const datumLang = (v) => new Date(`${v}T12:00:00`)
+  .toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' });
+const datumKurz = (v) => `${v.slice(8, 10)}.${v.slice(5, 7)}.${v.slice(2, 4)}`;
+
+/** Jede Änderung des Werts mitbekommen - auch die, die der Code setzt. */
+function beiWert(feld, tun) {
+  const wert = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(feld, 'value', {
+    configurable: true,
+    get() { return wert.get.call(this); },
+    set(v) { wert.set.call(this, v); tun(); },
+  });
+  feld.addEventListener('input', tun);
+  feld.addEventListener('change', tun);
+}
+
+let messer = null;
+/**
+ * Breite eines Textes in der Schrift des Feldes, in Pixeln. Mit einem echten
+ * Element, nicht mit einer Leinwand: Die kennt die gleich breiten Ziffern
+ * (tabular-nums) nicht, und in Firefox fehlte dem Datum die letzte Stelle.
+ */
+function breite(feld, text) {
+  if (!messer) {
+    messer = document.createElement('span');
+    messer.setAttribute('aria-hidden', 'true');
+    messer.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none;';
+    document.body.append(messer);
+  }
+  const cs = getComputedStyle(feld);
+  for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontVariantNumeric', 'letterSpacing']) messer.style[k] = cs[k];
+  messer.textContent = text;
+  return messer.getBoundingClientRect().width;
+}
+
+/** Jetzt, und noch einmal, sobald die Schrift geladen ist. */
+function beiSchrift(tun) {
+  document.fonts?.ready.then(tun);
+  document.fonts?.addEventListener?.('loadingdone', tun);
+}
+
+/**
+ * Textfeld und Browserfeld verbinden.
+ *
+ * @param {'date'|'time'} art
+ */
+export function tippbar(art, feld, text) {
+  if (!feld || !text) return;
+  const datum = art === 'date';
+  const lang = (v) => (v ? (datum ? datumLang(v) : v) : '');
+  const kurz = (v) => (v ? (datum ? datumKurz(v) : v) : '');
+  const lesen = datum ? parseDatum : parseZeit;
+  let tippt = false;
+
+  // Das Feld genau so breit wie sein Text - am PC war das Datum sonst
+  // abgeschnitten, oder vor dem Symbol klaffte eine Lücke.
+  const messen = () => {
+    const w = Math.max(breite(text, lang(feld.value) || (datum ? 'Mo., 00.00.00' : '00:00')), breite(text, kurz(feld.value)));
+    if (w > 0) text.style.width = `${Math.ceil(w) + 3}px`;
+  };
+  const zeige = () => { if (!tippt) text.value = lang(feld.value); messen(); };
+  const setze = (v) => {
+    if (!v || v === feld.value) return;
+    feld.value = v;
+    feld.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  beiWert(feld, zeige);
+  text.addEventListener('focus', () => {
+    tippt = true;
+    text.value = kurz(feld.value);
+    requestAnimationFrame(() => { if (tippt) text.select(); });
+  });
+  text.addEventListener('blur', () => {
+    setze(lesen(text.value));
+    tippt = false;
+    zeige();
+  });
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') setze(lesen(text.value)); // danach schickt das Formular ab
+    if (e.key === 'Escape') { text.value = kurz(feld.value); text.blur(); }
+    // Pfeil hoch/runter: ein Tag bzw. fünf Minuten weiter.
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const v = lesen(text.value) || feld.value;
+      if (!v) return;
+      e.preventDefault();
+      const n = e.key === 'ArrowUp' ? 1 : -1;
+      const t = new Date(datum ? `${v}T12:00:00` : `2000-01-01T${v}:00`);
+      if (datum) t.setDate(t.getDate() + n); else t.setMinutes(t.getMinutes() + 5 * n);
+      setze(datum ? `${t.getFullYear()}-${zwei(t.getMonth() + 1)}-${zwei(t.getDate())}` : `${zwei(t.getHours())}:${zwei(t.getMinutes())}`);
+      text.value = kurz(feld.value);
+      text.select();
+    }
+  });
+  // Am PC öffnet ein Klick aufs Symbol die Auswahl; am Handy tut es der
+  // Browser von selbst.
+  feld.addEventListener('click', () => { try { feld.showPicker?.(); } catch { /* nicht erlaubt */ } });
+  beiSchrift(messen);
+  zeige();
+}
+
+/**
+ * LANGE ORTSNAMEN: Passt der Name nicht ins Feld, wird die Schrift kleiner
+ * statt den Rest zu verschlucken. Beim Tippen wieder normal groß - unter
+ * 16 px zoomt iOS beim Antippen ins Feld hinein.
+ */
+export function passeNamenEin(feld) {
+  if (!feld) return;
+  const tun = () => {
+    const voll = feld.value.trim() !== '';
+    feld.closest('.field')?.classList.toggle('is-filled', voll);
+    feld.style.fontSize = '';
+    if (!voll || document.activeElement === feld || feld.clientWidth === 0) return;
+    const cs = getComputedStyle(feld);
+    const platz = feld.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+    const px = parseFloat(cs.fontSize);
+    const w = breite(feld, feld.value);
+    if (w > platz && platz > 0) feld.style.fontSize = `${Math.max(11, Math.floor((px * platz / w) * 10) / 10)}px`;
+  };
+  beiWert(feld, tun);
+  feld.addEventListener('focus', tun);
+  feld.addEventListener('blur', tun);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(tun).observe(feld);
+  beiSchrift(tun);
+  tun();
+}
