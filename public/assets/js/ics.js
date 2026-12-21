@@ -17,6 +17,7 @@
  *
  * Reine Funktionen bis auf downloadIcs() - geprüft in bin/test_units.mjs.
  */
+import { gleisWort } from './render/platform.js';
 
 /** Ein ISO-Zeitstempel mit Zone als iCalendar-UTC: 20261218T071500Z. */
 export function icsTime(iso) {
@@ -95,8 +96,8 @@ function beschreibung(journey, label) {
       }
       continue;
     }
-    const gleisAb = leg.from?.platform ? ` (Gl. ${leg.from.platform})` : '';
-    const gleisAn = leg.to?.platform ? ` (Gl. ${leg.to.platform})` : '';
+    const gleisAb = leg.from?.platform ? ` (${gleisWort(leg)} ${leg.from.platform})` : '';
+    const gleisAn = leg.to?.platform ? ` (${gleisWort(leg)} ${leg.to.platform})` : '';
     const richtung = leg.direction ? ` Richtung ${leg.direction}` : '';
     zeilen.push(`${uhr(leg.departure)} ${leg.from?.name || '?'}${gleisAb} - ${label(leg)}${richtung}`);
     zeilen.push(`${uhr(leg.arrival)} an ${leg.to?.name || '?'}${gleisAn}`);
@@ -128,7 +129,7 @@ export function journeyToIcs(journey, { uid, label, now = new Date() }) {
   const letzter = zuege[zuege.length - 1];
   const von = erster?.from?.name || journey.legs?.[0]?.from?.name || '';
   const nach = letzter?.to?.name || journey.legs?.[journey.legs.length - 1]?.to?.name || '';
-  const ort = von + (erster?.from?.platform ? `, Gleis ${erster.from.platform}` : '');
+  const ort = von + (erster?.from?.platform ? `, ${gleisWort(erster, true)} ${erster.from.platform}` : '');
 
   const zeilen = [
     'BEGIN:VCALENDAR',
