@@ -5,7 +5,7 @@
  * was mehrere Teile brauchen, wird importiert.
  */
 import { api } from '../api.js';
-import { GRUND_RE, tafelGruende } from './util.js';
+import { GRUND_RE, minutenSpaet, tafelGruende } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
@@ -111,7 +111,7 @@ export const journeyStateMethods = {
     const plan = Date.parse(gebucht.bookedArrival || gebucht.arrival || '');
     const t = LiveTracker.legTime(last, 'arrival');
     if (!t?.live || !Number.isFinite(plan)) return null;
-    return Math.round((t.at - plan) / 60000);
+    return minutenSpaet(plan, t.at);
   },
 };
 
