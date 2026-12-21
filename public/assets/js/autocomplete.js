@@ -15,6 +15,7 @@
  * bleiben sie mit `stationsOnly` draußen.
  */
 
+import { ORT_ICON } from './icons.js';
 import { api } from './api.js';
 import { places } from './favorites.js';
 
@@ -148,7 +149,9 @@ export function setupAutocomplete(input, list, onPick, opts = {}) {
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(i === active));
 
-      li.append(node('span', 'ac__name', loc._action ? `◎ ${loc.name}` : loc.name));
+      const name = node('span', 'ac__name', loc.name);
+      if (loc._action) name.insertAdjacentHTML('afterbegin', `${ORT_ICON} `);
+      li.append(name);
       if (loc._action) {
         li.classList.add('ac__item--here');
         li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(loc); });
