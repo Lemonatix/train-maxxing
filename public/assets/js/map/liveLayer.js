@@ -63,13 +63,13 @@ export const liveLayerMethods = {
         g.append(line);
       }
     };
-    // Geteilt genau dort, wo der Punkt des Zuges gezeichnet wird: erst das
-    // Gefahrene, darüber das, was noch kommt.
+    // Geteilt genau dort, wo der Punkt des Zuges gezeichnet wird: erst was
+    // noch kommt (grau), darüber das Gefahrene (rot) - wie im Balken.
     const zug = this.trainsOnMap().own || t.position;
     const { gefahren, offen } = splitAtTrain(t.geometry, t.fahrt, zug?.lat != null ? [zug.lat, zug.lon] : null);
     zeichne(t.geometry, 'map__tracked-casing');
-    zeichne(gefahren, 'map__tracked-line is-done');
-    zeichne(offen, 'map__tracked-line');
+    zeichne(offen, 'map__tracked-line is-open');
+    zeichne(gefahren, 'map__tracked-line');
 
     // Start und Ziel als Ringe - der Rest der Halte steckt schon in der Linie.
     for (const [pt, cls] of [[t.from, 'is-start'], [t.to, 'is-end']]) {
