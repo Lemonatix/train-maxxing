@@ -1667,8 +1667,15 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__train.is-tracked { --train-color: var(--tracked); }
 /* WEISS MIT ROTEM RING, nicht rot auf rot: der Punkt liegt auf seiner
    eigenen Strecke und verschwand darin. Größer, mit Hof und mit
-   Namen daneben. */
-.map__train.is-tracked .map__train-dot {
+   Namen daneben. Immer gleich - auch bei offenem Zugfenster (is-focus),
+   nach Fahrplan (is-plan) und mit geschätzter Stelle: ein gestrichelter Ring
+   sah auf der Linie aus wie ein Stern. Dass sie geschätzt ist, sagt der
+   Tooltip. */
+.map__train.is-tracked .map__train-dot,
+.map__train.is-tracked.is-focus .map__train-dot,
+.map__train.is-tracked.is-subway .map__train-dot,
+.map__train.is-tracked.is-tram .map__train-dot,
+.map__train.is-tracked.is-plan .map__train-dot {
   fill: #ffffff;
   stroke: var(--tracked);
   stroke-width: 3.2;
@@ -1676,15 +1683,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 
 .map__train.is-tracked .map__train-halo { fill: var(--tracked); opacity: 0.28; }
 .map__train.is-tracked .map__train-label { fill: var(--text); font-size: 10.5px; }
-
-/* Hochgerechnete Position: derselbe Punkt, nur hohl. Kommt vor, wenn der Zug
-   nicht in der Positionsantwort steht und seine Stelle aus dem Fahrplan
-   geschätzt wurde — der Tooltip sagt es dann auch. */
-.map__train.is-tracked.is-estimated .map__train-dot {
-  fill: #ffffff;
-  stroke: var(--tracked);
-  stroke-dasharray: 3 2;
-}
 
 .map__train.is-tracked:hover .map__train-dot,
 .map__train.is-tracked:focus-visible .map__train-dot {
@@ -1711,7 +1709,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 
 /* Nach Fahrplan gerechnet (MvgRail): hohl und ohne Pulsieren - das Pulsieren
    steht für eine gemeldete Position. */
-.map__train.is-plan .map__train-halo { display: none; }
+.map__train.is-plan:not(.is-tracked) .map__train-halo { display: none; }
 .map__train.is-plan .map__train-dot {
   fill: var(--map-stop-fill);
   stroke: var(--train-color, var(--green));
