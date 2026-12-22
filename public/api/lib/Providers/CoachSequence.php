@@ -64,6 +64,12 @@ final class CoachSequence
 
     private string $source;
 
+    /** So lange gilt "keine Reihung" (HTTP 404) - sie kann jederzeit kommen. */
+    private const LEER_TTL = 120;
+
+    /** Schlug die letzte Abfrage in sequence() fehl (statt "gibt es nicht")? */
+    public bool $failed = false;
+
     public function __construct(Http $http, array $cfg, Cache $cache)
     {
         $this->source = (string) ($cfg['source'] ?? 'bahnde');
@@ -81,23 +87,49 @@ final class CoachSequence
      */
     public function sequence(string $eva, string $number, string $category, string $timeIso): ?array
     {
+        $this->failed = false;
         if ($this->source !== 'bahnde') {
             return null;
         }
         $key = 'seq:' . self::key($eva, $number, $category, $timeIso);
         $cached = $this->cache->get($key, 600);
-        if ($cached !== null) {
-            return $cached === '' ? null : $cached;
+        if (is_array($cached)) {
+            return $cached;
+        }
+        if ($this->cache->get('leer:' . $key, self::LEER_TTL) !== null) {
+            return null;
         }
         $url = $this->url($eva, $number, $category, $timeIso);
         if ($url === null) {
             return null;
         }
         $res = $this->http->getJson($url, $this->headers());
+        if (!self::isAnswer($res)) {
+            // Ein Aussetzer: einmal nachfassen, die DB antwortet dann meist.
+            usleep(300_000);
+            $res = $this->http->getJson($url, $this->headers());
+        }
         self::forgiveNotFound($res, $url);
         $seq = ($res['ok'] && is_array($res['json'])) ? self::mapSequence($res['json']) : null;
-        $this->cache->set($key, $seq ?? '');
+        if ($seq !== null) {
+            $this->cache->set($key, $seq);
+        } elseif (self::isAnswer($res)) {
+            $this->cache->set('leer:' . $key, 1);
+        } else {
+            $this->failed = true;
+        }
         return $seq;
+    }
+
+    /**
+     * Hat die DB geantwortet - mit einer Reihung oder mit "gibt es nicht"
+     * (404)? Alles andere (Sperre, Zeitüberschreitung, 5xx) ist ein Ausfall
+     * und darf nicht gemerkt werden: der ICE 562 blieb sonst zehn Minuten
+     * ohne Wagen, obwohl die nächste Abfrage sie geliefert hätte.
+     */
+    private static function isAnswer(array $res): bool
+    {
+        return ($res['status'] ?? 0) === 404 || (($res['ok'] ?? false) && is_array($res['json'] ?? null));
     }
 
     /**
@@ -344,8 +376,11 @@ final class CoachSequence
         foreach ($antworten as $key => $res) {
             self::forgiveNotFound($res, $urls[$key] ?? '');
             $info = $this->parse($res, $offen[$key]['cat'] ?? '');
-            // Auch Misserfolge merken, sonst fragen wir bei jedem Aufruf erneut.
-            $this->cache->set($key, $info ?? '');
+            // "Gibt es nicht" merken, sonst fragen wir bei jedem Aufruf
+            // erneut - einen Ausfall aber nicht, siehe isAnswer().
+            if ($info !== null || self::isAnswer($res)) {
+                $this->cache->set($key, $info ?? '');
+            }
             $treffer[$key] = $info;
         }
 
