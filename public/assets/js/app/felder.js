@@ -49,6 +49,44 @@ export function parseDatum(text, heute = new Date()) {
   return t && t >= ab ? t : hm === 12 ? iso(hj + 1, 1, d) : iso(hj, hm + 1, d);
 }
 
+/**
+ * Datum beim Tippen in Form bringen: nur Ziffern, erst Tag, dann Monat, dann
+ * Jahr, die Punkte kommen von selbst ("2112" -> "21.12."). Was es nicht gibt
+ * (Tag 35, Monat 13), wird gar nicht erst angenommen; eine 4 bis 9 als Tag und
+ * eine 2 bis 9 als Monat kann nur einstellig sein und wird zu "04.". Das Jahr
+ * hat zwei Stellen, mit "20" davor vier.
+ *
+ * Steht hinter der Schreibmarke noch etwas (nur der Tag wird geändert), bleiben
+ * Monat und Jahr, wo sie sind.
+ */
+export function datumMaske(text) {
+  const s = String(text || '').replace(/[^\d.,:/\- ]/g, '').replace(/^\D+/, '');
+  const teile = [''];
+  const passt = (i, t) => {
+    if (i === 2) return t.length <= 2 || (t.length <= 4 && t.startsWith('20'));
+    const max = i ? 12 : 31;
+    return t.length === 1 ? Number(t) * 10 <= max || Number(t) > 0 : t.length === 2 && Number(t) >= 1 && Number(t) <= max;
+  };
+  for (let k = 0; k < s.length; k += 1) {
+    let i = teile.length - 1;
+    const amEnde = !/\D/.test(s.slice(k));
+    if (/\D/.test(s[k])) {
+      if (i < 2 && Number(teile[i]) > 0) {
+        if (k === s.length - 1) teile[i] = zwei(teile[i]);
+        teile.push('');
+      }
+      continue;
+    }
+    if (i < 2 && teile[i].length === 2 && amEnde) { teile.push(''); i += 1; }
+    if (!passt(i, teile[i] + s[k])) continue;
+    teile[i] += s[k];
+    if (i < 2 && amEnde && teile[i].length === 1 && Number(teile[i]) > (i ? 1 : 3)) teile[i] = zwei(teile[i]);
+  }
+  const i = teile.length - 1;
+  if (i < 2 && teile[i].length === 2) teile.push('');
+  return teile.join('.');
+}
+
 /** Getippte Uhrzeit lesen: "8:30", "8.30", "830", "0830", "8" -> "08:30". */
 export function parseZeit(text) {
   const s = String(text || '').replace(/uhr/i, '').trim();
@@ -142,6 +180,27 @@ export function tippbar(art, feld, text) {
     setze(lesen(text.value));
     tippt = false;
     zeige();
+  });
+  // Nur Ziffern. Ein Trennzeichen zählt nur direkt nach einer Ziffer ("5." wird
+  // "05."), sonst passiert nichts - auch der markierte Text bleibt stehen.
+  text.addEventListener('beforeinput', (e) => {
+    if (e.data == null || /\d/.test(e.data)) return;
+    const [von, bis] = [text.selectionStart, text.selectionEnd];
+    const trenner = /^[.,:/\- ]$/.test(e.data);
+    if (trenner && von === bis && /\d/.test(text.value[von - 1] || '') && /^\d?$/.test(text.value[von] || '')) return;
+    e.preventDefault();
+    if (trenner && von === bis && /\D/.test(text.value[von] || '')) text.setSelectionRange(von + 1, von + 1);
+  });
+  text.addEventListener('input', (e) => {
+    // Beim Löschen nicht eingreifen: Der Punkt käme sonst sofort zurück.
+    if (e.inputType?.startsWith('delete')) return;
+    const alt = text.value;
+    const neu = datum ? datumMaske(alt) : alt.replace(/[^\d.,:/\- ]/g, '');
+    if (neu === alt) return;
+    const marke = text.selectionStart;
+    text.value = neu;
+    const ziel = marke >= alt.length ? neu.length : Math.max(0, marke - (alt.length - neu.length));
+    text.setSelectionRange(ziel, ziel);
   });
   text.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') setze(lesen(text.value)); // danach schickt das Formular ab
