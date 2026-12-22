@@ -11,7 +11,7 @@ import { openInfo } from './info.js';
 import { trainLabel, RouteMap, walkText, journeyKm, levelName, levelWords } from './map.js';
 import { formatDuration, formatTime, formatPrice, priceOrigin, priceTitle, money, convertAmount, displayCurrency, comfortOf } from './scoring.js';
 import { wantsInbound, inboundFor, inboundText } from './inbound.js';
-import { missChance, reliabilityOf, RISK_SHOW, RISK_HIGH, setTransferPace } from './prefetch.js';
+import { missChance, reliabilityOf, RISK_SHOW, RISK_HIGH, setTransferPace, umstiegKnapp } from './prefetch.js';
 
 /**
  * Höchste gemeldete Auslastung einer Verbindung, für die gewählte Klasse.
@@ -1620,6 +1620,8 @@ function renderTransferWarning(leg, risiko = null) {
   // ('none'), ist der Satz berechtigt: dann kann es die letzte Fahrt des
   // Tages gewesen sein.
   const offen = typeOf(leg).frequent
+    // Ohne Kennung des Halts fragt niemand - dann auch nichts versprechen.
+    && Boolean(leg.from?.id)
     && leg.nextOnLineState !== 'none'
     && leg.nextOnLineState !== 'error';
 
@@ -3404,10 +3406,7 @@ function renderLegs(journey, entry, state, actions) {
     // Umsteigezeit vor diesem Zug, wenn sie knapp ist - nach der
     // Pünktlichkeit des Zubringers, wo bekannt, sonst nach Minuten.
     const risiko = missChance(journey, leg);
-    const knapp = risiko
-      ? risiko.chance >= RISK_SHOW || (leg.transferMin ?? 99) <= 4
-      : Boolean(leg.transferRisk && leg.transferRisk !== 'ok');
-    if (knapp) {
+    if (umstiegKnapp(journey, leg)) {
       umstieg.append(renderTransferWarning(leg, risiko));
 
       // Bei sehr knappen Umstiegen die Alternativen gleich mitliefern:
