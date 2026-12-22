@@ -4,7 +4,7 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { NS, TRACKED_JID, sameTrain, trainLabel } from './util.js';
+import { NS, TRACKED_JID, sameTrain, splitAtTrain, trainLabel } from './util.js';
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const liveLayerMethods = {
@@ -22,7 +22,8 @@ export const liveLayerMethods = {
    * eine ganz andere Suche zeigt. `position` ist die aktuelle Zugposition,
    * soweit bekannt — sonst null.
    *
-   * @param {?object} route {geometry: [[lat,lon][]], stops: [], label, position}
+   * @param {?object} route {geometry: [[lat,lon][]], stops: [], label, position,
+   *   fahrt: {teil, anteil}} - fahrt siehe splitAtTrain()
    */
   setTrackedRoute(route) {
     this.tracked = route || null;
@@ -39,6 +40,8 @@ export const liveLayerMethods = {
    */
   renderTracked(svg, toPx) {
     const t = this.tracked;
+    // Die gesuchte Verbindung bekommt daneben einen anderen Rotton (CSS).
+    svg.classList.toggle('has-tracked', Boolean(t));
     if (!t) return;
 
     const g = document.createElementNS(NS, 'g');
@@ -49,22 +52,24 @@ export const liveLayerMethods = {
       g.append(title);
     }
 
-    for (const part of t.geometry || []) {
-      if (part.length < 2) continue;
-      const d = part
-        .map((pt, k) => `${k === 0 ? 'M' : 'L'}${toPx(pt).map((v) => v.toFixed(1)).join(' ')}`)
-        .join(' ');
-
-      const casing = document.createElementNS(NS, 'path');
-      casing.setAttribute('d', d);
-      casing.setAttribute('class', 'map__tracked-casing');
-      g.append(casing);
-
-      const line = document.createElementNS(NS, 'path');
-      line.setAttribute('d', d);
-      line.setAttribute('class', 'map__tracked-line');
-      g.append(line);
-    }
+    const zeichne = (parts, cls) => {
+      for (const part of parts || []) {
+        if (part.length < 2) continue;
+        const line = document.createElementNS(NS, 'path');
+        line.setAttribute('d', part
+          .map((pt, k) => `${k === 0 ? 'M' : 'L'}${toPx(pt).map((v) => v.toFixed(1)).join(' ')}`)
+          .join(' '));
+        line.setAttribute('class', cls);
+        g.append(line);
+      }
+    };
+    // Geteilt genau dort, wo der Punkt des Zuges gezeichnet wird: erst das
+    // Gefahrene, darüber das, was noch kommt.
+    const zug = this.trainsOnMap().own || t.position;
+    const { gefahren, offen } = splitAtTrain(t.geometry, t.fahrt, zug?.lat != null ? [zug.lat, zug.lon] : null);
+    zeichne(t.geometry, 'map__tracked-casing');
+    zeichne(gefahren, 'map__tracked-line is-done');
+    zeichne(offen, 'map__tracked-line');
 
     // Start und Ziel als Ringe - der Rest der Halte steckt schon in der Linie.
     for (const [pt, cls] of [[t.from, 'is-start'], [t.to, 'is-end']]) {
