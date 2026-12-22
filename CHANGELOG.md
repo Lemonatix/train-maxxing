@@ -13,7 +13,8 @@
   Schlüssel nötig).
 - **Basel SBB**: Hält ein Zug nur dort in der Schweiz, kommt die erwartete
   Ankunft jetzt von der SBB. Die ÖBB meldete die abweichende Planzeit der
-  SBB als Verspätung („+6“).
+  SBB als Verspätung („+6“). Planen SBB und DB verschieden, zählt nur die
+  Verspätung gegen den eigenen Plan der SBB.
 - **Der verfolgte Zug fährt fließend über die Karte**: Der Punkt bewegt
   sich in jedem Bild ein Stück entlang der Strecke, statt alle 15 bis 30
   Sekunden zu springen (neben der Verfolgung jede Sekunde). Neue Meldungen
