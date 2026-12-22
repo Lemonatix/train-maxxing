@@ -4,7 +4,7 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { NS, TRACKED_JID, metresBetween, sameTrain, snapToLine, splitAtTrain, trackedStops, trainLabel } from './util.js';
+import { NS, TRACKED_JID, latToY, lonToX, metresBetween, sameTrain, snapToLine, splitAtTrain, trackedStops, trainLabel } from './util.js';
 import { placeLabels } from './routeMap.js';
 
 /** Methoden von RouteMap (siehe routeMap.js). */
@@ -12,6 +12,7 @@ export const liveLayerMethods = {
 
   setLiveTrains(trains) {
     this.liveTrains = trains || [];
+    this.liveTrainsAt = Date.now();
     if (this.built) this.render();
   },
 
@@ -29,6 +30,68 @@ export const liveLayerMethods = {
   setTrackedRoute(route) {
     this.tracked = route || null;
     if (this.built) this.render();
+  },
+
+  /**
+   * Nur den Punkt des verfolgten Zuges bewegen, ohne die Karte neu zu
+   * zeichnen - das ruft die Verfolgung in jedem Bild (live/glide.js).
+   *
+   * Der Punkt samt Hof und Namen wird verschoben; die rote Linie zieht nach,
+   * sobald er ihr mehr als zwei Pixel voraus ist. Weit herausgezoomt fährt
+   * ein ICE keinen Pixel je Sekunde - dann ändert sich am Dokument fast
+   * nichts, und die Karte kostet auch auf schwachen Geräten kaum etwas.
+   *
+   * @param {object} pos       Stelle wie in setTrackedRoute()
+   * @param {Function} fahrt   liefert den Stand der Reise für die Linie
+   */
+  moveTracked(pos, fahrt) {
+    const t = this.tracked;
+    const b = this._base;
+    if (!t || !b || !this.built || !this.active) return;
+    t.position = pos;
+    // Pixel im zuletzt gezeichneten Stand: während einer Geste verschiebt
+    // renderFast() die ganze Ebene, der Punkt darin fährt trotzdem weiter.
+    const x = lonToX(pos.lon, b.zoom) - b.cx + b.w / 2;
+    const y = latToY(pos.lat, b.zoom) - b.cy + b.h / 2;
+    const e = this._eigen;
+    if (!e?.g.isConnected) {
+      // Eben erst ins Bild gefahren: einmal ganz zeichnen.
+      if (x >= 0 && y >= 0 && x <= b.w && y <= b.h) this.renderSoon();
+      return;
+    }
+    // Mitfahren begonnen oder beendet: der eigene Punkt wechselt die Stelle.
+    if (Boolean(pos.own) !== e.own) { this.renderSoon(); return; }
+    // Umleitung oder am Bahnhof: dort entscheidet renderLiveTrains().
+    if (!pos.gleitet && !pos.waiting && !pos.own) return;
+    if (Math.hypot(x - e.jetzt[0], y - e.jetzt[1]) < 0.15) return;
+    e.jetzt = [x, y];
+    e.g.setAttribute('transform', `translate(${(x - e.x).toFixed(2)} ${(y - e.y).toFixed(2)})`);
+    // Man sitzt im Zug: der eigene Punkt bewegt sich genau mit ihm.
+    if (pos.own) this._ich?.setAttribute('transform', e.g.getAttribute('transform'));
+    if (Math.hypot(x - e.linie[0], y - e.linie[1]) < 2) return;
+    e.linie = [x, y];
+    t.fahrt = fahrt?.() ?? t.fahrt;
+    this._teileLinie?.(pos);
+  },
+
+  /**
+   * Der Ausschnitt fährt mit (GPS): der Zug bleibt in der Mitte, die Karte
+   * zieht unter ihm durch. Verschoben wird per CSS wie in renderFast(); ganz
+   * gezeichnet erst nach ein paar Pixeln, damit am Rand Kacheln nachkommen.
+   * Wer selbst schiebt oder zoomt, hat danach acht Sekunden Ruhe.
+   */
+  follow(pos) {
+    const b = this._base;
+    if (!b || !this.built || this._zoomLauf || this.viewport.classList.contains('is-dragging')
+      || performance.now() - (this.beruehrtAm ?? -Infinity) < 8000) return;
+    this.center = { lat: pos.lat, lon: pos.lon };
+    const dx = b.cx - lonToX(pos.lon, b.zoom);
+    const dy = b.cy - latToY(pos.lat, b.zoom);
+    if (this.zoom !== b.zoom || Math.hypot(dx, dy) > 24) { this.render(); return; }
+    const t = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+    if (this.svg.style.transform === t) return;
+    this.tileLayer.style.transform = t;
+    this.svg.style.transform = t;
   },
 
   /**
@@ -53,7 +116,7 @@ export const liveLayerMethods = {
       g.append(title);
     }
 
-    const zeichne = (parts, cls) => {
+    const zeichne = (ebene, parts, cls) => {
       for (const part of parts || []) {
         if (part.length < 2) continue;
         const line = document.createElementNS(NS, 'path');
@@ -61,16 +124,22 @@ export const liveLayerMethods = {
           .map((pt, k) => `${k === 0 ? 'M' : 'L'}${toPx(pt).map((v) => v.toFixed(1)).join(' ')}`)
           .join(' '));
         line.setAttribute('class', cls);
-        g.append(line);
+        ebene.append(line);
       }
     };
     // Geteilt genau dort, wo der Punkt des Zuges gezeichnet wird: erst was
     // noch kommt (grau), darüber das Gefahrene (rot) - wie im Balken.
-    const zug = this.trainsOnMap().own || t.position;
-    const { gefahren, offen } = splitAtTrain(t.geometry, t.fahrt, zug?.lat != null ? [zug.lat, zug.lon] : null);
-    zeichne(t.geometry, 'map__tracked-casing');
-    zeichne(offen, 'map__tracked-line is-open');
-    zeichne(gefahren, 'map__tracked-line');
+    // Eigene Ebene, damit moveTracked() sie allein nachziehen kann.
+    zeichne(g, t.geometry, 'map__tracked-casing');
+    const linien = document.createElementNS(NS, 'g');
+    this._teileLinie = (zug) => {
+      const { gefahren, offen } = splitAtTrain(t.geometry, t.fahrt, zug?.lat != null ? [zug.lat, zug.lon] : null);
+      linien.replaceChildren();
+      zeichne(linien, offen, 'map__tracked-line is-open');
+      zeichne(linien, gefahren, 'map__tracked-line');
+    };
+    this._teileLinie(this.trainsOnMap().own || t.position);
+    g.append(linien);
 
     // Start und Ziel als Ringe - die übrigen Halte zeichnet trackedStopLayer().
     for (const [pt, cls] of [[t.from, 'is-start'], [t.to, 'is-end']]) {
@@ -166,7 +235,7 @@ export const liveLayerMethods = {
    */
   aufStrecke(zug) {
     const t = this.tracked;
-    if (t.position?.waiting || !(t.geometry || []).length) return zug;
+    if (t.position?.waiting || t.position?.gleitet || !(t.geometry || []).length) return zug;
     const teil = t.geometry[t.fahrt?.teil];
     const p = snapToLine([zug.lat, zug.lon], teil?.length > 1 ? [teil] : t.geometry);
     return p && metresBetween([zug.lat, zug.lon], p) < 1500 ? { ...zug, lat: p[0], lon: p[1] } : zug;
@@ -196,10 +265,11 @@ export const liveLayerMethods = {
 
     // Schon gemeldet? Dann ist das die genauere Position - außer man fährt
     // mit (GPS): dann ist die eigene Position die des Zuges, und der Punkt
-    // der Live-Ebene wird an sie versetzt statt doppelt gezeichnet.
+    // der Live-Ebene wird an sie versetzt statt doppelt gezeichnet. Ebenso
+    // die gleitende Stelle: in ihr ist die Meldung schon verrechnet.
     const ident = this.tracked.train;
     const found = ident ? trains.find((t) => sameTrain(ident, t)) : null;
-    if (found && pos.own) {
+    if (found && (pos.own || pos.gleitet)) {
       const own = { ...found, lat: pos.lat, lon: pos.lon, estimated: false };
       trains[trains.indexOf(found)] = own;
       return { trains, own, focus: focus === found ? own : focus };
@@ -232,6 +302,7 @@ export const liveLayerMethods = {
     // fällt er also regelmäßig heraus. Sonst wäre ausgerechnet der Zug
     // unsichtbar, den man verfolgt.
     const { trains, own, focus } = this.trainsOnMap();
+    this._eigen = null;
 
     // GEKOPPELTE ZÜGE: Nightjets fahren als mehrere Teile (NJ 420, NJ 492,
     // NJ 40490) mit genau derselben Position. Übereinander gezeichnet sah
@@ -265,6 +336,7 @@ export const liveLayerMethods = {
       if (x < 0 || y < 0 || x > w || y > h) continue;
 
       const g = document.createElementNS(NS, 'g');
+      if (t === own) this._eigen = { g, x, y, own: Boolean(this.tracked.position?.own), jetzt: [x, y], linie: [x, y] };
       // U-Bahn und Tram in eigener Farbe: in München rechnet sie das Backend
       // aus dem Fahrplan (MvgRail), in Wien meldet HAFAS sie selbst.
       const stadt = t.category === 'U' ? ' is-subway' : /^(tram|str)$/i.test(t.category || '') ? ' is-tram' : '';
