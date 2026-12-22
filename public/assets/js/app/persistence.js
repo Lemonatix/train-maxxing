@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { TRAIN_MODELS } from '../data/trains.js';
 import { $, OUTBOUND_KEY, STORAGE_KEY, TRACK_KEY, live, state } from './state.js';
 import { rerankSoon } from './search.js';
+import { currentTab, showTab } from './tabs.js';
 
 // ======================================================================
 // Persistenz
@@ -159,11 +160,25 @@ export function saveTracked(journey) {
  * Die Verbindung liegt auf dem eigenen Server; die Echtzeit holt sich die
  * Verfolgung danach wie bei einer eigenen Fahrt.
  *
+ * Der Link führt DIREKT IN DEN REISEN-TAB: nur dort steht die Verfolgung.
+ * Wer ihn öffnete, sah sonst die leere Suche. Auch die Hinweise stehen
+ * deshalb dort, an der Stelle des Live-Fensters. Steht schon ein anderer
+ * Tab in der Adresse (Neuladen bei offener Karte), bleibt es bei dem.
+ *
  * @returns {boolean} ob eine geteilte Fahrt angefragt war
  */
 export function openSharedFahrt() {
   const id = new URLSearchParams(location.search).get('live');
   if (!id) return false;
+  if (!location.hash) showTab('trips');
+  const hinweis = document.createElement('p');
+  hinweis.className = 'status';
+  hinweis.id = 'live-hint';
+  hinweis.setAttribute('role', 'status');
+  hinweis.textContent = 'Geteilte Fahrt wird geladen …';
+  // Neben die Liste, nicht hinein: die zeichnet tripsView jedes Mal neu.
+  hinweis.classList.toggle('is-elsewhere', currentTab !== 'trips');
+  $('#live-panel').before(hinweis);
   api.shared(id)
     .then((res) => {
       const journey = { ...res.journey, shared: true };
@@ -171,19 +186,17 @@ export function openSharedFahrt() {
       // und man sähe gar nichts. Dann lieber sagen, was los ist.
       const an = Date.parse(journey.arrivalReal || journey.arrival || '');
       if (Number.isFinite(an) && Date.now() > an + 15 * 60_000) {
-        const status = $('#status');
-        status.className = 'status';
-        status.textContent = 'Die geteilte Fahrt ist schon angekommen — Ankunft '
+        hinweis.textContent = 'Die geteilte Fahrt ist schon angekommen — Ankunft '
           + new Date(an).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) + '.';
         restoreTracked();
         return;
       }
+      hinweis.remove();
       live.start(journey);
     })
     .catch((err) => {
-      const status = $('#status');
-      status.className = 'status status--error';
-      status.textContent = `Die geteilte Fahrt lässt sich nicht öffnen: ${err.message}`;
+      hinweis.classList.add('status--error');
+      hinweis.textContent = `Die geteilte Fahrt lässt sich nicht öffnen: ${err.message}`;
       restoreTracked();
     });
   return true;
