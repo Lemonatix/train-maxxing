@@ -32,7 +32,7 @@ export function monatsblatt(jahr, monat) {
  * @returns {{zeige:() => void}} zeige(): der Wert hat sich geändert
  */
 export function auswahl(art, text, { wert, waehle }) {
-  const reihe = text.closest('.row--when');
+  const reihe = text.closest('.row--when, .train-search');
   const teil = text.closest('.when__part');
   const symbol = teil?.querySelector('.when__pick');
   if (!PC || !reihe || !symbol) return { zeige() {} };
