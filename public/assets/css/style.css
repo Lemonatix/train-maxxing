@@ -2626,6 +2626,7 @@ details.live__msg .live__msg-text {
 .live__stop-time.is-live { color: var(--green); }
 .live__stop-real { font-variant-numeric: tabular-nums; color: var(--rose); }
 .live__stop-real.is-minor { color: var(--amber); }
+.live__stop-real.is-early { color: var(--green); }
 .live__stop-name { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .live__stop-badge {
   margin-left: 0.4rem;
