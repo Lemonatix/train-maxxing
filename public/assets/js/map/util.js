@@ -633,3 +633,89 @@ export function stopsOf(journey) {
   if (last?.mode === 'walk') ende(last.to);
   return out;
 }
+
+/**
+ * Mindestabstand der Zwischenhalte in Bildpunkten, ab dem sie bei einer
+ * verfolgten Fahrt erscheinen - siehe trackedStops().
+ */
+const HALT_ABSTAND = {
+  // Nur Nah- und Regionalverkehr: die Karte ist ohnehin nah dran.
+  ohneFern: { regio: 14, nah: 14 },
+  // Mit Fernzug: S-Bahn, U-Bahn, Tram und Bus nur Ein- und Ausstieg, bis
+  // man wirklich auf sie hineinzoomt.
+  mitFern: { regio: 24, nah: 30 },
+};
+
+/** Näher beieinander gelten Aus- und Einstieg als derselbe Umstieg. */
+const UMSTIEG_M = 500;
+
+/**
+ * Welche Halte einer verfolgten Verbindung auf die Karte gehören.
+ *
+ * Start, Ziel, Umstiege und alle Halte der Fernzüge stehen immer da. Bei den
+ * übrigen Abschnitten entscheidet, wie dicht die Halte auf dem Bildschirm
+ * liegen: Eine kurze S-Bahn-Fahrt füllt die Karte und zeigt alle, dieselbe
+ * S-Bahn als Zubringer zum ICE ist nur ein Fleck und zeigt Ein- und
+ * Ausstieg. Beim Hineinzoomen kommen ihre Halte dazu.
+ *
+ * Sortiert nach Wichtigkeit, damit bei Platzmangel der kleinere Halt seinen
+ * Namen verliert: 0 Start/Ziel, 1 Umstieg, 2 Fernzug, 3 Regio, 4 Nahverkehr.
+ *
+ * @returns {{name: string, lat: number, lon: number, rank: number, major: boolean}[]}
+ */
+export function trackedStops(journey, zoom) {
+  const abschnitte = (journey?.legs || []).filter((l) => l.mode === 'train').map((leg) => {
+    const typ = typeOf(leg);
+    const art = typ.longDistance ? 'fern'
+      : ['S', 'U', 'Tram', 'Bus'].includes(typ.label) ? 'nah' : 'regio';
+    const mitOrt = (s) => s?.lat != null && s?.lon != null;
+    let halte = (leg.stops || []).filter(mitOrt);
+    if (halte.length < 2) halte = [leg.from, leg.to].filter(mitOrt);
+    return { art, halte };
+  }).filter((a) => a.halte.length > 0);
+  if (abschnitte.length === 0) return [];
+
+  const meter = (a, b) => metresBetween([a.lat, a.lon], [b.lat, b.lon]);
+  const grenze = abschnitte.some((a) => a.art === 'fern') ? HALT_ABSTAND.mitFern : HALT_ABSTAND.ohneFern;
+  const wahl = [];
+  const dazu = (s, rank) => wahl.push({ name: s.name || '', lat: s.lat, lon: s.lon, rank, major: rank < 2 });
+
+  abschnitte.forEach(({ art, halte }, i) => {
+    const erster = halte[0];
+    const letzter = halte[halte.length - 1];
+    if (i === 0) dazu(erster, 0);
+    const danach = abschnitte[i + 1];
+    if (!danach) {
+      dazu(letzter, 0);
+    } else {
+      // Ein Umstieg, ein Punkt: "München Hbf" und "München Hbf (tief)" lägen
+      // sonst übereinander. Es gilt der Name beim Fernzug.
+      const ein = danach.halte[0];
+      if (meter(letzter, ein) > UMSTIEG_M) { dazu(letzter, 1); dazu(ein, 1); }
+      else dazu(danach.art === 'fern' && art !== 'fern' ? ein : letzter, 1);
+    }
+
+    if (halte.length < 3) return;
+    if (art !== 'fern') {
+      let px = 0;
+      for (let k = 1; k < halte.length; k++) {
+        px += Math.hypot(
+          lonToX(halte[k].lon, zoom) - lonToX(halte[k - 1].lon, zoom),
+          latToY(halte[k].lat, zoom) - latToY(halte[k - 1].lat, zoom),
+        );
+      }
+      if (px / (halte.length - 1) < grenze[art]) return;
+    }
+    // Ein Halt, der entfällt, ist keiner.
+    for (const s of halte.slice(1, -1)) {
+      if (!s.cancelled) dazu(s, { fern: 2, regio: 3, nah: 4 }[art]);
+    }
+  });
+
+  // Derselbe Bahnhof auf zwei Abschnitten: der wichtigere Eintrag bleibt.
+  const out = [];
+  for (const s of wahl.sort((a, b) => a.rank - b.rank)) {
+    if (!out.some((o) => meter(o, s) < (o.name === s.name ? UMSTIEG_M : 30))) out.push(s);
+  }
+  return out;
+}
