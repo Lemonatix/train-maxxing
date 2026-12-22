@@ -11,6 +11,7 @@ import { trips, arrivalOf, isPast } from './trips.js';
 import { api } from './api.js';
 import { tripAlerts } from './live/alerts.js';
 import { LiveTracker, GRUND_RE } from './live.js';
+import { bleibtOffen } from './live/util.js';
 import { trainLabel, RouteMap } from './map.js';
 import { journeyToIcs, icsFileName, downloadIcs } from './ics.js';
 import { gleisWort, renderJourneyCard } from './render.js';
@@ -372,7 +373,7 @@ export function initTrips(root, actions) {
     zeilen.slice(0, ALERTS_VISIBLE).forEach((h) => ul.append(zeile(h)));
     box.append(ul);
     if (zeilen.length > ALERTS_VISIBLE) {
-      const mehr = el('details', 'trips__alerts-more');
+      const mehr = bleibtOffen(el('details', 'trips__alerts-more'), 'reisen-hinweise');
       const rest = zeilen.length - ALERTS_VISIBLE;
       mehr.append(el('summary', null, rest === 1 ? 'ein weiterer Hinweis' : `${rest} weitere Hinweise`));
       const ul2 = el('ul', 'trips__alerts-list');
