@@ -360,9 +360,10 @@ final class DbApi
      *
      * Gefragt wird nur an deutschen Halten der nächsten drei Stunden, alle
      * gleichzeitig, höchstens acht je Aufruf: wo der Zug gerade ist, jede
-     * Minute, weiter voraus alle fünf. Die letzte Auskunft bleibt zwölf
-     * Stunden gemerkt - sonst spränge der Halt nach der Abfahrt auf
-     * "pünktlich" zurück. Was der Lauf schon abweichend weiß, bleibt.
+     * Minute, weiter voraus alle fünf. Vergangene Halte einmal: die Tafel
+     * kennt sie noch nach Stunden, und wer die Verfolgung erst später
+     * öffnet, sähe dort sonst "pünktlich". Die letzte Auskunft bleibt
+     * gemerkt. Was der Lauf schon abweichend weiß, bleibt.
      *
      * @param array<string,mixed> $lauf Zuglauf wie von OebbHafas::journeyDetails()
      */
@@ -374,7 +375,7 @@ final class DbApi
         }
         $url = $this->base() . '/open-boards/v1/arrivals';
         $halte = [];   // Halt => [Cache-Schlüssel, Planankunft, gemerkte Auskunft]
-        $koerper = [];
+        $offen = [];   // Halt => Abstand der Planankunft zu jetzt
         foreach ((array) ($lauf['stops'] ?? []) as $i => $s) {
             $eva  = (string) ($s['id'] ?? '');
             $plan = strtotime((string) ($s['arrival'] ?? ''));
@@ -385,20 +386,30 @@ final class DbApi
             }
             $key = 'tafelan:' . $num . ':' . $eva . ':' . $plan;
             $alt = $this->cache->get($key, 43200);
-            $alt = is_array($alt) ? $alt : ['um' => 0, 'ct' => null];
+            $alt = (is_array($alt) ? $alt : []) + ['um' => 0, 'ct' => null, 'fehler' => 0];
             $halte[$i] = [$key, $plan, $alt];
-            $frisch = abs($plan - $now) <= self::TAFEL_NACH ? 60 : 300;
-            if ($plan >= $now - self::TAFEL_NACH && $plan <= $now + self::TAFEL_VORAUS
-                && $now - (int) $alt['um'] >= $frisch && count($koerper) < 8) {
-                $koerper[$i] = self::boardQuery($eva, $plan - 1200, $plan + 120);
+            $faellig = $plan < $now - self::TAFEL_NACH
+                ? $plan > $now - 43200 && (int) $alt['um'] < $plan + self::TAFEL_NACH
+                : $plan <= $now + self::TAFEL_VORAUS
+                    && $now - (int) $alt['um'] >= ($plan <= $now + self::TAFEL_NACH ? 60 : 300);
+            if ($faellig && $now - (int) $alt['fehler'] >= 60) {
+                $offen[$i] = abs($plan - $now);
             }
+        }
+        // Zuerst, wo der Zug gerade ist - der Rest kommt beim nächsten Mal.
+        asort($offen);
+        $koerper = [];
+        foreach (array_slice($offen, 0, 8, true) as $i => $_) {
+            $koerper[$i] = self::boardQuery((string) $lauf['stops'][$i]['id'], $halte[$i][1] - 1200, $halte[$i][1] + 120);
         }
         $antworten = $this->http->getJsonAll(array_map(static fn() => $url, $koerper), $this->headers(), 8, $koerper);
         foreach ($antworten as $i => $r) {
             [$key, $plan, $alt] = $halte[$i];
-            // Schweigt die Quelle, gilt die letzte Auskunft weiter.
-            $neu = ['um' => $now, 'ct' => $alt['ct']];
-            foreach ($r['ok'] && is_array($r['json']) ? self::parseOpenBoard($r['json'], true) : [] as $e) {
+            // Schweigt die Quelle, gilt die letzte Auskunft weiter, und nach
+            // einer Minute wird noch einmal gefragt.
+            $da = $r['ok'] && is_array($r['json']);
+            $neu = ['um' => $da ? $now : $alt['um'], 'ct' => $alt['ct'], 'fehler' => $da ? 0 : $now];
+            foreach ($da ? self::parseOpenBoard($r['json'], true) : [] as $e) {
                 if ($e['number'] === $num && strtotime((string) ($e['ar']['pt'] ?? '')) === $plan) {
                     $neu['ct'] = $e['ar']['ct'] ?? $alt['ct'];
                     break;
