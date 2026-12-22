@@ -149,6 +149,23 @@ const IS_IOS = typeof navigator !== 'undefined'
 const IS_STANDALONE = typeof window !== 'undefined'
   && (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
 
+const offeneKaesten = new Set();
+
+/**
+ * Ein <details>, das offen bleibt, wenn man es geöffnet hat. Die Verfolgung
+ * wird bei jedem Auffrischen neu gebaut - ohne das klappten die gelben
+ * Kästen dabei mitten im Lesen zu. Zahlen im Schlüssel zählen nicht: aus
+ * "bis zu 10 Min" wird "bis zu 15 Min", und es bleibt derselbe Hinweis.
+ */
+export function bleibtOffen(box, name) {
+  const key = String(name).replace(/\d+/g, '#').trim();
+  box.open = offeneKaesten.has(key);
+  box.addEventListener('toggle', () => {
+    if (box.open) offeneKaesten.add(key); else offeneKaesten.delete(key);
+  });
+  return box;
+}
+
 /**
  * Eine Meldung, zugeklappt auf ihre Überschrift.
  *
@@ -170,7 +187,7 @@ function messageBox(cls, title, body) {
     p.append(el('span', 'live__msg-title', title));
     return p;
   }
-  const box = el('details', `${cls} live__msg--more`);
+  const box = bleibtOffen(el('details', `${cls} live__msg--more`), `${cls}|${title}`);
   const sum = el('summary', null);
   sum.append(el('span', 'live__msg-title', title));
   box.append(sum);
@@ -2601,7 +2618,7 @@ ${url.href}`);
     const mvg = this.messages.map((m) => messageBox('live__msg', m.title || 'Meldung', m.description));
     p.append(...mvg.slice(0, 2));
     if (mvg.length > 2) {
-      const mehr = el('details', 'live__msgs');
+      const mehr = bleibtOffen(el('details', 'live__msgs'), 'live-meldungen');
       mehr.append(el('summary', null,
         mvg.length === 3 ? 'eine weitere Meldung' : `${mvg.length - 2} weitere Meldungen`));
       mehr.append(...mvg.slice(2));
@@ -2859,7 +2876,7 @@ ${url.href}`);
 
     const rest = this.options.slice(OPTIONS_VISIBLE);
     if (rest.length > 0) {
-      const mehr = el('details', 'live__msgs live__more-options');
+      const mehr = bleibtOffen(el('details', 'live__msgs live__more-options'), 'live-moeglichkeiten');
       mehr.append(el('summary', null,
         rest.length === 1 ? 'eine weitere Möglichkeit' : `${rest.length} weitere Möglichkeiten`));
       const l2 = el('div', 'live__options');
@@ -3060,7 +3077,7 @@ ${url.href}`);
     };
     if (neu.length > 0) box.append(zeile(neu[0]));
     if (neu.length > 1) {
-      const mehr = el('details', 'live__msgs');
+      const mehr = bleibtOffen(el('details', 'live__msgs'), 'live-neu');
       mehr.append(el('summary', null,
         neu.length === 2 ? 'eine weitere Meldung' : `${neu.length - 1} weitere Meldungen`));
       for (const m of neu.slice(1)) mehr.append(zeile(m));
