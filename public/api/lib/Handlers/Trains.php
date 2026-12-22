@@ -506,6 +506,14 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
     $t = $res['data'];
     recordRunDelay($config, $t);
 
+    // Zu früh angekommen? Das weiß nur die Tafel der DB. Beiwerk: schweigt
+    // sie, bleibt der Zuglauf, wie er ist.
+    try {
+        $t = (new DbApi(new Http(6), $config['providers']['dbapi'] ?? [], $cache))->earlyArrivals($t, time());
+    } catch (Throwable $e) {
+        error_log('[train-maxxing] Verfrühung: ' . $e->getMessage());
+    }
+
     $cache->set($key, $t);
     ok(['train' => $historie($t), 'cached' => false]);
 }
