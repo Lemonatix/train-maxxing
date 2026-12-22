@@ -273,6 +273,15 @@ console.log('\nDer Zug gleitet über die Karte');
   const weg = w.fahrwegVon(w.legs[0]);
   pruefe('Halt in der Mitte: der Zug steht bis zur Abfahrt',
     soWeit(weg, start + 10 * 60_000) === soWeit(weg, start + 12 * 60_000), true);
+  // Der Punkt in der Halteliste: am Halt genau auf ihm, sonst dazwischen.
+  const { zwischenHalten } = await import('../public/assets/js/live/glide.js');
+  const inListe = (min) => { const { i, f } = zwischenHalten(weg.stellen, soWeit(weg, start + min * 60_000)); return [i, Math.round(f * 100)]; };
+  pruefe('Halteliste: kurz nach der Abfahrt noch nah am letzten Halt', inListe(-9), [0, 5]);
+  pruefe('… am Zwischenhalt auf dem Halt', [inListe(10), inListe(11)], [[1, 0], [1, 0]]);
+  pruefe('… kurz nach dessen Abfahrt', inListe(13.8), [1, 10]);
+  pruefe('… am Ziel auf dem letzten Halt', inListe(99), [2, 0]);
+  const wl = neu();
+  pruefe('Halteliste zeigt die Mitte des ersten Abschnitts', (({ i, f }) => [i, Math.round(f * 10)])(wl.zugInListe(wl.legs[0], halte.slice(1), start)), [0, 5]);
   pruefe('Ende der Fahrt = Ende der Linie', soWeit(weg, start + 99 * 60_000) === weg.mass.laenge, true);
 
   const s1 = fahre(neu(), 5);
