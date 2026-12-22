@@ -4,6 +4,7 @@
  * Teil der Startseite, aufgeteilt aus app.js (v2.0). Die Funktionen sind
  * dieselben wie vorher; was mehrere Teile brauchen, wird importiert.
  */
+import { tippbar } from './felder.js';
 import { api } from '../api.js';
 import { delayChart, punctualitySwitch, gleisNr, gleisWort } from '../render.js';
 import { trainLabel, TRACKED_JID } from '../map.js';
@@ -77,6 +78,7 @@ export function setupTrainSearch() {
   if (!form || !feld || !liste) return;
   // Heute vorbelegt - die Suche gilt immer für einen Betriebstag.
   if (tag && !tag.value) tag.value = localDateTime(Date.now()).date;
+  tippbar('date', tag, $('#train-search-date-text'));
   const zeit = (iso) => (iso ? new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '');
   const melde = (text) => {
     const li = document.createElement('li');
