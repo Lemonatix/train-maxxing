@@ -40,6 +40,7 @@ export const gesturesMethods = {
       // Finger verließ die Karte -, bliebe sonst ein "Geisterfinger" in
       // der Liste: jede neue Berührung zählte als zweiter Finger, und die
       // Karte ließ sich nur noch zoomen, nicht mehr verschieben.
+      this.beruehrtAm = performance.now();
       if (e.isPrimary) pointers.clear();
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) {
@@ -60,6 +61,7 @@ export const gesturesMethods = {
 
     vp.addEventListener('pointermove', (e) => {
       if (!pointers.has(e.pointerId)) return;
+      this.beruehrtAm = performance.now();
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (pointers.size === 2) {
@@ -138,6 +140,7 @@ export const gesturesMethods = {
     let wheelRaf = 0;
     vp.addEventListener('wheel', (e) => {
       e.preventDefault();
+      this.beruehrtAm = performance.now();
       this.stopZoomSmooth();
       // deltaMode LINE (Firefox) und PAGE liefern kleine Zahlen — hochskalieren.
       const factor = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
