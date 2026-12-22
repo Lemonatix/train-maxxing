@@ -9,3 +9,17 @@
         Deny from all
     </IfModule>
 </FilesMatch>
+
+# Keine JSON-Datei aus diesem Ordner ausliefern - vor allem nicht
+# fcm-service-account.json, den privaten Schlüssel für Firebase. PHP liest sie
+# vom Dateisystem, der Browser braucht sie nie. Die Antworten der API sind
+# davon nicht betroffen: sie kommen aus index.php.
+<FilesMatch "\.json$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
