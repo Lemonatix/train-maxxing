@@ -298,6 +298,7 @@ export function initTrips(root, actions) {
       if (s?.cancelled) { text = `${s.label} fällt aus`; cls = 'is-bad'; }
       else if (s?.error) { text = 'Echtzeit gerade nicht verfügbar'; }
       else if (s && !s.loading && s.delay == null) { text = 'Noch keine Echtzeit — Fahrplan'; }
+      else if (t.arrived) { text = 'Reise beendet'; cls = 'is-good'; }
       else if (s?.delay > 0) { text = `${s.label}: +${s.delay} min`; cls = s.delay >= 5 ? 'is-bad' : 'is-warn'; }
       else if (s && !s.loading) { text = `${s.label}: pünktlich`; cls = 'is-good'; }
       // Der einfahrende Zug steht schon auf der Karte (readyLine).
@@ -469,16 +470,21 @@ export function initTrips(root, actions) {
     const letzter = [...j.legs].reverse().find((l) => l.mode !== 'walk');
     const an = Date.parse(letzter?.arrivalReal || letzter?.arrival || t.journey.arrival);
     const unterwegs = min <= 0 && Number.isFinite(an) && an > jetzt;
-    links.append(el('span', 'trips__next-label', unterwegs ? `Ankunft ${nach}` : `Abfahrt ${erster?.from?.name || von}`));
-    const zeit = el('span', 'trips__next-time', uhr(unterwegs ? an : ab));
-    if (delay > 0 && !unterwegs) zeit.append(el('s', 'trips__next-plan', uhr(plan)));
+    // Angekommen: "beendet", bis die Reise nach ein paar Minuten unter
+    // "Vergangen" liegt. Ohne Meldung weiß das niemand - dann "laut Plan".
+    const amZiel = min <= 0 && Number.isFinite(an) && an <= jetzt;
+    if (amZiel) kopf.querySelector('.trips__next-kicker').textContent = t.arrived ? 'Gerade angekommen' : 'Müsste angekommen sein';
+    links.append(el('span', 'trips__next-label', amZiel && t.arrived ? `Angekommen in ${nach}`
+      : unterwegs || amZiel ? `Ankunft ${nach}` : `Abfahrt ${erster?.from?.name || von}`));
+    const zeit = el('span', 'trips__next-time', uhr(unterwegs || amZiel ? an : ab));
+    if (delay > 0 && !unterwegs && !amZiel) zeit.append(el('s', 'trips__next-plan', uhr(plan)));
     links.append(zeit);
     const rechts = el('div', 'trips__next-col trips__next-col--right');
     // Kurz, damit es groß neben die Abfahrt passt: "45 min", "13:30 h".
     // "noch 14:21 h" vor der Abfahrt las sich, als wäre man schon unterwegs.
     const dauer = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`);
-    rechts.append(el('span', 'trips__next-label', unterwegs ? 'noch' : min > 0 ? 'Reise startet in' : ''),
-      el('span', 'trips__next-when', unterwegs ? dauer(Math.ceil((an - jetzt) / 60000)) : min > 0 ? dauer(min) : 'fährt jetzt'));
+    rechts.append(el('span', 'trips__next-label', unterwegs ? 'noch' : amZiel ? 'Reise' : min > 0 ? 'Reise startet in' : ''),
+      el('span', 'trips__next-when', unterwegs ? dauer(Math.ceil((an - jetzt) / 60000)) : amZiel ? 'beendet' : min > 0 ? dauer(min) : 'fährt jetzt'));
     eta.append(links, rechts);
     box.append(eta);
 
@@ -490,7 +496,7 @@ export function initTrips(root, actions) {
     box.append(el('p', 'trips__next-info', info.join(' · ')));
 
     const reihe = el('div', 'trips__next-row');
-    if (LiveTracker.trackableLegs(t.journey).length > 0) {
+    if (LiveTracker.trackableLegs(t.journey).length > 0 && !amZiel) {
       const an = actions.isTracking?.(t.journey);
       const b = el('button', 'live-btn' + (an ? ' is-on' : ''), an ? 'Wird verfolgt' : 'Verfolgen');
       b.type = 'button';
@@ -527,6 +533,35 @@ export function initTrips(root, actions) {
       .catch(() => { baureihenAm = 0; });
   }
 
+  /**
+   * Die Karte ganz oben. Eine eben beendete Reise steht noch ein paar
+   * Minuten da - außer die nächste beginnt schon in der kommenden Stunde.
+   */
+  function renderNaechste(kommend, jetzt) {
+    const danach = kommend[1];
+    const vor = kommend[0]?.arrived && danach && Date.parse(danach.journey.departure) - jetzt < 3600_000 ? danach : kommend[0];
+    return vor ? renderNext(vor, jetzt) : null;
+  }
+
+  /** Was vergangen und was gerade angekommen ist - ändert es sich, wird neu gezeichnet. */
+  const standVon = (jetzt) => trips.all().map((t) => `${t.key}:${isPast(t, jetzt)}:${arrivalOf(t) < jetzt}`).join();
+  let stand = '';
+
+  /**
+   * DIE UHR LÄUFT WEITER, auch wenn sonst nichts zeichnet: nach dem Ende der
+   * Verfolgung stand die Reise noch als laufend da, bis man den Tab
+   * wechselte. Alle 20 Sekunden: "noch 12 min" nachziehen, und Beendetes
+   * nach "Vergangen" schieben.
+   */
+  setInterval(() => {
+    if (!aktiv || document.hidden) return;
+    const jetzt = Date.now();
+    if (standVon(jetzt) !== stand) { render(); return; }
+    const alt = root.querySelector(':scope > .trips__next');
+    const neu = alt && renderNaechste(trips.all().filter((t) => !isPast(t, jetzt)), jetzt);
+    if (neu && neu.textContent !== alt.textContent) alt.replaceWith(neu);
+  }, 20_000);
+
   function render() {
     const alle = trips.all();
     const jetzt = Date.now();
@@ -541,7 +576,7 @@ export function initTrips(root, actions) {
     const pendelTeil = pendeln.render();
     const wichtig = renderAlerts(kommend, jetzt);
     if (wichtig) out.push(wichtig);
-    const naechste = kommend[0] && renderNext(kommend[0], jetzt);
+    const naechste = renderNaechste(kommend, jetzt);
     if (naechste) out.push(naechste);
     if (alle.length === 0) {
       // Den Hinweis aufs Pendeln nur, solange es keine Pendelstrecke gibt.
@@ -551,6 +586,7 @@ export function initTrips(root, actions) {
         + (pendelTeil.length ? '' : ' Eine Strecke, die du regelmäßig fährst, merkt „Pendelstrecke“ über der Trefferliste.')));
     }
 
+    stand = standVon(jetzt);
     let tag = null;
     let liste = null;
     for (const t of kommend) {
