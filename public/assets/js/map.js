@@ -3014,7 +3014,14 @@ export class RouteMap {
       return { trains, own, focus: focus === found ? own : focus };
     }
     if (found) {
-      return { trains, own: found, focus };
+      // Der verfolgte Zug gehört AUF seine Linie: Gemeldete Positionen liegen
+      // oft ein paar hundert Meter daneben. Wer weiter weg ist, fährt wohl
+      // eine Umleitung - der bleibt, wo er ist.
+      const p = snapToLine([found.lat, found.lon], this.tracked.geometry);
+      if (!p || metresBetween([found.lat, found.lon], p) >= 1500) return { trains, own: found, focus };
+      const own = { ...found, lat: p[0], lon: p[1] };
+      trains[trains.indexOf(found)] = own;
+      return { trains, own, focus: focus === found ? own : focus };
     }
 
     const own = {
