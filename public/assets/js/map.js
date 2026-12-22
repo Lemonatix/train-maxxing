@@ -17,5 +17,5 @@
 // Aufgeteilt in v2.0: der Code liegt in map/; diese Datei reicht die
 // bisherigen Exporte weiter, damit alle Importe gleich bleiben.
 
-export { setMapTheme, levelName, levelWords, trainLabel, TRACKED_JID, sameTrain, lineKey, sameLine, sameDirection, nextOnLine, snapToLine, geoErrorText, formatMeters, walkText, legGeometryFromRun, journeyKm, geometryOf, walksOf } from './map/util.js';
+export { setMapTheme, levelName, levelWords, trainLabel, TRACKED_JID, sameTrain, lineKey, sameLine, sameDirection, nextOnLine, snapToLine, splitAtTrain, geoErrorText, formatMeters, walkText, legGeometryFromRun, journeyKm, geometryOf, walksOf } from './map/util.js';
 export { RouteMap } from './map/routeMap.js';
