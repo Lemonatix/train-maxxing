@@ -2,6 +2,10 @@
 
 ## Nächste Version
 
+- **Zu früh angekommen**: Die Live-Verfolgung zeigt verfrühte Ankünfte an
+  deutschen Bahnhöfen, in Grün. ÖBB und bahn.de melden dann „pünktlich“; die
+  wirkliche Ankunft kommt von der Tafel der DB (`DbApi::earlyArrivals()`,
+  Schlüssel nötig).
 - **Der verfolgte Zug fährt fließend über die Karte**: Der Punkt bewegt
   sich in jedem Bild ein Stück entlang der Strecke, statt alle 15 bis 30
   Sekunden zu springen (neben der Verfolgung jede Sekunde). Neue Meldungen
