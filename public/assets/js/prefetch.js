@@ -192,6 +192,21 @@ export function reliabilityOf(journey, isTakt = () => false) {
 }
 
 /**
+ * Bekommt der Umstieg vor `leg` eine Warnung? Nach der Pünktlichkeit des
+ * Zubringers, wo bekannt, sonst nach Minuten.
+ *
+ * EINE Regel für Anzeige und Nachladen: Vorher warnte die Karte im Takt
+ * schon unter zehn Minuten, geladen wurde nur bis vier - dazwischen stand
+ * "nächste Fahrt dieser Linie wird geprüft …" für immer da.
+ */
+export function umstiegKnapp(journey, leg) {
+  const risiko = missChance(journey, leg);
+  return risiko
+    ? risiko.chance >= RISK_SHOW || (leg.transferMin ?? 99) <= TIGHT_MAX
+    : Boolean(leg.transferRisk && leg.transferRisk !== 'ok');
+}
+
+/**
  * Die offenen Nachladungen für die sichtbaren Treffer.
  *
  * Ein Abschnitt gilt als erledigt, sobald einer seiner Zustandsmerker
@@ -235,7 +250,8 @@ export function pendingLoads(ranked, visible) {
       const live = typeof leg.transferMinLive === 'number' ? leg.transferMinLive : gap;
       // Knapp nach Minuten ODER wackelig nach der Pünktlichkeit des Zubringers.
       const knapp = Math.min(gap, live) <= TIGHT_MAX
-        || (missChance(journey, leg)?.chance ?? 0) >= RISK_SHOW;
+        || (missChance(journey, leg)?.chance ?? 0) >= RISK_SHOW
+        || (takt && umstiegKnapp(journey, leg));
       if (!knapp || !leg.from?.id) continue;
 
       // TAKTVERKEHR: hier ist die nächste ganze Verbindung zum Ziel die
