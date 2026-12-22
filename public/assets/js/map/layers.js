@@ -289,9 +289,17 @@ export const layersMethods = {
     }
 
     // --- Halte der aktiven Route ---
+    // Die Namen der verfolgten Fahrt suchen sich zuerst ihren Platz, auch
+    // wenn sie erst weiter unten gezeichnet werden. Ist sie zugleich die
+    // gewählte Verbindung, stehen ihre Halte nur einmal da.
+    const belegt = [];
+    const verfolgt = this.trackedStopLayer(w, h, toPx, belegt);
     const active = this.ranked[this.activeIdx];
-    if (active) {
-      this.renderWalks(svg, active.journey, toPx);
+    const dieselbe = active && this.tracked?.journey
+      && (active.journey === this.tracked.journey
+        || (active.journey.id != null && active.journey.id === this.tracked.journey.id));
+    if (active) this.renderWalks(svg, active.journey, toPx);
+    if (active && !dieselbe) {
       const stops = stopsOf(active.journey);
       for (const s of stops) {
         const [x, y] = toPx([s.lat, s.lon]);
@@ -308,7 +316,7 @@ export const layersMethods = {
       }
       // Ab Zoom 9 auch Zwischenhalte beschriften, sonst nur die wichtigen.
       const labelled = this.zoom >= 9 ? stops : stops.filter((s) => s.major);
-      placeLabels(svg, labelled, toPx, w, h);
+      placeLabels(svg, labelled, toPx, w, h, belegt);
     }
 
     // Bauarbeiten ganz unten: sie sind Hintergrundinformation und dürfen
@@ -318,6 +326,7 @@ export const layersMethods = {
     // Die verfolgte Route zuletzt vor den Zügen: sie soll über den
     // Suchergebnissen liegen, aber unter den Positionsmarkern.
     this.renderTracked(svg, toPx);
+    if (verfolgt) svg.append(verfolgt);
     this.renderLiveTrains(svg, w, h, toPx);
     this.renderUserLocation(svg, w, h, toPx);
   },
