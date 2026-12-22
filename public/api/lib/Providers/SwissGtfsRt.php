@@ -15,6 +15,11 @@
  * unterwegs, fehlen im Feed die passierten Halte - dann zählt der letzte
  * Halt (jid "#LS#8508100#").
  *
+ * EINDEUTIG WIRD ES ERST MIT DER LINIE: Um 23:05 fahren die S 36 aus Waldshut
+ * und die S 41 aus Winterthur los, beide nach Bülach. Die Linie steht im Feed
+ * in der route_id ("91-36-j27-1"), die Zugnummer in der sjyid
+ * ("ch:1:sjyid:100046:23995-001"), in der jid beides unter "#ZE#".
+ *
  * FAIRER UMGANG: Die Datei ist rund 3 MB groß. Höchstens einmal je Minute
  * geholt; das Verzeichnis liegt im Cache, jede Kartenabfrage liest nur das.
  */
@@ -39,13 +44,16 @@ final class SwissGtfsRt
     }
 
     /**
-     * Verzeichnis "S<UIC erster Halt>|HHMM" und "Z<UIC letzter Halt>|HHMM"
-     * (HHMM: Abfahrt am ersten Halt) -> [ausgefallen, [[Halt-Nr., Ankunft s, Abfahrt s, '', entfällt], ...]].
+     * Verzeichnis: 'F' -> Fahrten [ausgefallen, [[Halt-Nr., Ankunft s,
+     * Abfahrt s, '', entfällt], ...], Linie], dazu die Schlüssel (HHMM:
+     * Abfahrt am ersten Halt) -> Platz in 'F'. -1: mehrere Fahrten passen.
+     *   "N<Zugnummer>|HHMM", "L<UIC letzter Halt>|HHMM|<Linie>",
+     *   "S<UIC erster Halt>|HHMM", "Z<UIC letzter Halt>|HHMM"
      * null: Feed nicht erreichbar.
      */
     public function index(): ?array
     {
-        $cached = $this->cache?->get('chrt:index', 60);
+        $cached = $this->cache?->get('chrt:index2', 60);
         if (is_array($cached)) {
             return $cached;
         }
@@ -71,14 +79,17 @@ final class SwissGtfsRt
             $this->cache?->set('chrt:fehler', 1);
             return null;
         }
-        $this->cache?->set('chrt:index', $index);
+        $this->cache?->set('chrt:index2', $index);
         return $index;
     }
 
     /** GTFS-RT der Schweiz -> Verzeichnis (siehe index()). */
     public static function buildIndex(string $bin): array
     {
-        $index = [];
+        $index = ['F' => []];
+        $merke = static function (string $k, int $i) use (&$index): void {
+            $index[$k] = isset($index[$k]) ? -1 : $i;
+        };
         foreach (GtfsRt::trips($bin) as $f) {
             $start = GtfsRt::minutes($f['start']);
             if ($start === null || $f['stops'] === []) {
@@ -93,11 +104,22 @@ final class SwissGtfsRt
                 $halte[] = [$s[0], $s[1], $s[2], '', $s[4]];
             }
             $hhmm = sprintf('%02d%02d', intdiv($start, 60) % 24, $start % 60);
+            // "91-…" ist die Bahn; Bus und Tram haben eigene Linien.
+            $linie = preg_match('/^91-0*(\d{1,3})(?:-|$)/', (string) $f['route'], $m) ? $m[1] : '';
+            $nummer = preg_match('/:sjyid:\d+:0*(\d{1,6})-\d+$/', (string) $f['extra'], $m) ? $m[1] : '';
+            $i = count($index['F']);
+            $index['F'][] = [$f['cancelled'], $halte, $linie];
+            if ($nummer !== '' && ($linie !== '' || str_starts_with((string) $f['route'], '91-'))) {
+                $merke('N' . $nummer . '|' . $hhmm, $i);
+            }
             if ($erster !== null) {
-                $index['S' . $erster . '|' . $hhmm] = [$f['cancelled'], $halte];
+                $merke('S' . $erster . '|' . $hhmm, $i);
             }
             if ($letzter !== null) {
-                $index['Z' . $letzter . '|' . $hhmm] = [$f['cancelled'], $halte];
+                $merke('Z' . $letzter . '|' . $hhmm, $i);
+                if ($linie !== '') {
+                    $merke('L' . $letzter . '|' . $hhmm . '|' . $linie, $i);
+                }
             }
         }
         return $index;
@@ -114,11 +136,28 @@ final class SwissGtfsRt
         }
         $hhmm = str_pad($m[2], 4, '0', STR_PAD_LEFT);
         $ziel = preg_match('/#LS#(\d{7})#/', $jid, $z) ? $z[1] : '';
-        $f = $index['S' . $m[1] . '|' . $hhmm] ?? $index['Z' . $ziel . '|' . $hhmm] ?? null;
+        $f = self::fahrt($index, $jid, $m[1], $ziel, $hhmm);
         if ($f === null || $f[0] || $f[1] === []) {
             return null;
         }
         return GtfsRt::delayAt($f[1], self::position($jid, $f[1], $now));
+    }
+
+    /** Die Fahrt im Verzeichnis: erst Zugnummer und Linie, dann Start oder Ziel allein. */
+    private static function fahrt(array $index, string $jid, string $start, string $ziel, string $hhmm): ?array
+    {
+        // Bei S-Bahnen ist "#ZE#" die Linie, bei IR und IC die Zugnummer.
+        $ze = preg_match('/#ZE#0*(\d{1,6})#/', $jid, $z) ? $z[1] : '';
+        $hole = static fn(string $k): ?array => $index['F'][$index[$k] ?? -1] ?? null;
+        $f = $ze === '' ? null
+            : (strlen($ze) > 2 || preg_match('/#CA#(EC|ECE|IC|ICE|RJX?|TGV|NJ|EN)#/i', $jid) ? $hole('N' . $ze . '|' . $hhmm) : null)
+                ?? $hole('L' . $ziel . '|' . $hhmm . '|' . $ze);
+        if ($f !== null) {
+            return $f;
+        }
+        $f = $hole('S' . $start . '|' . $hhmm) ?? $hole('Z' . $ziel . '|' . $hhmm);
+        // Dieselbe Minute, dasselbe Ziel, aber eine andere Linie: nicht dieser Zug.
+        return $f !== null && strlen($ze) <= 2 && $ze !== '' && $f[2] !== '' && $f[2] !== $ze ? null : $f;
     }
 
     /** Halt-Nummer, an der die Fahrt gerade ist (siehe GtfsRt::position). */
