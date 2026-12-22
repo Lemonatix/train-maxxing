@@ -1076,6 +1076,23 @@ console.log('\nDatum und Uhrzeit tippen, Steig beim Bus, angezeigte Minuten');
   pruefe('Datum: der angezeigte Text mit Wochentag lässt sich wieder lesen', parseDatum('Di., 22.12.26', heute), '2026-12-22');
   pruefe('Uhrzeit: 8, 830, 0830, 8.30; 24:10 und 8:75 abgelehnt',
     ['8', '830', '0830', '8.30', '24:10', '8:75'].map(parseZeit), ['08:00', '08:30', '08:30', '08:30', null, null]);
+  const { splitAtTrain } = await import('../public/assets/js/map.js');
+  const hin = [[48, 9], [48, 9.1], [48, 9.2]];
+  const weiter = [[48, 9.2], [48, 9.1], [48.1, 9.1]];
+  const lang = (l) => l.map((p) => p.map(([a, b]) => `${a},${b.toFixed(2)}`).join(' '));
+  let g = splitAtTrain([hin, weiter], { teil: 0, anteil: 0.7 }, [48, 9.15]);
+  pruefe('verfolgte Strecke: am Zug geteilt', [lang(g.gefahren), lang(g.offen)],
+    [['48,9.00 48,9.10 48,9.15'], ['48,9.15 48,9.20', '48,9.20 48,9.10 48.1,9.10']]);
+  g = splitAtTrain([hin, weiter], { teil: 1, anteil: 0.2 }, [48, 9.15]);
+  pruefe('Kopfbahnhof: gleiche Stelle, zweiter Zug', [lang(g.gefahren), lang(g.offen)],
+    [['48,9.00 48,9.10 48,9.20', '48,9.20 48,9.15'], ['48,9.15 48,9.10 48.1,9.10']]);
+  const kehre = [[48, 9], [48, 9.2], [48, 9]];
+  pruefe('Kehrt der Zug mitten im Abschnitt um, zählt die Zeit',
+    [0.2, 0.8].map((anteil) => splitAtTrain([kehre], { teil: 0, anteil }, [48, 9.1]).gefahren[0].length), [2, 3]);
+  pruefe('vor der Fahrt, beim Umstieg, nach der Ankunft: gefahrene Abschnitte',
+    [splitAtTrain([hin, weiter], { teil: 0 }, null), splitAtTrain([hin, weiter], { teil: 1 }, null),
+      splitAtTrain([hin, weiter], { teil: 2 }, [48, 9])].map((x) => [x.gefahren.length, x.offen.length]),
+    [[0, 2], [1, 1], [2, 0]]);
   const { monatsblatt } = await import('../public/assets/js/app/auswahl.js');
   const dez = monatsblatt(2026, 11);
   const feb = monatsblatt(2027, 1);
