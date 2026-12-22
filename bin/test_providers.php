@@ -307,6 +307,35 @@ pruefe('Treppe ohne Ebene bleibt draußen (Straßenraum)',
 echo "\nDB - Wagenreihung (ICE 1211, München Hbf Gleis 12)\n";
 
 $wr  = fixture('db_wagenreihung.json');
+// Ein Ausfall der DB darf nicht als "keine Reihung" gemerkt werden.
+$falschHttp = new class extends Http {
+    public array $folge = [];
+    public int $n = 0;
+    public function __construct() {}
+    public function withBrowserTls(): self { return $this; }
+    public function getJson(string $url, array $headers = []): array
+    {
+        $this->n++;
+        [$status, $json] = array_shift($this->folge);
+        return ['ok' => $status === 200, 'status' => $status, 'body' => '', 'error' => null, 'json' => $json];
+    }
+};
+$seqDir = sys_get_temp_dir() . '/tm-seq-' . bin2hex(random_bytes(4));
+mkdir($seqDir);
+$csTest = new CoachSequence($falschHttp, ['source' => 'bahnde', 'endpoint' => 'https://example.invalid/x'], new Cache($seqDir));
+$frage = static fn(string $nr) => $csTest->sequence('8000261', $nr, 'ICE', '2026-12-22T15:02:00+01:00');
+$falschHttp->folge = [[429, null], [200, $wr]];
+pruefe('Wagenreihung: nach einem Aussetzer wird einmal nachgefasst', is_array($frage('1')) && !$csTest->failed, true);
+$falschHttp->folge = [[0, null], [503, null], [200, $wr]];
+pruefe('Wagenreihung: ein Ausfall wird als solcher gemeldet', [$frage('2'), $csTest->failed], [null, true]);
+pruefe('Wagenreihung: ein Ausfall wird nicht gemerkt', is_array($frage('2')) && !$csTest->failed, true);
+$falschHttp->folge = [[404, null]];
+$falschHttp->n = 0;
+pruefe('Wagenreihung: "gibt es nicht" ist kein Ausfall und wird gemerkt',
+    [$frage('3'), $csTest->failed, $frage('3'), $falschHttp->n], [null, false, null, 1]);
+array_map('unlink', glob($seqDir . '/*') ?: []);
+@rmdir($seqDir);
+
 $seq = CoachSequence::mapSequence($wr);
 pruefe('Bahnsteig mit Sektoren A–G', [$seq['platform'], array_column($seq['sectors'], 'name')],
     ['12', ['A', 'B', 'C', 'D', 'E', 'F', 'G']]);
