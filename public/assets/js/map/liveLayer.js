@@ -9,9 +9,15 @@ import { placeLabels } from './routeMap.js';
 
 /**
  * Der verfolgte Zug: ein Pfeil in Fahrtrichtung, Spitze oben, Mitte bei 0/0.
- * Alle Ecken und das Heck sind gerundet.
+ * Die Ecken sind gerundet, das Heck ist nach innen gewölbt.
  */
-const PFEIL = 'M-2.4 -9.2 Q0 -14.3 2.4 -9.2 L8.4 3.6 Q10.5 8 6 8.8 Q0 9.9 -6 8.8 Q-10.5 8 -8.4 3.6 Z';
+const PFEIL = 'M-2.4 -9.2 Q0 -14.3 2.4 -9.2 L8.6 4.6 Q10.6 9.1 6 6.6 Q0 3.3 -6 6.6 Q-10.6 9.1 -8.6 4.6 Z';
+
+/**
+ * Herausgezoomt kleiner: volle Größe ab Stadtzoom (13), gut die Hälfte, wo
+ * das ganze Land im Bild ist (7) - dort deckte der Pfeil halbe Regionen zu.
+ */
+const pfeilGroesse = (zoom) => Math.max(0.55, Math.min(1, 0.55 + (zoom - 7) * 0.075));
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const liveLayerMethods = {
@@ -84,7 +90,7 @@ export const liveLayerMethods = {
     const kurs = e.pfeil ? this.pfeilKurs(pos) : null;
     if (kurs != null && Math.abs(((kurs - e.kurs + 540) % 360) - 180) > 1) {
       e.kurs = kurs;
-      e.pfeil.setAttribute('transform', `translate(${e.x.toFixed(1)} ${e.y.toFixed(1)}) rotate(${kurs.toFixed(1)})`);
+      e.pfeil.setAttribute('transform', `translate(${e.x.toFixed(1)} ${e.y.toFixed(1)}) rotate(${kurs.toFixed(1)}) scale(${e.groesse})`);
     }
     if (Math.hypot(x - e.jetzt[0], y - e.jetzt[1]) < 0.15) return;
     e.jetzt = [x, y];
@@ -406,8 +412,10 @@ export const liveLayerMethods = {
         dot.setAttribute('r', t === own ? '6' : t === focus ? '5' : '3.2');
       } else {
         dot.setAttribute('d', PFEIL);
-        dot.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${kurs.toFixed(1)})`);
-        Object.assign(this._eigen, { pfeil: dot, kurs });
+        const groesse = pfeilGroesse(this.zoom).toFixed(2);
+        dot.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${kurs.toFixed(1)}) scale(${groesse})`);
+        halo.setAttribute('r', (14 * groesse).toFixed(1));
+        Object.assign(this._eigen, { pfeil: dot, kurs, groesse });
       }
       dot.setAttribute('class', 'map__train-dot');
       g.append(dot);
@@ -428,7 +436,7 @@ export const liveLayerMethods = {
         lab.setAttribute('x', (x + 6).toFixed(1));
         lab.setAttribute('y', (y - 5).toFixed(1));
         lab.setAttribute('class', 'map__train-label');
-        lab.setAttribute('x', (x + (t === own ? 10 : 6)).toFixed(1));
+        lab.setAttribute('x', (x + (t === own ? 14 : 6)).toFixed(1));
         lab.textContent = t === focus || t === own ? trainLabel(t) : t.line;
         g.append(lab);
       }
