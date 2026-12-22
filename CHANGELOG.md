@@ -10,7 +10,8 @@
   immer die erwartete Zeit, auch wenn sie gleich ist. Zu früh steht in Grün:
   ÖBB und bahn.de melden dann „pünktlich“, die Prognose kommt deshalb von
   der Tafel der DB, bis drei Stunden voraus (`DbApi::expectedArrivals()`,
-  Schlüssel nötig).
+  Schlüssel nötig). Vergangene Halte werden nachgetragen, auch wenn man die
+  Verfolgung erst später öffnet.
 - **Basel SBB**: Hält ein Zug nur dort in der Schweiz, kommt die erwartete
   Ankunft jetzt von der SBB. Die ÖBB meldete die abweichende Planzeit der
   SBB als Verspätung („+6“). Planen SBB und DB verschieden, zählt nur die
