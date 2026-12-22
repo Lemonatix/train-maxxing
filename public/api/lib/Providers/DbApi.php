@@ -340,6 +340,63 @@ final class DbApi
         return $out;
     }
 
+    /** So lange vor und nach der Planankunft wird die Tafel gefragt. */
+    private const FRUEH_FENSTER = 900;
+
+    /**
+     * Verfrühte Ankünfte in einen Zuglauf eintragen.
+     *
+     * ÖBB und bahn.de kennen kein "zu früh": sie melden dann die Planzeit
+     * als Ist-Zeit. ICE 1064 stand am 22.12.2026 um 18:56 in Offenburg,
+     * beide sagten 19:00. Die Tafel (OpenBoards) hat die wirkliche Ankunft.
+     *
+     * Gefragt wird nur an deutschen Halten, die gerade anstehen, höchstens
+     * drei; was einmal gesehen wurde, bleibt zwölf Stunden gemerkt - sonst
+     * spränge der Halt nach der Abfahrt auf "pünktlich" zurück. Verspätete
+     * Halte bleiben unberührt, ebenso alles bei einem Fehler der Quelle.
+     *
+     * @param array<string,mixed> $lauf Zuglauf wie von OebbHafas::journeyDetails()
+     */
+    public function earlyArrivals(array $lauf, int $now): array
+    {
+        $num = trim((string) ($lauf['trainNumber'] ?? ''));
+        if ($num === '' || $this->cache === null || !$this->isConfigured()) {
+            return $lauf;
+        }
+        $gefragt = 0;
+        foreach ((array) ($lauf['stops'] ?? []) as $i => $s) {
+            $eva  = (string) ($s['id'] ?? '');
+            $plan = strtotime((string) ($s['arrival'] ?? ''));
+            $real = strtotime((string) ($s['arrivalReal'] ?? ''));
+            if (!preg_match('/^80\d{5}$/', $eva) || $plan === false || !empty($s['cancelled'])
+                || ($real !== false && $real !== $plan)) {
+                continue;
+            }
+            $key = 'frueh:' . $num . ':' . $eva . ':' . $plan;
+            $an  = $this->cache->get($key, 43200);
+            if (abs($plan - $now) <= self::FRUEH_FENSTER && $gefragt < 3) {
+                $gefragt++;
+                $res = $this->openBoard($eva, $plan - 1200, $plan + 120, true);
+                if ($res['ok']) {
+                    foreach ($res['data'] as $e) {
+                        if (($e['number'] ?? '') === $num && strtotime((string) ($e['ar']['pt'] ?? '')) === $plan) {
+                            $an = $e['ar']['ct'] ?? '';
+                            $this->cache->set($key, $an);
+                            break;
+                        }
+                    }
+                }
+            }
+            $ist = is_string($an) ? strtotime($an) : false;
+            if ($ist !== false && intdiv($ist, 60) < intdiv($plan, 60)) {
+                $lauf['stops'][$i]['arrivalReal'] = $an;
+                $lauf['stops'][$i]['delay'] = intdiv($ist, 60) - intdiv($plan, 60);
+                $lauf['hasRealtime'] = true;
+            }
+        }
+        return $lauf;
+    }
+
     /** ISO-Zeit mit Sekunden auf die Minute, wie time() sie liefert. */
     private static function isoMinute(?string $t): ?string
     {
