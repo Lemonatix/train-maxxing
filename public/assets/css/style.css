@@ -1363,8 +1363,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 /* --- Verfolgte Verbindung auf der Karte ------------------------------ */
 
 /* Liegt über den Suchergebnissen und fängt keine Klicks ab — sie ist eine
-   Anzeige, keine Auswahl. Grün statt Akzentblau, damit sie sich von der
-   ausgewählten Route unterscheidet. */
+   Anzeige, keine Auswahl. Kräftiges Rot für das, was noch kommt, ein
+   ruhigerer Ton für das Gefahrene; die gesuchte Verbindung daneben bekommt
+   einen dritten (--searched), damit man die beiden nicht verwechselt. */
 .map__tracked { pointer-events: none; }
 
 .map__tracked-casing {
@@ -1378,10 +1379,12 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__tracked-line {
   fill: none;
   stroke: var(--tracked);
-  stroke-width: 4;
+  stroke-width: 4.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.map__tracked-line.is-done { stroke: var(--tracked-done); }
+.has-tracked .map__route.is-active .map__line { stroke: var(--searched); stroke-width: 3; }
 
 .map__tracked-end {
   fill: var(--map-stop-fill);
@@ -1648,12 +1651,12 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__train.is-slow .map__train-halo, .map__train.is-late .map__train-halo,
 .map__train.is-nort .map__train-halo { fill: var(--train-color); }
 
-/* Der gerade verfolgte Zug: BLAU, wie seine Strecke - Rot steht jetzt für
-   "mehr als zehn Minuten zu spät". Er wird ein zweites Mal gezeichnet, über
+/* Der gerade verfolgte Zug: ROT, wie seine Strecke. Von einem verspäteten
+   (auch rot) unterscheidet ihn der weiße Kern. Er wird ein zweites Mal gezeichnet, über
    der verfolgten Route; die Farbe gewinnt deshalb über die Pünktlichkeit. */
 .map__train.is-tracked { --train-color: var(--tracked); }
-/* WEISS MIT BLAUEM RING, nicht blau auf blau: der Punkt liegt auf seiner
-   eigenen, blauen Strecke und verschwand darin. Größer, mit Hof und mit
+/* WEISS MIT ROTEM RING, nicht rot auf rot: der Punkt liegt auf seiner
+   eigenen Strecke und verschwand darin. Größer, mit Hof und mit
    Namen daneben. */
 .map__train.is-tracked .map__train-dot {
   fill: #ffffff;
@@ -3796,8 +3799,11 @@ details.live__msg .live__msg-text {
   --mode-fern: var(--text);
   --mode-regio: #7b8794;
   --mode-walk: var(--purple);
-  /* Die verfolgte Fahrt auf der Karte: Zug und Strecke. */
-  --tracked: #2563eb;
+  /* Die verfolgte Fahrt auf der Karte: Zug und offene Strecke, Gefahrenes,
+     und die gesuchte Verbindung, solange beide zu sehen sind. */
+  --tracked: #d8102c;
+  --tracked-done: #e59aa5;
+  --searched: #6d1b34;
 }
 [data-theme="dark"] {
   --mode-ubahn: #4d8fd6;
@@ -3805,7 +3811,9 @@ details.live__msg .live__msg-text {
   --mode-tram: #e8434f;
   --mode-bus: #5b85d9;
   --mode-regio: #8f9aa6;
-  --tracked: #60a5fa;
+  --tracked: #ff2f45;
+  --tracked-done: #8f3440;
+  --searched: #ffb0b8;
 }
 
 /* Die Reise als Leiste - journeyBar() in render.js. */
