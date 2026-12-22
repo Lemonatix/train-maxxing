@@ -241,7 +241,8 @@ export const optionsMethods = {
       treffer = nextOnLine({ ...leg, departure: ab.toISOString() }, res.departures || []);
     } catch { /* dann eben die ganze Verbindungssuche */ }
     // Zwischenzeitlich kann sich das Risiko geändert haben.
-    if (this.risk?.key !== r.key) return false;
+    // Dann gleich für das neue fragen - sonst blieb "wird geprüft" stehen.
+    if (this.risk?.key !== r.key) return this.loadTakt();
     this.taktFor = r.key;
     this.taktNext = treffer;
     return treffer !== null;
@@ -255,9 +256,10 @@ export const optionsMethods = {
     // Fängt der Takt auf, braucht es keine neue Route.
     if (await this.loadTakt()) {
       this.options = [];
-      this.optionsFor = this.risk.key;
+      this.optionsFor = this.risk?.key ?? null;
       return;
     }
+    if (!this.risk) return;
 
     const trains = LiveTracker.trackableLegs(this.journey);
     const dest = trains[trains.length - 1]?.to?.id;
