@@ -3279,7 +3279,16 @@ export function punctualitySwitch(woche, ersatz, cat, num, load) {
       b.setAttribute('aria-pressed', String(an));
     }
     if (n === 7 && woche) {
+      // Sofort die Woche, die schon da ist - und dann die frischen Tage:
+      // Bei einer gemerkten Reise oder älteren Suche fehlten sonst die
+      // letzten Tage, die unter "30 Tage" längst standen.
       inhalt.replaceChildren(woche);
+      load(cat, num, 30).then((res) => {
+        if (punctRange !== 7) return;
+        const frisch = delayChart(res?.days, new Date(), 7);
+        const luecken = (bild) => bild.querySelectorAll('.is-unknown').length;
+        if (frisch && luecken(frisch) <= luecken(woche)) inhalt.replaceChildren(frisch);
+      }).catch(() => { /* dann bleibt die Woche aus der Suche */ });
       return;
     }
     // Ohne Woche aus der Suche (nur die Näherung aus der Jahresstatistik)
