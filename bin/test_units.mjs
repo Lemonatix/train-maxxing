@@ -709,6 +709,22 @@ console.log('\nGemerkte Reisen - wann ist eine vorbei?');
     isPast(reise('2026-09-24T11:00:00+02:00', '2026-09-24T12:00:00+02:00'), jetzt), false);
   pruefe('früher angekommen zählt nicht als später',
     arrivalOf(reise('2026-09-24T11:00:00+02:00', '2026-09-24T10:55:00+02:00')), Date.parse('2026-09-24T11:00:00+02:00'));
+  const da = (real) => ({ ...reise('2026-09-24T12:00:00+02:00', real), arrived: true });
+  pruefe('gemeldet angekommen: nach fünf Minuten vergangen, auch früher als geplant',
+    [isPast(da('2026-09-24T11:57:00+02:00'), jetzt), isPast(da('2026-09-24T11:54:00+02:00'), jetzt)], [false, true]);
+}
+
+// ---------------------------------------------------------------------
+console.log('\nZugpfeil - Fahrtrichtung');
+{
+  const { kursBei, messen } = await import('../public/assets/js/live/glide.js');
+  // Erst nach Norden, dann nach Osten.
+  const ecke = messen([[47.0, 8.0], [47.1, 8.0], [47.1, 8.2]]);
+  const grad = (s, m) => Math.round(kursBei(ecke, s, m));
+  pruefe('nach Norden, an der Ecke schräg, nach Osten', [grad(2000), grad(ecke.bei[1], 100), grad(ecke.laenge - 500)], [0, 45, 90]);
+  pruefe('am Anfang nach vorn, am Ende wie angekommen', [grad(0), grad(ecke.laenge)], [0, 90]);
+  const kopf = messen([[47.0, 8.0], [47.1, 8.0], [47.0, 8.0]]);
+  pruefe('Kopfbahnhof: dorthin, wo es weitergeht', Math.round(kursBei(kopf, kopf.bei[1], 100)), 180);
 }
 
 // ---------------------------------------------------------------------
