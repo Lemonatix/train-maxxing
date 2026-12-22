@@ -7,9 +7,12 @@
  * nicht. Jetzt ist der Text selbst das Feld. Das Browserfeld (type=date,
  * type=time) liegt nur noch über dem kleinen Symbol daneben und öffnet
  * Kalender bzw. Uhr - und bleibt die eine Stelle, an der der Wert steht.
+ *
+ * AM HANDY wird nur ausgewählt, ohne Tastatur: Dort liegt das Browserfeld
+ * über dem ganzen Feld (v2.css, Abschnitt 38), der Text ist nur Anzeige.
  */
 
-import { auswahl } from './auswahl.js';
+import { PC, auswahl } from './auswahl.js';
 
 const zwei = (n) => String(n).padStart(2, '0');
 
@@ -163,6 +166,15 @@ export function tippbar(art, feld, text) {
   };
 
   // Am PC: Kalender bzw. Uhr unter dem Feld, siehe auswahl.js.
+  const bedienung = () => {
+    const finger = PC != null && !PC.matches;
+    text.readOnly = finger;
+    text.tabIndex = finger ? -1 : 0;
+    feld.tabIndex = finger ? 0 : -1;
+  };
+  bedienung();
+  PC?.addEventListener?.('change', bedienung); // Tablet mit Maus dran
+
   const fenster = auswahl(art, text, {
     wert: () => feld.value,
     waehle: (v) => {
