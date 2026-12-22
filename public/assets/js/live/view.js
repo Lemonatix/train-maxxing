@@ -424,11 +424,11 @@ export const viewMethods = {
 
     // Die Meldungen des Zuges stehen oben in der Kopfkarte unter "Wichtig
     // für deine Reise" (renderAlerts) - hier standen dieselben noch einmal.
-    if (stops.length) box.append(this.renderStops(leg, stops));
+    if (stops.length) box.append(this.renderStops(leg, stops, entry));
     return box;
   },
 
-  renderStops(leg, all) {
+  renderStops(leg, all, entry = null) {
     const [from, to] = LiveTracker.ownSection(leg, all);
     const slice = from >= 0 ? all.slice(from, to + 1) : all;
 
@@ -538,6 +538,11 @@ export const viewMethods = {
       }
       list.append(li);
     });
+    // Der Zug auf der Linie zwischen den Halten - weiter bewegt ihn glide.js.
+    if (entry && entry === this.currentEntry()) {
+      this.listenZug = { entry, slice, list, punkt: el('span', 'live__stop-train') };
+      this.setzeListenZug();
+    }
     return list;
   },
 };
