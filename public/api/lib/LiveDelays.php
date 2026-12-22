@@ -53,8 +53,10 @@ final class LiveDelays
             if (($t['delay'] ?? null) !== null) {
                 continue;
             }
-            // Schweiz: über Start und Abfahrt in der jid, auch ohne Zugnummer (S 11).
-            if (preg_match('/#1S#85\d{5}#/', (string) ($t['jid'] ?? ''))) {
+            // Schweiz: über Start, Ziel und Abfahrt in der jid, auch ohne
+            // Zugnummer (S 11). Start ODER Ziel: die S 36 nach Bülach beginnt
+            // in Waldshut und stand deshalb grau auf der Karte.
+            if (preg_match('/#(1S|LS)#85\d{5}#/', (string) ($t['jid'] ?? ''))) {
                 $ch[$i] = (string) $t['jid'];
             }
             // Deutschland: Start oder Ziel in Deutschland (EVA 80…).
