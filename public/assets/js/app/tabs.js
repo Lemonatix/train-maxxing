@@ -198,4 +198,6 @@ export function setupTabs() {
   };
   trips.onChange(zaehle);
   zaehle();
+  // Eine beendete Reise zählt nach ein paar Minuten von selbst nicht mehr.
+  setInterval(zaehle, 60_000);
 }
