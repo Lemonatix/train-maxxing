@@ -7,8 +7,9 @@
 import { tippbar } from './felder.js';
 import { api } from '../api.js';
 import { delayChart, punctualitySwitch, gleisNr, gleisWort } from '../render.js';
-import { trainLabel, TRACKED_JID } from '../map.js';
+import { sameTrain, trainLabel, TRACKED_JID } from '../map.js';
 import { LiveTracker } from '../live.js';
+import { stopTimeLine } from '../live/util.js';
 import { $, live, map, state } from './state.js';
 import { nextStopDelay } from './search.js';
 import { showTab } from './tabs.js';
@@ -211,6 +212,57 @@ export function runPosition(stops, now = Date.now()) {
   return null;
 }
 
+/**
+ * DER LAUF WIE IN DER VERFOLGUNG: ÖBB, dazu DB, SBB und die Landesquellen
+ * (LiveTracker.fetchRun). Vorher fragte das Zugfenster nur die ÖBB, und
+ * derselbe Zug hatte hier andere Zeiten als im Reisen-Tab.
+ *
+ * Ist es der verfolgte Zug, gilt genau sein Abschnitt: er trägt die Kennung
+ * der DB, die der Punkt auf der Karte nicht hat.
+ */
+function holeLauf(train) {
+  const gleich = (live?.legs || []).find((e) => e.src && (e.leg === train.leg || (sameTrain(e.leg, train)
+    // Dieselbe Nummer fährt morgen wieder.
+    && Math.abs(Date.parse(e.leg.departure || '') - Date.now()) < 12 * 3600_000)));
+  if (gleich) return LiveTracker.fetchRun(gleich);
+  const leg = {
+    jid: train.jid, trainNumber: train.trainNumber || '', category: train.category || '',
+    line: train.line || '', direction: train.direction || '',
+  };
+  return LiveTracker.fetchRun({ leg, jid: train.jid, src: 'hafas' });
+}
+
+/**
+ * Das offene Fenster frischt sich auf wie die Verfolgung - sonst standen
+ * dort nach ein paar Minuten ältere Zeiten als im Reisen-Tab. Neu
+ * gezeichnet werden nur Lage und Halte.
+ */
+let auffrischen = null;
+function frischHalten(panel, train, signal) {
+  clearInterval(auffrischen);
+  let laeuft = false;
+  const takt = auffrischen = setInterval(async () => {
+    if (signal.aborted || panel.hidden) { clearInterval(takt); return; }
+    // Nur, solange man es sieht (Tab der App und des Browsers).
+    if (laeuft || document.hidden || panel.offsetParent === null) return;
+    laeuft = true;
+    try {
+      const { train: t } = await holeLauf(train);
+      if (signal.aborted || panel.hidden) return;
+      zeigeLage(panel, t);
+      const alt = panel.querySelector('.train-panel__stops');
+      if (alt) {
+        const oben = alt.scrollTop;
+        const neu = halteListe(t);
+        alt.replaceWith(neu);
+        neu.scrollTop = oben;
+      }
+      const d = t.hasRealtime ? nextStopDelay(t.stops) : null;
+      if (d != null && train.jid) map?.setTrainDelay(train.jid, d);
+    } catch { /* der letzte Stand bleibt */ } finally { laeuft = false; }
+  }, 30_000);
+}
+
 export async function showTrainDetails(train, { focus = false } = {}) {
   const panel = $('#train-panel');
   // Der verfolgte Punkt ohne jid (U-Bahn, Bus): Lauf über den Abschnitt.
@@ -276,14 +328,11 @@ export async function showTrainDetails(train, { focus = false } = {}) {
       res = await LiveTracker.fetchRun({ leg: train.leg, jid: train.leg.jid || null, src });
       if (trainAbort.signal.aborted) return;
     } else {
-      res = await api.trainDetails(train.jid, { signal: trainAbort.signal });
-      // Belgien, Frankreich, Niederlande: HAFAS kennt dort nur den Fahrplan,
-      // die Landesquellen (SNCB, SNCF, NS) tragen Ist-Zeiten nach - wie in
-      // der Live-Verfolgung. Der Punkt auf der Karte hat nur die Zugnummer.
-      await LiveTracker.addNeighbours({ trainNumber: train.trainNumber }, res);
+      res = await holeLauf(train);
       if (trainAbort.signal.aborted) return;
     }
     renderTrainPanel(panel, head, res.train);
+    if (!train.train?.stops?.length) frischHalten(panel, train, trainAbort.signal);
     // Der Zuglauf ist genauer als die Positionsmeldung: seine Verspätung am
     // nächsten Halt gilt jetzt auch für den Punkt auf der Karte.
     // Nur mit Echtzeit: sonst steht "Ist" gleich "Plan" da und der Punkt
@@ -413,26 +462,7 @@ export function renderTrainPanel(panel, head, t) {
     dir.hidden = false;
   }
 
-  // Verspätung prominent, weil das die eigentliche Frage ist.
-  const badge = document.createElement('span');
-  badge.className = 'train-panel__delay';
-  if (t.cancelled) {
-    badge.textContent = 'Fällt aus';
-    badge.dataset.state = 'bad';
-  } else if (!t.hasRealtime) {
-    badge.textContent = 'keine Echtzeitdaten';
-    badge.dataset.state = 'unknown';
-  } else if (t.delay > 0) {
-    badge.textContent = `+${t.delay} min`;
-    badge.dataset.state = t.delay >= 5 ? 'bad' : 'warn';
-  } else {
-    badge.textContent = 'pünktlich';
-    badge.dataset.state = 'good';
-  }
-  // Vor dem Schließen-Knopf: dahinter rutschte es auf dem Handy in eine
-  // eigene Zeile.
-  head.querySelector('.train-panel__delay')?.remove();
-  head.insertBefore(badge, head.querySelector('.train-panel__close'));
+  zeigeLage(panel, t);
 
   // Diesen Zug verfolgen - den ganzen Lauf, vom ersten bis zum letzten Halt.
   const jid = state.trainJid;
@@ -507,44 +537,69 @@ export function renderTrainPanel(panel, head, t) {
     String(t.category || '').trim(), String(t.trainNumber || '').trim(), woche || bahn ? loadPunctuality : null);
   if (diagramm) panel.append(diagramm);
 
+  const liste = halteListe(t);
+  panel.append(liste);
+  // Unterwegs beginnt die Liste beim letzten Halt, nicht am Startbahnhof.
+  const vorbei = liste.querySelectorAll('.train-panel__stop.is-past');
+  const letzter = vorbei[vorbei.length - 1];
+  if (letzter && vorbei.length < liste.childElementCount) liste.scrollTop = letzter.offsetTop - liste.firstElementChild.offsetTop;
+}
+
+/**
+ * Das Abzeichen im Kopf: die Verspätung am nächsten Halt - dieselbe Zahl,
+ * die den Punkt auf der Karte färbt.
+ */
+function zeigeLage(panel, t) {
+  const badge = document.createElement('span');
+  badge.className = 'train-panel__delay';
+  const spaet = nextStopDelay(t.stops) ?? t.delay;
+  if (t.cancelled) {
+    badge.textContent = 'Fällt aus';
+    badge.dataset.state = 'bad';
+  } else if (!t.hasRealtime) {
+    badge.textContent = 'keine Echtzeitdaten';
+    badge.dataset.state = 'unknown';
+  } else if (spaet) {
+    badge.textContent = spaet > 0 ? `+${spaet} min` : `${spaet} min`;
+    badge.dataset.state = spaet >= 5 ? 'bad' : spaet > 0 ? 'warn' : 'good';
+  } else {
+    badge.textContent = 'pünktlich';
+    badge.dataset.state = 'good';
+  }
+  // Vor dem Schließen-Knopf: dahinter rutschte es auf dem Handy in eine
+  // eigene Zeile.
+  const head = panel.querySelector('.train-panel__head');
+  head.querySelector('.train-panel__delay')?.remove();
+  head.insertBefore(badge, head.querySelector('.train-panel__close'));
+}
+
+/** Die Halte mit Ankunft und Abfahrt, gezeigt wie in der Verfolgung (renderStops). */
+function halteListe(t) {
   const list = document.createElement('ol');
   list.className = 'train-panel__stops';
-
-  const fmt = (iso) => {
-    if (!iso) return null;
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? null
-      : d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
-  };
-
-  (t.stops || []).forEach((s, i) => {
+  const stops = t.stops || [];
+  const jetzt = Date.now();
+  stops.forEach((s, i) => {
     const li = document.createElement('li');
     li.className = 'train-panel__stop';
     // Der Index ist der, auf den sich from/to einer Meldung beziehen.
     li.dataset.index = String(i);
     if (s.cancelled) li.classList.add('is-cancelled');
+    const weg = Date.parse(s.departureReal || s.departure || s.arrivalReal || s.arrival || '');
+    if (weg < jetzt) li.classList.add('is-past');
 
-    const time = document.createElement('span');
-    time.className = 'train-panel__time';
-    const plan = fmt(s.departure || s.arrival);
-    const real = fmt(s.departureReal || s.arrivalReal);
-    time.textContent = plan || '--:--';
-
-    // Weicht die Ist-Zeit ab, beide zeigen: Plan durchgestrichen, Ist daneben.
-    if (real && real !== plan) {
-      time.classList.add('is-shifted');
-      const rt = document.createElement('span');
-      rt.className = 'train-panel__real';
-      rt.textContent = real;
-      li.append(time, rt);
-    } else {
-      li.append(time);
-    }
+    const zeiten = document.createElement('span');
+    zeiten.className = 'live__stop-times';
+    const zeilen = [
+      i > 0 ? stopTimeLine('an', s.arrival, s.arrivalReal) : null,
+      i < stops.length - 1 || stops.length === 1 ? stopTimeLine('ab', s.departure, s.departureReal) : null,
+    ].filter(Boolean);
+    if (zeilen.length) zeiten.append(...zeilen); else zeiten.textContent = '--:--';
 
     const name = document.createElement('span');
     name.className = 'train-panel__name';
     name.textContent = s.name;
-    li.append(name);
+    li.append(zeiten, name);
 
     if (s.platform) {
       const pl = document.createElement('span');
@@ -552,14 +607,7 @@ export function renderTrainPanel(panel, head, t) {
       pl.textContent = `${gleisWort(t)} ${gleisNr(s.platform)}`;
       li.append(pl);
     }
-    if (typeof s.delay === 'number' && s.delay > 0) {
-      const d = document.createElement('span');
-      d.className = 'train-panel__stop-delay';
-      d.textContent = `+${s.delay}`;
-      li.append(d);
-    }
     list.append(li);
   });
-
-  panel.append(list);
+  return list;
 }
