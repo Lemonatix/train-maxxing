@@ -527,16 +527,27 @@ pruefe('verspätete und ausländische Halte bleiben', [$fr['stops'][0], $fr['sto
 pruefe('eine Stunde später noch gemerkt', $fdb->expectedArrivals($flauf, $an19 + 3600)['stops'][1]['delay'], -4);
 pruefe('ohne Schlüssel unverändert', (new DbApi(new Http(1), [], $fc))->expectedArrivals($flauf, $an19), $flauf);
 pruefe('Quelle weg: die letzte Auskunft gilt weiter', $fdb->expectedArrivals($flauf, $an19)['stops'][1]['delay'], -4);
-// Basel SBB: DB und ÖBB planen 20:15, die SBB plant 20:21 und erwartet 20:18
+// Basel SBB: DB und ÖBB planen 20:15, die SBB plant 20:21 und erwartet 20:18 = pünktlich
 $an2015 = strtotime('2026-12-22T20:15:00+01:00');
-$fc->set('ojpan:1064:8500010:' . $an2015, ['um' => $an2015 - 60, 'ct' => '2026-12-22T20:18:36+01:00']);
+$fsbb = static fn(string $pt, string $ct) => $fc->set('ojpan2:1064:8500010:' . $an2015,
+    ['um' => $an2015 - 60, 'pt' => "2026-12-22T$pt+01:00", 'ct' => "2026-12-22T$ct+01:00"]);
+$fsbb('20:21:00', '20:18:36');
 $fojp = new SwissOjp(new Http(1), ['token' => 'x']);
 $fbasel = ['trainNumber' => '1064', 'stops' => [
     ['id' => '8000026', 'arrival' => '2026-12-22T20:05:00+01:00'],
     ['id' => '8500010', 'arrival' => '2026-12-22T20:15:00+01:00', 'arrivalReal' => '2026-12-22T20:21:00+01:00', 'delay' => 6],
 ]];
 $fb = $fojp->borderArrival($fbasel, $an2015 - 30, $fc)['stops'][1];
-pruefe('einziger Schweizer Halt: Prognose der SBB statt "+6"', [$fb['arrivalReal'], $fb['delay']], ['2026-12-22T20:18:36+01:00', 3]);
+pruefe('einziger Schweizer Halt: pünktlich nach dem Plan der SBB', [$fb['arrivalReal'], $fb['delay']], ['2026-12-22T20:15:00+01:00', 0]);
+$fsbb('20:21:00', '20:29:20');
+pruefe('… verspätet: gegen ihren eigenen Plan', $fojp->borderArrival($fbasel, $an2015 - 30, $fc)['stops'][1]['delay'], 8);
+$fsbb('20:21:00', '20:21:00');
+$fab = $fbasel;
+$fab['stops'][0] += ['departure' => '2026-12-22T20:08:00+01:00', 'departureReal' => '2026-12-22T20:13:00+01:00'];
+pruefe('… die Verspätung vom letzten Halt geht nicht verloren', $fojp->borderArrival($fab, $an2015 - 30, $fc)['stops'][1]['delay'], 5);
+$fsbb('20:15:00', '20:13:40');
+$fb = $fojp->borderArrival($fbasel, $an2015 - 30, $fc)['stops'][1];
+pruefe('… gleiche Pläne: die Uhrzeit der SBB', [$fb['arrivalReal'], $fb['delay']], ['2026-12-22T20:13:40+01:00', -2]);
 $fzwei = $fbasel;
 $fzwei['stops'][] = ['id' => '8500218', 'arrival' => '2026-12-22T20:45:00+01:00'];
 pruefe('zwei Schweizer Halte: bleibt Sache von trip()', $fojp->borderArrival($fzwei, $an2015, $fc), $fzwei);
