@@ -370,7 +370,7 @@ pruefe('andere Minute: kein Treffer',
 // IC 388 Schaffhausen - Stuttgart: die ÖBB-Auskunft hat dort kein Gleis.
 $chHttp = new class extends Http {
     public array $gefragt = [];
-    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8, array $daten = []): array
     {
         $out = [];
         foreach ($urls as $k => $u) {
@@ -514,19 +514,32 @@ $ort = sys_get_temp_dir() . '/tm-frueh-' . getmypid();
 @mkdir($ort);
 $fc = new Cache($ort);
 $an19 = strtotime('2026-12-22T19:00:00+01:00');
-$fc->set('ob:arrivals:8000290:' . intdiv($an19 - 1200, 60) . ':22', [
-    ['number' => '1064', 'ar' => ['pt' => '2026-12-22T19:00:00+01:00', 'ct' => '2026-12-22T18:56:14+01:00']]]);
+$fc->set('tafelan:1064:8000290:' . $an19, ['um' => $an19 - 190, 'ct' => '2026-12-22T18:56:14+01:00']);
 $fdb = new DbApi(new Http(1), ['client_id' => 'x', 'api_key' => 'x', 'endpoint' => 'http://127.0.0.1:9'], $fc);
 $flauf = ['trainNumber' => '1064', 'stops' => [
     ['id' => '8000774', 'arrival' => '2026-12-22T18:38:00+01:00', 'arrivalReal' => '2026-12-22T18:40:00+01:00', 'delay' => 1],
     ['id' => '8000290', 'arrival' => '2026-12-22T19:00:00+01:00', 'arrivalReal' => '2026-12-22T19:00:00+01:00', 'delay' => 0],
     ['id' => '8500010', 'arrival' => '2026-12-22T19:05:00+01:00', 'arrivalReal' => null],
 ]];
-$fr = $fdb->earlyArrivals($flauf, $an19 - 180);
+$fr = $fdb->expectedArrivals($flauf, $an19 - 180);
 pruefe('zu früh: Ankunft von der Tafel', [$fr['stops'][1]['arrivalReal'], $fr['stops'][1]['delay']], ['2026-12-22T18:56:14+01:00', -4]);
 pruefe('verspätete und ausländische Halte bleiben', [$fr['stops'][0], $fr['stops'][2]], [$flauf['stops'][0], $flauf['stops'][2]]);
-pruefe('eine Stunde später noch gemerkt', $fdb->earlyArrivals($flauf, $an19 + 3600)['stops'][1]['delay'], -4);
-pruefe('ohne Schlüssel unverändert', (new DbApi(new Http(1), [], $fc))->earlyArrivals($flauf, $an19), $flauf);
+pruefe('eine Stunde später noch gemerkt', $fdb->expectedArrivals($flauf, $an19 + 3600)['stops'][1]['delay'], -4);
+pruefe('ohne Schlüssel unverändert', (new DbApi(new Http(1), [], $fc))->expectedArrivals($flauf, $an19), $flauf);
+pruefe('Quelle weg: die letzte Auskunft gilt weiter', $fdb->expectedArrivals($flauf, $an19)['stops'][1]['delay'], -4);
+// Basel SBB: DB und ÖBB planen 20:15, die SBB plant 20:21 und erwartet 20:18
+$an2015 = strtotime('2026-12-22T20:15:00+01:00');
+$fc->set('ojpan:1064:8500010:' . $an2015, ['um' => $an2015 - 60, 'ct' => '2026-12-22T20:18:36+01:00']);
+$fojp = new SwissOjp(new Http(1), ['token' => 'x']);
+$fbasel = ['trainNumber' => '1064', 'stops' => [
+    ['id' => '8000026', 'arrival' => '2026-12-22T20:05:00+01:00'],
+    ['id' => '8500010', 'arrival' => '2026-12-22T20:15:00+01:00', 'arrivalReal' => '2026-12-22T20:21:00+01:00', 'delay' => 6],
+]];
+$fb = $fojp->borderArrival($fbasel, $an2015 - 30, $fc)['stops'][1];
+pruefe('einziger Schweizer Halt: Prognose der SBB statt "+6"', [$fb['arrivalReal'], $fb['delay']], ['2026-12-22T20:18:36+01:00', 3]);
+$fzwei = $fbasel;
+$fzwei['stops'][] = ['id' => '8500218', 'arrival' => '2026-12-22T20:45:00+01:00'];
+pruefe('zwei Schweizer Halte: bleibt Sache von trip()', $fojp->borderArrival($fzwei, $an2015, $fc), $fzwei);
 array_map('unlink', glob($ort . '/*') ?: []);
 @rmdir($ort);
 
@@ -1529,7 +1542,7 @@ pruefe('Grund-Code 43 als Text', DbApi::reasonText(43), 'Verspätung eines vorau
 pruefe('Halte-Fach wie im Python-Skript', array_map([DbDelayArchive::class, 'bucket'], ['618', '17178', 'SEV1']), [10, 26, 31]);
 $stopHttp = new class extends Http {
     public array $gefragt = [];
-    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8, array $daten = []): array
     {
         $out = [];
         foreach ($urls as $k => $u) {
@@ -1594,7 +1607,7 @@ pruefe('Archiv Österreich: ÖBB-Zug über die Nummer, DB-Zug gleicher Nummer oh
      [['d' => '2026-11-21', 'v' => 4, 'src' => 'db']]]);
 
 $gleisHttp = new class extends Http {
-    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8, array $daten = []): array
     {
         $out = [];
         foreach ($urls as $k => $u) {
