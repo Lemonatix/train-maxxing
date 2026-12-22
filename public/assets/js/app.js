@@ -2730,7 +2730,12 @@ function loadRun(leg) {
 function loadSequence(p) {
   const key = [p.eva, p.cat, p.num, String(p.time).slice(0, 16)].join('|');
   if (!sequenceCache.has(key)) {
-    sequenceCache.set(key, api.sequence(p).catch((err) => {
+    sequenceCache.set(key, api.sequence(p).then((res) => {
+      // Ohne Reihung nicht merken: sie kommt oft erst Stunden vor der
+      // Abfahrt, und die App bleibt auf dem Handy tagelang offen.
+      if (!res?.sequence) sequenceCache.delete(key);
+      return res;
+    }).catch((err) => {
       sequenceCache.delete(key);
       throw err;
     }));
