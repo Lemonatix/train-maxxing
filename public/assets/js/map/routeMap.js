@@ -428,10 +428,13 @@ export function overlaps(a, b, pad = 2) {
 /**
  * Platziert Haltestellennamen kollisionsfrei. Für jeden Halt werden mehrere
  * Positionen probiert; passt keine, bleibt der Name weg — ein fehlender Name
- * ist besser als zwei übereinandergedruckte. Start und Ziel haben Vorrang.
+ * ist besser als zwei übereinandergedruckte. Start und Ziel haben Vorrang,
+ * danach entscheidet `rank`, wo es einen gibt.
+ *
+ * `placed` sind schon belegte Flächen; die neuen kommen dazu. So weichen
+ * auch zwei Ebenen (verfolgte Fahrt und Suchergebnis) einander aus.
  */
-export function placeLabels(svg, stops, toPx, W, H) {
-  const placed = [];
+export function placeLabels(svg, stops, toPx, W, H, placed = []) {
 
   for (const s of stops) {
     const [x, y] = toPx([s.lat, s.lon]);
@@ -439,7 +442,7 @@ export function placeLabels(svg, stops, toPx, W, H) {
   }
 
   const order = [...stops.keys()].sort((a, b) => {
-    const rank = (i) => (stops[i].major ? 0 : 1);
+    const rank = (i) => stops[i].rank ?? (stops[i].major ? 0 : 1);
     return rank(a) - rank(b);
   });
 
