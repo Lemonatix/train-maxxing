@@ -11,7 +11,7 @@ import { initTrips } from '../tripsView.js';
 import { $, live, map, state } from './state.js';
 import { loadLines } from './search.js';
 import { searchCommute, searchTrip } from './form.js';
-import { canRun, loadBritishFare, loadOffers, loadPlatforms, loadPunctuality, loadRun, loadSequence, loadSwissFare, loadWeather } from './fallback.js';
+import { canRun, loadBritishFare, loadNextOnLine, loadOffers, loadPlatforms, loadPunctuality, loadRun, loadSequence, loadSwissFare, loadWeather } from './fallback.js';
 import { openLiveMap, stopLiveRefresh } from './livemap.js';
 
 // ======================================================================
@@ -135,6 +135,7 @@ export function setupTabs() {
         loadLines,
         canRun,
         loadRun,
+        loadNextOnLine,
       });
       tripsView.activate();
     } else {
