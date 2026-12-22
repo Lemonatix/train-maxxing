@@ -1032,6 +1032,12 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
   pruefe('wackelige 8 Minuten laden die nächsten Möglichkeiten nach',
     pendingLoads([{ journey: r }], 1).map((j) => j.kind), ['nextConnection']);
   const r2 = reise(ir(8), 0.97);
+  const { umstiegKnapp } = await import('../public/assets/js/prefetch.js');
+  const takt = { mode: 'train', category: 'S', line: 'S36', trainNumber: '1', from: { id: '8500329' }, to: { id: 'z' },
+    transferMin: 7, transferRisk: 'tight', departure: '2026-12-22T09:16:00+01:00' };
+  const s36 = { legs: [{ mode: 'train', category: 'S', line: 'S27', trainNumber: '2', from: { id: 'a' }, to: { id: '8500329' } }, takt] };
+  pruefe('S-Bahn mit 7 Minuten: wer "wird geprüft" zeigt, fragt auch',
+    [umstiegKnapp(s36, takt), pendingLoads([{ journey: s36 }], 1).map((j) => j.kind)], [true, ['nextOnLine']]);
   pruefe('verlässliche 8 Minuten laden nichts', pendingLoads([{ journey: r2 }], 1), []);
 }
 
