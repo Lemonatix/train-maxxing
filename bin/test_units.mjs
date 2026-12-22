@@ -19,7 +19,7 @@
  */
 
 import { typeOf, modelOf, FLEET_RULES, TRAIN_MODELS } from '../public/assets/js/data/trains.js';
-import { trainLabel, sameTrain, walkText, formatMeters, walksOf, geoErrorText, lineKey, nextOnLine, sameLine, sameDirection } from '../public/assets/js/map.js';
+import { trainLabel, sameTrain, walkText, formatMeters, walksOf, geoErrorText, lineKey, nextOnLine, sameLine, sameDirection, trackedStops } from '../public/assets/js/map.js';
 
 // LiveTracker legt im Konstruktor einen Listener an, und api.js baut beim
 // Laden eine URL aus `document.baseURI`. Mehr Browser braucht es für diese
@@ -1630,6 +1630,27 @@ console.log('\nGemerkte Reisen: Baureihen auffrischen');
   trips.refreshSeries(['ICE562'], {});
   const l2 = trips.all().find((t) => t.journey.legs[0].trainNumber === '562').journey.legs;
   pruefe('weiß der Server nichts mehr: gelernte Angabe fällt weg', l2[0].series, undefined);
+}
+
+// ---------------------------------------------------------------------
+console.log('\nHalte der verfolgten Fahrt auf der Karte');
+{
+  const h = (name, lat, lon, extra) => ({ name, lat, lon, ...extra });
+  const namen = (legs, zoom) => trackedStops({ legs }, zoom).map((s) => s.name);
+  const sbahn = { mode: 'train', category: 'S', line: '8', stops: [
+    h('Ismaning', 48.226, 11.672), h('Unterföhring', 48.192, 11.644), h('Ostbahnhof', 48.127, 11.605),
+    h('Marienplatz', 48.137, 11.575), h('München Hbf (tief)', 48.1405, 11.5585),
+  ] };
+  const ice = { mode: 'train', category: 'ICE', trainNumber: '1064', stops: [
+    h('München Hbf', 48.1402, 11.5601), h('Augsburg Hbf', 48.365, 10.886),
+    h('Ulm Hbf', 48.399, 9.983, { cancelled: true }), h('Stuttgart Hbf', 48.784, 9.182), h('Mannheim Hbf', 49.479, 8.469),
+  ] };
+  pruefe('mit ICE: S-Bahn nur Anfang und Ende, ICE alle Halte',
+    namen([sbahn, ice], 7), ['Ismaning', 'Mannheim Hbf', 'München Hbf', 'Augsburg Hbf', 'Stuttgart Hbf']);
+  pruefe('hineingezoomt kommen die S-Bahn-Halte dazu', namen([sbahn, ice], 12).includes('Marienplatz'), true);
+  pruefe('nur S-Bahn, Karte nah dran: alle Halte', namen([sbahn], 11).length, 5);
+  pruefe('nur S-Bahn, weit draußen: Anfang und Ende', namen([sbahn], 7), ['Ismaning', 'München Hbf (tief)']);
+  pruefe('ohne Koordinaten: nichts', namen([{ mode: 'train', category: 'S', stops: [{ name: 'A' }] }], 11), []);
 }
 
 // ---------------------------------------------------------------------
