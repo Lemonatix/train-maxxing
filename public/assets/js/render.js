@@ -1961,6 +1961,16 @@ async function sequenceInto(body, leg, actions) {
   }).catch(() => null);
 
   const seq = res?.sequence;
+  if (!seq?.vehicles?.length && (!res || res.failed)) {
+    // Ein Ausfall ist nicht "noch keine da": das sagen und neu versuchen lassen.
+    const p = el('p', 'wagen__source', 'Die Wagenreihung ist gerade nicht erreichbar. ');
+    const nochmal = el('button', 'info-link', 'Erneut versuchen');
+    nochmal.type = 'button';
+    nochmal.addEventListener('click', (e) => { e.stopPropagation(); sequenceInto(body, leg, actions); });
+    p.append(nochmal);
+    body.replaceChildren(p);
+    return;
+  }
   if (!seq?.vehicles?.length) {
     // Nicht als Fehler verkaufen: die Reihung gibt es nur am Reisetag und
     // meist erst wenige Stunden vor Abfahrt.
