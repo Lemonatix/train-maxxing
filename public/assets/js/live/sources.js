@@ -155,7 +155,7 @@ export const sourcesStatics = {
       // deutschen Halten die Ist-Zeiten der DB.
       if (leg.dbJourneyId) {
         try {
-          const db = await api.trainRun({ db: leg.dbJourneyId });
+          const db = await api.trainRun({ db: leg.dbJourneyId, num: leg.trainNumber || '' });
           if (db.train?.hasRealtime) {
             if (!res.train?.hasRealtime) {
               // Auch dann zählt in Belgien die SNCB (iRail) vor der DB.
@@ -192,7 +192,7 @@ export const sourcesStatics = {
       return res;
     }
     if (entry.src === 'db') {
-      const res = await api.trainRun({ db: leg.dbJourneyId });
+      const res = await api.trainRun({ db: leg.dbJourneyId, num: leg.trainNumber || '' });
       await LiveTracker.addNeighbours(leg, res);
       // DIE U6 UND ANDERE OHNE PROGNOSE BEI DER DB: kurz vor der Abfahrt
       // wissen MVV und MVG am Einstieg mehr. Zugeordnet wird über die
