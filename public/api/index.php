@@ -124,6 +124,7 @@ require __DIR__ . '/lib/Text.php';
 require __DIR__ . '/lib/Fares.php';
 require __DIR__ . '/lib/GbFares.php';
 require __DIR__ . '/lib/Products.php';
+require __DIR__ . '/lib/SwissLines.php';
 require __DIR__ . '/lib/Shops.php';
 require __DIR__ . '/lib/Locations.php';
 require __DIR__ . '/lib/Punctuality.php';
