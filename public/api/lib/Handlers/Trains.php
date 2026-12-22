@@ -211,7 +211,10 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         if (strlen($dbId) > 600) {
             fail('Parameter "db" ist ungültig.', 400);
         }
-        $key = 'jddb:' . md5($dbId);
+        // Der Lauf der DB nennt keine Zugnummer - die Tafeln brauchen sie.
+        $num = trim((string) ($_GET['num'] ?? ''));
+        $num = preg_match('/^\d{1,6}$/', $num) ? $num : '';
+        $key = 'jddb:' . md5($dbId . '|' . $num);
         $cached = $cache->get($key, LIVE_TTL);
         if ($cached !== null) {
             ok(['train' => $cached, 'cached' => true]);
@@ -220,6 +223,8 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
         if (!$res['ok']) {
             fail('Zuglauf bei der DB nicht verfügbar: ' . $res['error'], 502);
         }
+        $res['data'] = ['trainNumber' => $res['data']['trainNumber'] ?? '']
+            + withBoardTimes($config, $cache, ['trainNumber' => $num] + $res['data']);
         $cache->set($key, $res['data']);
         ok(['train' => $res['data'], 'cached' => false]);
     }
@@ -506,16 +511,29 @@ function handleTrainDetails(Http $http, array $config, Cache $cache): void
     $t = $res['data'];
     recordRunDelay($config, $t);
 
-    // Zu früh angekommen? Das weiß nur die Tafel der DB. Beiwerk: schweigt
-    // sie, bleibt der Zuglauf, wie er ist.
-    try {
-        $t = (new DbApi(new Http(6), $config['providers']['dbapi'] ?? [], $cache))->earlyArrivals($t, time());
-    } catch (Throwable $e) {
-        error_log('[train-maxxing] Verfrühung: ' . $e->getMessage());
-    }
-
+    $t = withBoardTimes($config, $cache, $t);
     $cache->set($key, $t);
     ok(['train' => $historie($t), 'cached' => false]);
+}
+
+/**
+ * Erwartete Ankünfte von den Bahnhofstafeln in einen Zuglauf: von der DB an
+ * deutschen Halten, von der SBB am einzigen Schweizer Halt. Beiwerk -
+ * schweigt eine Quelle, bleibt der Lauf, wie er ist.
+ */
+function withBoardTimes(array $config, Cache $cache, array $lauf): array
+{
+    try {
+        $lauf = (new DbApi(new Http(5), $config['providers']['dbapi'] ?? [], $cache))->expectedArrivals($lauf, time());
+    } catch (Throwable $e) {
+        error_log('[train-maxxing] Tafel DB: ' . $e->getMessage());
+    }
+    try {
+        $lauf = (new SwissOjp(new Http(5), $config['providers']['swiss'] ?? []))->borderArrival($lauf, time(), $cache);
+    } catch (Throwable $e) {
+        error_log('[train-maxxing] Tafel SBB: ' . $e->getMessage());
+    }
+    return $lauf;
 }
 
 /**
