@@ -464,9 +464,12 @@ export const viewMethods = {
           ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
           z.append(ist);
         } else if (r) {
-          // Echtzeit da und pünktlich: das ist eine Auskunft, kein Fahrplan.
-          time.classList.add('is-live');
-          time.title = 'pünktlich laut Echtzeit';
+          // Auch pünktlich steht die erwartete Zeit da: das ist eine
+          // Auskunft, kein Fahrplan.
+          time.classList.add('is-plan');
+          const ist = el('span', 'live__stop-real is-ontime', r);
+          ist.title = 'pünktlich laut Echtzeit';
+          z.append(ist);
         }
         zeiten.append(z);
       };
