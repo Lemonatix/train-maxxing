@@ -2,6 +2,9 @@
 
 ## Nächste Version
 
+- **Geteilte Fahrt öffnet im Reisen-Tab**: Wer den Link aus der
+  Live-Verfolgung öffnet, landet direkt dort, wo die Verfolgung steht -
+  auch der Hinweis, dass die Fahrt schon angekommen ist, erscheint dort.
 - **Halte der verfolgten Fahrt auf der Karte**: Start, Ziel, Umstiege und
   alle Halte der Fernzüge stehen als Punkte mit Namen auf der Linie. S-Bahn,
   U-Bahn, Tram, Bus und Regionalzüge zeigen ihre Zwischenhalte, sobald sie
