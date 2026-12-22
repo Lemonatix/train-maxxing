@@ -2,6 +2,21 @@
 
 ## Nächste Version
 
+- **Schweizer IR und IC mit ihrer Linie**: „IR 37“ statt „IR 2287“, wie am
+  Bahnsteig. HAFAS kennt nur die Zugnummer; die Linie kommt aus den Ist-Daten
+  von opentransportdata.swiss (`data/ch_lines.json`, einmal je Fahrplanjahr mit
+  `bin/build_ch_lines.py` neu). Die Zugsuche findet beides.
+- **Zugfenster der Live-Karte mit denselben Zeiten wie die Verfolgung**: Es
+  fragte nur die ÖBB, die Verfolgung auch DB und SBB. Jetzt nutzen beide
+  dieselbe Abfrage und dieselbe Anzeige (an und ab, Plan und erwartet), und
+  das offene Fenster frischt sich alle 30 Sekunden auf.
+- **Verspätung Schweizer Züge aus dem Ausland**: Die S 36 aus Waldshut stand
+  grau auf der Karte. Zugeordnet wird jetzt auch über Ziel, Linie und
+  Zugnummer - vorher konnten zwei Züge mit derselben Startminute und
+  demselben Ziel verwechselt werden.
+- **Reise beendet**: Nach der gemeldeten Ankunft steht das fünf Minuten lang
+  da, dann hört die Verfolgung auf und die gemerkte Reise rutscht von selbst
+  nach „Vergangen“. Ohne Echtzeit bleibt es bei 20 Minuten.
 - **Der Zug in der Halteliste steht, wo er wirklich ist**: Der rote Punkt
   klebte immer direkt vor dem nächsten Halt, auch gerade erst abgefahren.
   Jetzt wandert er mit der gefahrenen Strecke, am Bahnsteig steht er auf dem
@@ -26,8 +41,9 @@
   Wer die Karte selbst verschiebt, wird erst nach acht Sekunden zurückgeholt.
 - **Linie der Live-Verfolgung ohne graue Punkte**: An den Nähten zwischen
   zwei Halten lagen zwei halb durchsichtige Stücke übereinander.
-- **Verfolgter Zug auf der Karte**: immer ein weißer Punkt mit rotem Ring,
-  auch bei geschätzter Position - der gestrichelte Ring dort ist weg.
+- **Verfolgter Zug auf der Karte**: ein weißer Pfeil mit rotem Rand, der in
+  Fahrtrichtung zeigt - auch bei geschätzter Position. Am Bahnhof wartend
+  zeigt er dorthin, wo es weitergeht.
 - **Geteilte Fahrt öffnet im Reisen-Tab**: Wer den Link aus der
   Live-Verfolgung öffnet, landet direkt dort, wo die Verfolgung steht -
   auch der Hinweis, dass die Fahrt schon angekommen ist, erscheint dort.
