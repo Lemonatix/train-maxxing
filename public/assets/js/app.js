@@ -485,6 +485,7 @@ function setupTabs() {
         loadLines,
         canRun,
         loadRun,
+        loadNextOnLine,
       });
       tripsView.activate();
     } else {
@@ -2331,13 +2332,6 @@ async function showEarlier() {
 async function ensureFallbacks() {
   // Welche Abschnitte noch etwas brauchen, entscheidet prefetch.js - dort
   // als reine Funktion und von den Tests abgedeckt. Hier wird nur geladen.
-  const jobs = pendingLoads(state.ranked, state.visible).map(({ kind, journey, leg, dest }) => {
-    if (kind === 'replacements') return loadReplacements(journey, leg, dest);
-    if (kind === 'nextOnLine') return loadNextOnLine(leg, dest);
-    return loadNextConnection(leg, dest);
-  });
-
-  if (jobs.length === 0) return;
   // Jede Antwort gleich zeigen, statt auf die langsamste zu warten - was
   // kurz nacheinander kommt, in einem Zug. Das Neuzeichnen findet nur noch
   // 'loading'/'done'/'error' und startet nichts Neues.
@@ -2345,6 +2339,13 @@ async function ensureFallbacks() {
   const zeigen = () => {
     timer ??= setTimeout(() => { timer = null; draw(); }, 150);
   };
+  const jobs = pendingLoads(state.ranked, state.visible).map(({ kind, journey, leg, dest }) => {
+    if (kind === 'replacements') return loadReplacements(journey, leg, dest);
+    if (kind === 'nextOnLine') return loadNextOnLine(leg, dest, zeigen);
+    return loadNextConnection(leg, dest);
+  });
+
+  if (jobs.length === 0) return;
   await Promise.all(jobs.map((j) => j.then(zeigen)));
 }
 
@@ -2417,7 +2418,7 @@ function loadNextConnection(leg, dest) {
  * Verbindung zum Ziel gesucht, wie bei jedem anderen Zug - vorher stand dort
  * nur "bei Verspätung weg", ohne Ausweg.
  */
-function loadNextOnLine(leg, dest) {
+function loadNextOnLine(leg, dest, zwischen = null) {
   const at = shiftIso(leg.departure, 0);
   if (!at || lineKey(leg) === '' || !Number.isFinite(Date.parse(leg.departure || ''))) {
     // Ohne Zeit oder Linienkennung laesst sich auf der Tafel nichts zuordnen.
@@ -2426,6 +2427,14 @@ function loadNextOnLine(leg, dest) {
   }
 
   leg.nextOnLineState = 'loading';
+  // Die Tafel hilft nicht weiter: dann die ganze Verbindung. `zwischen` zeigt
+  // das gleich an - sonst stand "wird geprüft" noch die zweite Suche lang da.
+  const danach = () => {
+    if (!dest) return undefined;
+    const suche = loadNextConnection(leg, dest);
+    zwischen?.();
+    return suche;
+  };
 
   return api.departures({
     station: leg.from.id,
@@ -2439,7 +2448,7 @@ function loadNextOnLine(leg, dest) {
       const treffer = nextOnLine(leg, res.departures || []);
       if (!treffer) {
         leg.nextOnLineState = 'none';
-        return dest ? loadNextConnection(leg, dest) : undefined;
+        return danach();
       }
       leg.nextOnLine = treffer;
       leg.nextOnLineState = 'done';
@@ -2447,7 +2456,7 @@ function loadNextOnLine(leg, dest) {
     })
     .catch(() => {
       leg.nextOnLineState = 'error';
-      return dest ? loadNextConnection(leg, dest) : undefined;
+      return danach();
     });
 }
 
