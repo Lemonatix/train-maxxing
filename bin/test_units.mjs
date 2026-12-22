@@ -235,6 +235,92 @@ pruefe('trainPosition rechnet auch ohne gemeldete Position hoch', (() => {
 })(), true);
 
 // ---------------------------------------------------------------------
+console.log('\nDer Zug gleitet über die Karte');
+{
+  const { messen, ortBei, stelleAuf, soWeit } = await import('../public/assets/js/live/glide.js');
+  const { metresBetween } = await import('../public/assets/js/map.js');
+  const start = Date.now();
+  const iso = (min) => new Date(start + min * 60_000).toISOString();
+  // Mit Bogen: die Luftlinie A-B liegt weit neben der Strecke. Der Zuglauf
+  // beginnt schon vor dem Einstieg.
+  const linie = [[48, 11], [48.3, 11], [48.3, 11.5], [48, 11.5]];
+  const halte = [
+    { name: 'Vorher', lat: 47.5, lon: 10.5, departure: iso(-60) },
+    { name: 'A', lat: 48, lon: 11, arrival: iso(-12), departure: iso(-10) },
+    { name: 'M', lat: 48.3, lon: 11.25, arrival: iso(10), departure: iso(12) },
+    { name: 'B', lat: 48, lon: 11.5, arrival: iso(30) },
+  ];
+  const neu = (karte = null) => tracker([{
+    leg: zug({ trainNumber: '599', category: 'ICE', departure: iso(-10), arrival: iso(30),
+      from: { name: 'A', lat: 48, lon: 11 }, to: { name: 'B', lat: 48, lon: 11.5 },
+      geometry: linie, stops: halte.slice(1) }),
+    data: { stops: halte },
+  }], { map: karte });
+  const mass = messen(linie);
+  const fahre = (t, sekunden, je) => {
+    const wege = [];
+    for (let i = 0; i <= sekunden * 20; i++) {
+      je?.(i / 20);
+      const p = t.glidePosition(false, start + i * 50);
+      wege.push(stelleAuf(mass, [p.lat, p.lon], { soll: wege.at(-1) ?? 0 }).s);
+    }
+    return wege.slice(1).map((s, i) => s - wege[i]);
+  };
+
+  pruefe('Hin und zurück: Meter und Stelle passen zusammen',
+    [0, 1000, 40000, mass.laenge].map((s) => Math.round(stelleAuf(mass, ortBei(mass, s), { soll: s }).s) - Math.round(s)), [0, 0, 0, 0]);
+  const w = neu();
+  const weg = w.fahrwegVon(w.legs[0]);
+  pruefe('Halt in der Mitte: der Zug steht bis zur Abfahrt',
+    soWeit(weg, start + 10 * 60_000) === soWeit(weg, start + 12 * 60_000), true);
+  pruefe('Ende der Fahrt = Ende der Linie', soWeit(weg, start + 99 * 60_000) === weg.mass.laenge, true);
+
+  const s1 = fahre(neu(), 5);
+  pruefe('In jedem Bild ein kleines, gleiches Stück', s1.every((d) => d > 0 && Math.abs(d - s1[0]) < 0.05), true);
+
+  // Eine Meldung 4 km voraus darf den Punkt nicht springen lassen.
+  const karte = { liveTrains: [], liveTrainsAt: start };
+  const t2 = neu(karte);
+  const s2 = fahre(t2, 30, (sek) => {
+    if (sek !== 5) return;
+    const hier = stelleAuf(mass, [t2.glidePosition(false, start + 4950).lat, 11], {}).s;
+    const [lat, lon] = ortBei(mass, hier + 4000);
+    karte.liveTrains = [{ category: 'ICE', trainNumber: '599', lat, lon }];
+  });
+  pruefe('Neue Meldung: kein Sprung, nie rückwärts', s2.every((d) => d >= -0.01 && d < 60), true);
+  pruefe('… und nach einigen Sekunden aufgeholt', s2.reduce((a, b) => a + b, 0) > 2500, true);
+
+  // Umleitung: weit neben der Strecke bleibt die gemeldete Stelle.
+  const u = neu({ liveTrains: [{ category: 'ICE', trainNumber: '599', lat: 48.1, lon: 11.2 }], liveTrainsAt: start });
+  pruefe('Umleitung bleibt neben der Strecke', u.glidePosition(true, start).lon, 11.2);
+  const alt = neu({ liveTrains: [{ category: 'ICE', trainNumber: '599', lat: 48.1, lon: 11.2 }], liveTrainsAt: start - 600_000 });
+  pruefe('Zehn Minuten alte Meldung zählt nicht mehr', alt.glidePosition(true, start).estimated, true);
+  // Mitfahren: 40 m/s, jede Sekunde ein Fix, einmal mit und einmal ohne Tempo.
+  for (const [wie, v] of [['mit', 40], ['ohne', null]]) {
+    const g = neu();
+    g.gps = true;
+    let weit = 0;
+    const s3 = [];
+    for (let i = 0; i <= 200; i++) {
+      const jetzt = Date.now() + i * 50;
+      const wahr = 9000 + i * 2;
+      if (i % 20 === 0) {
+        const [lat, lon] = ortBei(mass, wahr);
+        g.position = { lat, lon, acc: 8, at: jetzt, v };
+        if (g.gleiter) g.gleiter.gelesen = 0;
+      }
+      const p = g.glidePosition(false, jetzt);
+      const s = stelleAuf(mass, [p.lat, p.lon], { soll: wahr }).s;
+      if (i > 120) weit = Math.max(weit, Math.abs(s - wahr));
+      s3.push(s);
+    }
+    pruefe(`Mitfahren ${wie} gemeldetem Tempo: Zug und eigene Position höchstens 15 m auseinander`, weit < 15, true);
+    pruefe('… und ohne Sprünge', s3.slice(1).every((s, i) => s - s3[i] < 6 && s - s3[i] > -1), true);
+  }
+  pruefe('metresBetween kommt aus map.js', Math.round(metresBetween([48, 11], [49, 11]) / 1000), 111);
+}
+
+// ---------------------------------------------------------------------
 console.log('\nErsatz bei Ausfall — Brücke und Zusammenführung');
 {
   const { bridgeOption, mergeAlternatives, spliceJourney } = await import('../public/assets/js/scoring.js');
