@@ -240,8 +240,10 @@ export function renderFallback(journey, leg, actions) {
       parts.push(f.changes === 0 ? 'direkt' : `${f.changes} Umstieg${f.changes > 1 ? 'e' : ''}`);
     }
 
-    const btn = el('button', 'leg__alt');
-    btn.type = 'button';
+    // In den gemerkten Reisen gibt es nichts zu übernehmen: dort nur Auskunft.
+    const waehlbar = Boolean(actions?.takeAlternative);
+    const btn = el(waehlbar ? 'button' : 'div', 'leg__alt' + (waehlbar ? '' : ' leg__alt--info'));
+    if (waehlbar) btn.type = 'button';
     btn.append(el('span', 'leg__alt-times',
       `${formatTime(f.departure)} → ${formatTime(f.arrival)}`));
     btn.append(el('span', 'leg__alt-meta', parts.join(' · ')));
@@ -254,12 +256,13 @@ export function renderFallback(journey, leg, actions) {
     if (lost != null && lost > 0) {
       btn.append(el('span', 'leg__alt-lost', `+${formatDuration(lost)}`));
     }
-    btn.append(el('span', 'leg__alt-take', 'übernehmen'));
-
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();  // nicht zugleich die Karte auswählen
-      actions?.takeAlternative?.(journey, leg, f);
-    });
+    if (waehlbar) {
+      btn.append(el('span', 'leg__alt-take', 'übernehmen'));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();  // nicht zugleich die Karte auswählen
+        actions.takeAlternative(journey, leg, f);
+      });
+    }
     list.append(btn);
   }
 
