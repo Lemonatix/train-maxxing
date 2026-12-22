@@ -11,6 +11,7 @@ import { sourcesMethods, sourcesStatics } from './sources.js';
 import { journeyStateMethods, journeyStateStatics } from './journeyState.js';
 import { optionsMethods, optionsStatics } from './options.js';
 import { positionMethods, positionStatics } from './position.js';
+import { glideMethods } from './glide.js';
 import { viewMethods, viewStatics } from './view.js';
 
 export class LiveTracker {
@@ -120,6 +121,7 @@ export class LiveTracker {
     // Route sofort zeichnen, ohne auf die Echtzeitdaten zu warten.
     this.pushToMap();
     this.map?.fitTracked();
+    this.startGlide();
 
     this.render();
     this.refresh();
@@ -153,7 +155,7 @@ export class LiveTracker {
     this.panelLeg = null;
     this.map?.setTrackedRoute(null);
     this.deskMap?.setTrackedRoute(null);
-    this.stopDeskTick();
+    this.stopGlide();
     this.panel.hidden = true;
     this.panel.classList.remove('has-map');
     this.panel.replaceChildren();
@@ -322,15 +324,13 @@ export class LiveTracker {
    * DESKTOP (v2.0): rechts neben der Verfolgung eine Karte nur mit der
    * eigenen Fahrt - Strecke, Start, Ziel und der Zug. Sie wird einmal
    * gebaut und bei jedem Neuzeichnen wieder eingehängt (Ausschnitt und
-   * Kacheln bleiben). Der Zug rückt jede Sekunde weiter: seine Stelle aus
-   * trainPosition() (gemeldet, sonst nach Echtzeit hochgerechnet), und der
-   * Punkt gleitet dorthin statt zu springen.
+   * Kacheln bleiben). Der Zug bewegt sich fließend, siehe glide.js.
    */
   renderDeskMap() {
     // Ab 1024 px: auch ein Laptop mit Browser-Zoom 125 % hat dann die Karte.
     const breit = typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches;
     this.panel.classList.toggle('has-map', breit);
-    if (!breit) { this.stopDeskTick(); return; }
+    if (!breit) return;
     const neu = !this.deskBox;
     if (neu) {
       this.deskBox = el('div', 'live__card live__map-card');
@@ -349,31 +349,6 @@ export class LiveTracker {
       this.pushToMap();
       requestAnimationFrame(() => this.deskMap.fitTracked());
     }
-    this.startDeskTick();
-  }
-
-  startDeskTick() {
-    if (this.deskTimer) return;
-    this.deskTimer = setInterval(() => {
-      const m = this.deskMap;
-      if (!m?.tracked || !this.journey || this.panel.hidden || !this.deskBox?.isConnected) return;
-      const ziel = this.trainPosition();
-      if (!ziel) return;
-      // Gleiten statt springen: jede Sekunde die Hälfte des Wegs zur neuen
-      // Stelle - eine gemeldete Position, die alle 30 s kommt, zieht den
-      // Punkt so in wenigen Sekunden weich nach.
-      const alt = m.tracked.position;
-      const weit = alt ? Math.hypot(ziel.lat - alt.lat, ziel.lon - alt.lon) : Infinity;
-      const pos = alt && weit < 0.2
-        ? { ...ziel, lat: alt.lat + (ziel.lat - alt.lat) * 0.5, lon: alt.lon + (ziel.lon - alt.lon) * 0.5 }
-        : ziel;
-      m.tracked = { ...m.tracked, position: pos };
-      m.render();
-    }, 1000);
-  }
-
-  stopDeskTick() {
-    if (this.deskTimer) { clearInterval(this.deskTimer); this.deskTimer = null; }
   }
 
   render() {
@@ -453,7 +428,7 @@ export class LiveTracker {
 
 // Die Methoden aus den Nachbardateien gehören zu LiveTracker - angehängt wie
 // Klassenmethoden (nicht aufzählbar).
-for (const [ziel, teile] of [[LiveTracker.prototype, [notifyMethods, sourcesMethods, journeyStateMethods, optionsMethods, positionMethods, viewMethods]], [LiveTracker, [notifyStatics, sourcesStatics, journeyStateStatics, optionsStatics, positionStatics, viewStatics]]]) {
+for (const [ziel, teile] of [[LiveTracker.prototype, [notifyMethods, sourcesMethods, journeyStateMethods, optionsMethods, positionMethods, glideMethods, viewMethods]], [LiveTracker, [notifyStatics, sourcesStatics, journeyStateStatics, optionsStatics, positionStatics, viewStatics]]]) {
   for (const teil of teile) {
     for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(teil))) {
       Object.defineProperty(ziel, name, { ...d, enumerable: false });
