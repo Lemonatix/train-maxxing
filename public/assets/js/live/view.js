@@ -460,7 +460,7 @@ export const viewMethods = {
         if (r && r !== p) {
           time.classList.add('is-shifted');
           const spaet = minutenSpaet(Date.parse(plan), Date.parse(real));
-          const ist = el('span', 'live__stop-real' + (spaet < 5 ? ' is-minor' : ''), r);
+          const ist = el('span', 'live__stop-real' + (spaet < 0 ? ' is-early' : spaet < 5 ? ' is-minor' : ''), r);
           ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
           z.append(ist);
         } else if (r) {
