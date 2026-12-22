@@ -2517,6 +2517,10 @@ Datenbankserver nötig.
 
 #### Schweizer Ist-Daten importieren (optional, Cron)
 
+**Nach jedem Fahrplanwechsel im Dezember** einmal `python3 bin/build_ch_lines.py`:
+liest aus denselben Ist-Daten, auf welcher Linie welcher Schweizer IR und IC
+fährt (IR 2287 = IR 37), nach `public/api/data/ch_lines.json`.
+
 `bin/import_ch_istdaten.php` lädt die täglichen Ist-Daten-CSVs von
 `data.opentransportdata.swiss/dataset/ist-daten-v2`, ermittelt je Zugfahrt die
 Ankunftsverspätung am Endhalt und schreibt das Ergebnis in denselben
