@@ -4,7 +4,7 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { NS, TRACKED_JID, sameTrain, splitAtTrain, trainLabel } from './util.js';
+import { NS, TRACKED_JID, metresBetween, sameTrain, snapToLine, splitAtTrain, trainLabel } from './util.js';
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const liveLayerMethods = {
@@ -111,6 +111,20 @@ export const liveLayerMethods = {
     this.render();
   },
 
+  /**
+   * Der verfolgte Zug gehört AUF seine Linie: Gemeldete Positionen liegen oft
+   * ein paar hundert Meter daneben (gerundet, aus dem Fahrplan gerechnet).
+   * Wer weiter weg ist, fährt wohl eine Umleitung - der bleibt, wo er ist.
+   * Am Bahnhof wartend auch: dort liegt der Punkt auf dem Ring des Halts.
+   */
+  aufStrecke(zug) {
+    const t = this.tracked;
+    if (t.position?.waiting || !(t.geometry || []).length) return zug;
+    const teil = t.geometry[t.fahrt?.teil];
+    const p = snapToLine([zug.lat, zug.lon], teil?.length > 1 ? [teil] : t.geometry);
+    return p && metresBetween([zug.lat, zug.lon], p) < 1500 ? { ...zug, lat: p[0], lon: p[1] } : zug;
+  },
+
   trainsOnMap() {
     const fix = this.delayFix;
     const trains = this.liveTrains.map((t) => {
@@ -144,10 +158,12 @@ export const liveLayerMethods = {
       return { trains, own, focus: focus === found ? own : focus };
     }
     if (found) {
-      return { trains, own: found, focus };
+      const own = this.aufStrecke(found);
+      trains[trains.indexOf(found)] = own;
+      return { trains, own, focus: focus === found ? own : focus };
     }
 
-    const own = {
+    const own = this.aufStrecke({
       ...(ident || {}),
       // Ohne jid ist der Punkt trotzdem antippbar - siehe TRACKED_JID.
       jid: ident?.jid || TRACKED_JID,
@@ -156,7 +172,7 @@ export const liveLayerMethods = {
       onRoute: true,
       // Ohne ausdrückliches Gegenteil ist die Position hochgerechnet.
       estimated: pos.estimated !== false,
-    };
+    });
     trains.push(own);
     return { trains, own, focus };
   },
