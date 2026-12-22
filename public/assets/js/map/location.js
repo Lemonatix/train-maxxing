@@ -187,8 +187,12 @@ export const locationMethods = {
    * sofern der Nutzer per "◎"-Button seinen Standort freigegeben hat.
    */
   renderUserLocation(svg, w, h, toPx) {
-    const u = this.userLocation;
-    if (!u) return;
+    this._ich = null;
+    if (!this.userLocation) return;
+    // Beim Mitfahren steht man IM Zug: beide Punkte an derselben Stelle, der
+    // eigene als blauer Kern im Punkt des Zuges - siehe moveTracked().
+    const imZug = this.tracked?.position?.own ? this.tracked.position : null;
+    const u = imZug || this.userLocation;
     const [x, y] = toPx([u.lat, u.lon]);
     if (x < -50 || y < -50 || x > w + 50 || y > h + 50) return;
 
@@ -199,7 +203,7 @@ export const locationMethods = {
     const dot = document.createElementNS(NS, 'circle');
     dot.setAttribute('cx', x.toFixed(1));
     dot.setAttribute('cy', y.toFixed(1));
-    dot.setAttribute('r', '6');
+    dot.setAttribute('r', imZug ? '3.5' : '6');
     dot.setAttribute('class', 'map__me-dot');
     g.append(dot);
 
@@ -208,6 +212,7 @@ export const locationMethods = {
     g.append(title);
 
     svg.append(g);
+    if (imZug) this._ich = g;
   },
 };
 
