@@ -6,10 +6,14 @@
   klebte immer direkt vor dem nächsten Halt, auch gerade erst abgefahren.
   Jetzt wandert er mit der gefahrenen Strecke, am Bahnsteig steht er auf dem
   Halt.
-- **Zu früh angekommen**: Die Live-Verfolgung zeigt verfrühte Ankünfte an
-  deutschen Bahnhöfen, in Grün. ÖBB und bahn.de melden dann „pünktlich“; die
-  wirkliche Ankunft kommt von der Tafel der DB (`DbApi::earlyArrivals()`,
+- **Erwartete Zeit an jedem Halt**: Die Live-Verfolgung zeigt neben dem Plan
+  immer die erwartete Zeit, auch wenn sie gleich ist. Zu früh steht in Grün:
+  ÖBB und bahn.de melden dann „pünktlich“, die Prognose kommt deshalb von
+  der Tafel der DB, bis drei Stunden voraus (`DbApi::expectedArrivals()`,
   Schlüssel nötig).
+- **Basel SBB**: Hält ein Zug nur dort in der Schweiz, kommt die erwartete
+  Ankunft jetzt von der SBB. Die ÖBB meldete die abweichende Planzeit der
+  SBB als Verspätung („+6“).
 - **Der verfolgte Zug fährt fließend über die Karte**: Der Punkt bewegt
   sich in jedem Bild ein Stück entlang der Strecke, statt alle 15 bis 30
   Sekunden zu springen (neben der Verfolgung jede Sekunde). Neue Meldungen
