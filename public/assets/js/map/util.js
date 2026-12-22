@@ -361,6 +361,49 @@ export function snapToLine(pt, parts) {
   return best;
 }
 
+/**
+ * Teilt die verfolgte Strecke am Zug: was gefahren ist und was noch kommt.
+ *
+ * `teil` ist der Linienzug, auf dem der Zug gerade ist - alles davor ist
+ * gefahren, alles danach offen. Nur dieser wird geteilt: An Kopfbahnhöfen
+ * liegen Ankunft und Weiterfahrt auf denselben Gleisen, der Punkt allein sagt
+ * dort nicht, welche Fahrt gemeint ist. Kehrt der Zug mitten im Abschnitt um,
+ * entscheidet `anteil` (0..1, nach Zeit), welche Stelle passt.
+ *
+ * @param {Array<Array<[number, number]>>} parts Linienzüge wie in geometryOf()
+ * @param {?{teil:number, anteil?:number}} fahrt null = nichts gefahren
+ * @param {?[number, number]} pt Stelle des Zuges; null = `teil` noch ganz offen
+ * @returns {{gefahren: Array, offen: Array}}
+ */
+export function splitAtTrain(parts, fahrt, pt) {
+  const alle = parts || [];
+  if (!fahrt) return { gefahren: [], offen: alle };
+  const gefahren = alle.slice(0, fahrt.teil);
+  const offen = alle.slice(fahrt.teil + 1);
+  const part = alle[fahrt.teil];
+  if (!part) return { gefahren, offen };
+  if (!pt || part.length < 2) return { gefahren, offen: [part, ...offen] };
+
+  let laenge = 0;
+  const stellen = [];
+  for (let i = 0; i < part.length - 1; i++) {
+    const p = snapToLine(pt, [[part[i], part[i + 1]]]);
+    stellen.push({ i, p, ab: metresBetween(pt, p), bei: laenge + metresBetween(part[i], p) });
+    laenge += metresBetween(part[i], part[i + 1]);
+  }
+  const nah = Math.min(...stellen.map((s) => s.ab)) + 40;
+  const soll = (fahrt.anteil ?? 0) * laenge;
+  let beste = null;
+  for (const s of stellen) {
+    if (s.ab > nah) continue;
+    if (!beste || Math.abs(s.bei - soll) < Math.abs(beste.bei - soll)) beste = s;
+  }
+  return {
+    gefahren: [...gefahren, [...part.slice(0, beste.i + 1), beste.p]],
+    offen: [[beste.p, ...part.slice(beste.i + 1)], ...offen],
+  };
+}
+
 /** iPhone oder iPad - auch das iPad, das sich als Mac ausgibt. */
 export const IOS = typeof navigator !== 'undefined'
   && (/iPhone|iPad|iPod/.test(navigator.userAgent)
