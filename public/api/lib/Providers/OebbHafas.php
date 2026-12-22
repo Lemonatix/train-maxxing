@@ -671,7 +671,7 @@ final class OebbHafas
                 'jid'           => (string) ($j['jid'] ?? ''),
                 'category'      => trim((string) ($ctx['catOut'] ?? '')),
                 'categoryName'  => trim((string) ($ctx['catOutL'] ?? '')),
-                'line'          => self::lineName($ctx),
+                'line'          => self::lineName($ctx, $name, (string) ($j['jid'] ?? '')),
                 'trainNumber'   => self::trainNumber($ctx, $name),
                 'name'          => $name,
                 'direction'     => trim((string) ($j['dirTxt'] ?? '')),
@@ -775,7 +775,7 @@ final class OebbHafas
                 'lat'         => $pos['y'] / 1000000,
                 'lon'         => $pos['x'] / 1000000,
                 'category'    => trim((string) ($ctx['catOut'] ?? '')),
-                'line'        => self::lineName($ctx),
+                'line'        => self::lineName($ctx, $name, (string) ($jny['jid'] ?? '')),
                 'trainNumber' => self::trainNumber($ctx, $name),
                 'name'        => $name,
                 'direction'   => trim((string) ($jny['dirTxt'] ?? '')),
@@ -984,7 +984,7 @@ final class OebbHafas
             'data'  => [
                 'category'    => trim((string) ($ctx['catOut'] ?? '')),
                 'categoryName' => trim((string) ($ctx['catOutL'] ?? '')),
-                'line'        => self::lineName($ctx),
+                'line'        => self::lineName($ctx, $name, (string) ($jny['jid'] ?? '')),
                 'trainNumber' => self::trainNumber($ctx, $name),
                 'name'        => $name,
                 'direction'   => trim((string) ($jny['dirTxt'] ?? '')),
@@ -1037,6 +1037,26 @@ final class OebbHafas
      */
     public function trainSearch(string $query, string $date, ?int $ab = null): array
     {
+        // "IR 37": HAFAS kennt nur die Zugnummern. JourneyMatch nimmt aber den
+        // Anfang einer Nummer - "IR 22" bringt alle IR 22xx auf einmal.
+        if (preg_match('/^(IR|IC)\s*(\d{1,2})$/i', trim($query), $m)) {
+            $anfaenge = array_unique(array_map(static fn(string $n) => substr($n, 0, -2), SwissLines::numbers($m[1], $m[2])));
+            $alle = [];
+            foreach ($anfaenge as $a) {
+                $r = $this->matchTrains(strtoupper($m[1]) . ' ' . $a, $date, $ab, true);
+                $alle = array_merge($alle, $r['ok'] ? $r['data'] : []);
+            }
+            $genau = self::exactTrains($alle, $query);
+            if ($genau !== []) {
+                return ['ok' => true, 'error' => null, 'data' => $genau];
+            }
+        }
+        return $this->matchTrains($query, $date, $ab);
+    }
+
+    /** @param bool $anfang alles, was mit $query beginnt, statt nur genau diesen Zug */
+    private function matchTrains(string $query, string $date, ?int $ab, bool $anfang = false): array
+    {
         $req = ['input' => $query, 'onlyRT' => false];
         $tz = new DateTimeZone('Europe/Berlin');
         $tag = str_replace('-', '', $date);
@@ -1053,8 +1073,8 @@ final class OebbHafas
         // Nichts im Fenster: dann den ganzen Tag. Ein Zug, der heute früh
         // schon gefahren ist, steht so blass als "vorbei" da - statt der
         // falschen Auskunft, heute fahre kein ICE 690.
-        if ($ab !== null && (!$res['ok'] ? str_contains((string) $res['error'], 'Nothing found') : false)) {
-            return $this->trainSearch($query, $date);
+        if ($ab !== null && !$anfang && (!$res['ok'] ? str_contains((string) $res['error'], 'Nothing found') : false)) {
+            return $this->matchTrains($query, $date, null);
         }
         if (!$res['ok']) {
             return $res;
@@ -1091,7 +1111,7 @@ final class OebbHafas
             $out[] = [
                 'jid'         => $jid,
                 'category'    => trim((string) ($ctx['catOut'] ?? '')),
-                'line'        => self::lineName($ctx),
+                'line'        => self::lineName($ctx, $name, $jid),
                 'trainNumber' => self::trainNumber($ctx, $name),
                 'name'        => $name,
                 'direction'   => (string) ($jny['dirTxt'] ?? ($locL[$letzter['locX'] ?? -1]['name'] ?? '')),
@@ -1102,9 +1122,12 @@ final class OebbHafas
                 'pts'         => $punkte,
             ];
         }
+        if ($anfang) {
+            return ['ok' => true, 'error' => null, 'data' => $out];
+        }
         $genau = self::exactTrains($out, $query);
         if ($genau === [] && $ab !== null) {
-            return $this->trainSearch($query, $date);
+            return $this->matchTrains($query, $date, null);
         }
         return ['ok' => true, 'error' => null, 'data' => $genau];
     }
@@ -1174,7 +1197,9 @@ final class OebbHafas
             if ($q === '') {
                 return false;
             }
-            if ($norm((string) ($t['line'] ?? '')) === $q || $norm((string) ($t['name'] ?? '')) === $q) {
+            // "IR 37" steht in Gattung und Linie, der Name ist "IR 2287".
+            if ($norm((string) ($t['line'] ?? '')) === $q || $norm((string) ($t['name'] ?? '')) === $q
+                || $norm(($t['category'] ?? '') . ($t['line'] ?? '')) === $q) {
                 return true;
             }
             if ($nummer === '') {
@@ -1188,7 +1213,7 @@ final class OebbHafas
             }
             // Bei Bus und Tram mit Liniennummer ist die Fahrtnummer intern:
             // "Bus 181" ist nicht die Fahrt 181 der Linie 111.
-            if (preg_match('/^\d+$/', (string) ($t['line'] ?? ''))) {
+            if (preg_match('/^\d+$/', (string) ($t['line'] ?? '')) && !in_array($norm((string) ($t['category'] ?? '')), ['IR', 'IC'], true)) {
                 return false;
             }
             // "ICE 690" passt auf den ICE mit der Nummer 690, nicht auf den
@@ -1342,10 +1367,14 @@ final class OebbHafas
      * die Linie ist das, was am Bahnsteig angeschrieben steht und wonach
      * gefragt wird. Zurückgegeben wird, was HAFAS in `prodCtx.line` führt:
      * mal nur die Zahl ("33"), mal mit Gattung ("RE3").
+     *
+     * Schweizer IR und IC haben eine Linie, die HAFAS nicht nennt - siehe SwissLines.
      */
-    private static function lineName(array $ctx): string
+    private static function lineName(array $ctx, string $name, string $jid): string
     {
-        return trim((string) ($ctx['line'] ?? ''));
+        $linie = trim((string) ($ctx['line'] ?? ''));
+        return $linie !== '' ? $linie
+            : SwissLines::of((string) ($ctx['catOut'] ?? ''), self::trainNumber($ctx, $name), $jid);
     }
 
     /**
@@ -1425,8 +1454,8 @@ final class OebbHafas
                     'geometry'     => $this->geometryOf($jny, $common),
                     'category'     => trim((string) ($ctx['catOut'] ?? '')),
                     'categoryName' => trim((string) ($ctx['catOutL'] ?? '')),
-                    'line'         => self::lineName($ctx) !== ''
-                        ? self::lineName($ctx)
+                    'line'         => self::lineName($ctx, $prodName, (string) ($jny['jid'] ?? '')) !== ''
+                        ? self::lineName($ctx, $prodName, (string) ($jny['jid'] ?? ''))
                         : trim((string) ($ctx['matchId'] ?? '')),
                     'trainNumber'  => self::trainNumber($ctx, $prodName),
                     'name'         => $prodName,
