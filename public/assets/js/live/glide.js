@@ -87,11 +87,13 @@ export function stelleAuf({ line, bei }, pt, { ab = 0, soll = ab } = {}) {
 export function fahrweg(line, halte) {
   const mass = messen(line);
   const marken = [];
+  const stellen = [];
   let s = 0;
   halte.forEach((h, i) => {
     // Erster und letzter Halt sind die Enden der Linie.
     if (i === halte.length - 1) s = mass.laenge;
     else if (i > 0) s = stelleAuf(mass, [h.lat, h.lon], { ab: s }).s;
+    stellen.push(s);
     for (const t of [h.an, h.ab]) {
       if (!Number.isFinite(t)) continue;
       // Zeiten, die rückwärts laufen (Soll neben Ist), verwerfen.
@@ -99,7 +101,7 @@ export function fahrweg(line, halte) {
       marken.push({ t, s });
     }
   });
-  return { mass, marken };
+  return { mass, marken, stellen };
 }
 
 /** Wie weit ist der Zug zur Zeit `t` nach diesem Fahrweg? */
@@ -113,6 +115,22 @@ export function soWeit({ marken }, t) {
   }
   return marken[marken.length - 1].s;
 }
+
+/**
+ * Zwischen welchen Halten liegt der Zug nach `s` Metern?
+ *
+ * @param {number[]} stellen  Meter je Halt, aus fahrweg()
+ * @returns {{i: number, f: number}} letzter erreichter Halt und der Anteil (0..1) bis zum nächsten
+ */
+export function zwischenHalten(stellen, s) {
+  let i = 0;
+  // Ein paar Meter Luft: der gleitende Punkt trifft den Halt nicht auf den Meter.
+  while (i < stellen.length - 1 && s >= stellen[i + 1] - 30) i++;
+  const lang = (stellen[i + 1] ?? stellen[i]) - stellen[i];
+  return { i, f: lang > 0 ? Math.max(0, Math.min(1, (s - stellen[i]) / lang)) : 0 };
+}
+
+const halteKennung = (s) => String(s?.id || s?.name || '');
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
 export const glideMethods = {
@@ -138,12 +156,53 @@ export const glideMethods = {
     }
     if (stops.length < 2) return null;
     const line = leg.geometry?.length > 1 ? leg.geometry : stops.map((s) => [s.lat, s.lon]);
-    return fahrweg(line, stops.map((s, i) => ({
+    return { ...fahrweg(line, stops.map((s, i) => ({
       lat: s.lat,
       lon: s.lon,
       an: i === 0 ? NaN : zeit(s, 'arrival'),
       ab: i === stops.length - 1 ? NaN : zeit(s, 'departure'),
-    })));
+    }))), halte: stops.map(halteKennung) };
+  },
+
+  /**
+   * Der Zug in der Halteliste, mit derselben Rechnung wie auf der Karte.
+   * null, wenn gerade ein anderer oder gar kein Zug fährt.
+   *
+   * @returns {?{i: number, f: number}} Zeile in `slice` und Anteil bis zur nächsten
+   */
+  zugInListe(entry, slice, now = Date.now()) {
+    if (this.currentEntry() !== entry) return null;
+    this.glidePosition(false, now);
+    const weg = this.gleiter?.weg;
+    if (!weg) return null;
+    const { i, f } = zwischenHalten(weg.stellen, this.gleiter.gezeigt ?? soWeit(weg, now));
+    const zeile = (k) => slice.findIndex((s) => halteKennung(s) === weg.halte[k]);
+    const von = zeile(i);
+    if (von < 0) return null;
+    // Halte ohne Lage stehen in der Liste, aber nicht im Fahrweg.
+    const nach = i + 1 < weg.halte.length ? Math.max(von, zeile(i + 1)) : von;
+    const wo = von + f * (nach - von);
+    const reihe = Math.min(slice.length - 1, Math.floor(wo));
+    return { i: reihe, f: wo - reihe };
+  },
+
+  /** Den Punkt in der Halteliste an seine Stelle setzen (Aussehen: v2.css). */
+  setzeListenZug() {
+    const l = this.listenZug;
+    if (!l) return;
+    const wo = this.zugInListe(l.entry, l.slice);
+    if (!wo) {
+      l.punkt.remove();
+      for (const li of l.list.children) li.classList.remove('is-current');
+      return;
+    }
+    [...l.list.children].forEach((li, k) => {
+      li.classList.toggle('is-past', k < wo.i || (k === wo.i && wo.f > 0));
+      li.classList.toggle('is-current', k === wo.i);
+    });
+    const li = l.list.children[wo.i];
+    li.style.setProperty('--weg', wo.f.toFixed(4));
+    if (l.punkt.parentNode !== li) li.append(l.punkt);
   },
 
   /**
@@ -240,7 +299,13 @@ export const glideMethods = {
       // Mit Zeitgeber als Rückfall - siehe RouteMap.renderSoon().
       this.gleitTakt = { raf: ms ? 0 : requestAnimationFrame(einmal), timer: setTimeout(einmal, ms || 1000) };
     };
+    let listeUm = 0;
     const schritt = () => {
+      // Der Punkt in der Halteliste kriecht nur - einmal je Sekunde genügt.
+      if (this.journey && !document.hidden && !this.panel.hidden && Date.now() - listeUm >= 1000) {
+        listeUm = Date.now();
+        this.setzeListenZug();
+      }
       const karten = [];
       if (this.map?.active && this.map.tracked) karten.push(this.map);
       if (this.deskMap?.tracked && this.deskBox?.isConnected && !this.panel.hidden
