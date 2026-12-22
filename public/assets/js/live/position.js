@@ -38,6 +38,8 @@ export const positionMethods = {
     const current = this.currentEntry();
 
     const route = {
+      // Für die Halte auf der Karte - welche, hängt am Zoom (trackedStops).
+      journey: this.journey,
       geometry,
       from: first ? [first.lat, first.lon] : null,
       to: last ? [last.lat, last.lon] : null,
