@@ -272,21 +272,13 @@ final class DbApi
      */
     public function openBoard(string $eva, int $von, int $bis, bool $arrivals): array
     {
-        $tz = new DateTimeZone('Europe/Berlin');
-        $iso = static fn(int $t): string => (new DateTimeImmutable('@' . $t))->setTimezone($tz)->format('c');
         $art = $arrivals ? 'arrivals' : 'departures';
         $key = 'ob:' . $art . ':' . $eva . ':' . intdiv($von, 60) . ':' . intdiv($bis - $von, 60);
         $hit = $this->cache?->get($key, 60);
         if ($hit !== null) {
             return ['ok' => true, 'error' => null, 'data' => $hit];
         }
-        $res = $this->http->postJson($this->base() . '/open-boards/v1/' . $art, [
-            'stopPlaceOrStation'         => ['evaNumbers' => [$eva]],
-            'timeWindow'                 => ['timeStart' => $iso($von), 'timeEnd' => $iso($bis)],
-            'maxViaStops'                => 0,
-            'maxEntriesPerTransportType' => 50,
-            'languages'                  => ['deu'],
-        ], $this->headers());
+        $res = $this->http->postJson($this->base() . '/open-boards/v1/' . $art, self::boardQuery($eva, $von, $bis), $this->headers());
         $json = $res['ok'] ? json_decode((string) $res['body'], true) : null;
         if (!is_array($json) || !isset($json[$art])) {
             return ['ok' => false, 'error' => 'OpenBoards: HTTP ' . ($res['status'] ?? 0), 'data' => []];
@@ -294,6 +286,20 @@ final class DbApi
         $data = self::parseOpenBoard($json, $arrivals);
         $this->cache?->set($key, $data);
         return ['ok' => true, 'error' => null, 'data' => $data];
+    }
+
+    /** Der Körper einer OpenBoards-Anfrage für ein Zeitfenster. */
+    private static function boardQuery(string $eva, int $von, int $bis): array
+    {
+        $tz = new DateTimeZone('Europe/Berlin');
+        $iso = static fn(int $t): string => (new DateTimeImmutable('@' . $t))->setTimezone($tz)->format('c');
+        return [
+            'stopPlaceOrStation'         => ['evaNumbers' => [$eva]],
+            'timeWindow'                 => ['timeStart' => $iso($von), 'timeEnd' => $iso($bis)],
+            'maxViaStops'                => 0,
+            'maxEntriesPerTransportType' => 50,
+            'languages'                  => ['deu'],
+        ];
     }
 
     /**
@@ -340,30 +346,35 @@ final class DbApi
         return $out;
     }
 
-    /** So lange vor und nach der Planankunft wird die Tafel gefragt. */
-    private const FRUEH_FENSTER = 900;
+    /** So weit im Voraus und so lange nach der Planankunft wird gefragt. */
+    private const TAFEL_VORAUS = 10800;
+    private const TAFEL_NACH = 900;
 
     /**
-     * Verfrühte Ankünfte in einen Zuglauf eintragen.
+     * Die erwartete Ankunft an jedem Halt von der Tafel in einen Zuglauf.
      *
      * ÖBB und bahn.de kennen kein "zu früh": sie melden dann die Planzeit
      * als Ist-Zeit. ICE 1064 stand am 22.12.2026 um 18:56 in Offenburg,
-     * beide sagten 19:00. Die Tafel (OpenBoards) hat die wirkliche Ankunft.
+     * beide sagten 19:00. Die Tafel (OpenBoards) hat die wirkliche Ankunft
+     * und auch die Prognose für die Halte danach.
      *
-     * Gefragt wird nur an deutschen Halten, die gerade anstehen, höchstens
-     * drei; was einmal gesehen wurde, bleibt zwölf Stunden gemerkt - sonst
-     * spränge der Halt nach der Abfahrt auf "pünktlich" zurück. Verspätete
-     * Halte bleiben unberührt, ebenso alles bei einem Fehler der Quelle.
+     * Gefragt wird nur an deutschen Halten der nächsten drei Stunden, alle
+     * gleichzeitig, höchstens acht je Aufruf: wo der Zug gerade ist, jede
+     * Minute, weiter voraus alle fünf. Die letzte Auskunft bleibt zwölf
+     * Stunden gemerkt - sonst spränge der Halt nach der Abfahrt auf
+     * "pünktlich" zurück. Was der Lauf schon abweichend weiß, bleibt.
      *
      * @param array<string,mixed> $lauf Zuglauf wie von OebbHafas::journeyDetails()
      */
-    public function earlyArrivals(array $lauf, int $now): array
+    public function expectedArrivals(array $lauf, int $now): array
     {
         $num = trim((string) ($lauf['trainNumber'] ?? ''));
         if ($num === '' || $this->cache === null || !$this->isConfigured()) {
             return $lauf;
         }
-        $gefragt = 0;
+        $url = $this->base() . '/open-boards/v1/arrivals';
+        $halte = [];   // Halt => [Cache-Schlüssel, Planankunft, gemerkte Auskunft]
+        $koerper = [];
         foreach ((array) ($lauf['stops'] ?? []) as $i => $s) {
             $eva  = (string) ($s['id'] ?? '');
             $plan = strtotime((string) ($s['arrival'] ?? ''));
@@ -372,24 +383,34 @@ final class DbApi
                 || ($real !== false && $real !== $plan)) {
                 continue;
             }
-            $key = 'frueh:' . $num . ':' . $eva . ':' . $plan;
-            $an  = $this->cache->get($key, 43200);
-            if (abs($plan - $now) <= self::FRUEH_FENSTER && $gefragt < 3) {
-                $gefragt++;
-                $res = $this->openBoard($eva, $plan - 1200, $plan + 120, true);
-                if ($res['ok']) {
-                    foreach ($res['data'] as $e) {
-                        if (($e['number'] ?? '') === $num && strtotime((string) ($e['ar']['pt'] ?? '')) === $plan) {
-                            $an = $e['ar']['ct'] ?? '';
-                            $this->cache->set($key, $an);
-                            break;
-                        }
-                    }
+            $key = 'tafelan:' . $num . ':' . $eva . ':' . $plan;
+            $alt = $this->cache->get($key, 43200);
+            $alt = is_array($alt) ? $alt : ['um' => 0, 'ct' => null];
+            $halte[$i] = [$key, $plan, $alt];
+            $frisch = abs($plan - $now) <= self::TAFEL_NACH ? 60 : 300;
+            if ($plan >= $now - self::TAFEL_NACH && $plan <= $now + self::TAFEL_VORAUS
+                && $now - (int) $alt['um'] >= $frisch && count($koerper) < 8) {
+                $koerper[$i] = self::boardQuery($eva, $plan - 1200, $plan + 120);
+            }
+        }
+        $antworten = $this->http->getJsonAll(array_map(static fn() => $url, $koerper), $this->headers(), 8, $koerper);
+        foreach ($antworten as $i => $r) {
+            [$key, $plan, $alt] = $halte[$i];
+            // Schweigt die Quelle, gilt die letzte Auskunft weiter.
+            $neu = ['um' => $now, 'ct' => $alt['ct']];
+            foreach ($r['ok'] && is_array($r['json']) ? self::parseOpenBoard($r['json'], true) : [] as $e) {
+                if ($e['number'] === $num && strtotime((string) ($e['ar']['pt'] ?? '')) === $plan) {
+                    $neu['ct'] = $e['ar']['ct'] ?? $alt['ct'];
+                    break;
                 }
             }
-            $ist = is_string($an) ? strtotime($an) : false;
-            if ($ist !== false && intdiv($ist, 60) < intdiv($plan, 60)) {
-                $lauf['stops'][$i]['arrivalReal'] = $an;
+            $halte[$i][2] = $neu;
+            $this->cache->set($key, $neu);
+        }
+        foreach ($halte as $i => [, $plan, $wert]) {
+            $ist = is_string($wert['ct']) ? strtotime($wert['ct']) : false;
+            if ($ist !== false) {
+                $lauf['stops'][$i]['arrivalReal'] = $wert['ct'];
                 $lauf['stops'][$i]['delay'] = intdiv($ist, 60) - intdiv($plan, 60);
                 $lauf['hasRealtime'] = true;
             }
