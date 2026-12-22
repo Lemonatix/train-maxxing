@@ -310,9 +310,16 @@ XML;
      * fehlte die SBB ganz, und es blieb der Wert der ÖBB.
      *
      * Der war für ICE 1064 falsch: DB und ÖBB planen 20:15, die SBB plant
-     * 20:21. Die ÖBB meldete diese Planzeit als Ist-Zeit, also "+6", während
-     * die SBB den Zug um 20:18 erwartete. Deshalb zählt hier die Zugnummer,
-     * und die Planzeiten dürfen eine Viertelstunde auseinanderliegen.
+     * 20:21. Die ÖBB meldete diese Planzeit als Ist-Zeit, also "+6". Deshalb
+     * zählt hier die Zugnummer, und die Planzeiten dürfen eine Viertelstunde
+     * auseinanderliegen.
+     *
+     * WEICHEN DIE PLÄNE AB, ist die Uhrzeit der SBB nicht vergleichbar: 20:18
+     * ist nach ihrem Plan pünktlich, gegen 20:15 gehalten wäre es "+3" - im
+     * Zug stand "pünktlich". Übernommen wird dann nur die Verspätung gegen
+     * ihren eigenen Plan, mindestens aber die der letzten Abfahrt davor (in
+     * den Minuten mehr, die die SBB einplant, verschwände sie sonst). Eine
+     * Verfrühung folgt daraus nicht.
      */
     public function borderArrival(array $lauf, int $now, Cache $cache): array
     {
@@ -327,16 +334,19 @@ XML;
         if ($plan === false || !empty($ch[$i]['cancelled'])) {
             return $lauf;
         }
-        $key = 'ojpan:' . $num . ':' . $ch[$i]['id'] . ':' . $plan;
+        $key = 'ojpan2:' . $num . ':' . $ch[$i]['id'] . ':' . $plan;
         $wert = $cache->get($key, 43200);
-        $wert = is_array($wert) ? $wert : ['um' => 0, 'ct' => null];
+        $wert = is_array($wert) ? $wert : ['um' => 0, 'pt' => null, 'ct' => null];
         if ($plan >= $now - 1800 && $plan <= $now + 10800 && $now - (int) $wert['um'] >= 60) {
             $res = $this->stopEvents((string) $ch[$i]['id'], $plan - 900, true, 60);
             $wert['um'] = $now;
             foreach ($res['ok'] ? $res['data'] : [] as $e) {
                 if (ltrim((string) $e['trainNumber'], '0') === $num
                     && abs((int) strtotime((string) $e['planned']) - $plan) <= 900) {
-                    $wert['ct'] = $e['real'] ?? $wert['ct'];
+                    if (isset($e['real'])) {
+                        $wert['pt'] = $e['planned'];
+                        $wert['ct'] = $e['real'];
+                    }
                     break;
                 }
             }
@@ -344,8 +354,19 @@ XML;
         }
         $ist = is_string($wert['ct']) ? strtotime($wert['ct']) : false;
         if ($ist !== false) {
+            $planCh = strtotime((string) $wert['pt']);
+            $spaet = intdiv($ist, 60) - intdiv($plan, 60);
+            if ($planCh !== false && intdiv($planCh, 60) !== intdiv($plan, 60)) {
+                $vor = $lauf['stops'][$i - 1] ?? [];
+                $abPlan = strtotime((string) ($vor['departure'] ?? ''));
+                $abIst = strtotime((string) ($vor['departureReal'] ?? ''));
+                $spaet = max(0, intdiv($ist, 60) - intdiv($planCh, 60),
+                    $abPlan !== false && $abIst !== false ? intdiv($abIst, 60) - intdiv($abPlan, 60) : 0);
+                $wert['ct'] = (new DateTimeImmutable('@' . ($plan + $spaet * 60)))
+                    ->setTimezone(new DateTimeZone('Europe/Zurich'))->format('Y-m-d\TH:i:sP');
+            }
             $lauf['stops'][$i]['arrivalReal'] = $wert['ct'];
-            $lauf['stops'][$i]['delay'] = intdiv($ist, 60) - intdiv($plan, 60);
+            $lauf['stops'][$i]['delay'] = $spaet;
             $lauf['hasRealtime'] = true;
         }
         return $lauf;
