@@ -7,7 +7,7 @@
 import { wantsInbound, inboundFor, inboundText } from '../inbound.js';
 import { trainLabel } from '../map.js';
 import { exitSideBadge, gleisWort, platformLabel } from '../render.js';
-import { IS_IOS, IS_STANDALONE, el, fmtTime, minutenSpaet } from './util.js';
+import { IS_IOS, IS_STANDALONE, bleibtOffen, el, fmtTime, hinweisKey, minutenSpaet } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 import { tripAlerts } from './alerts.js';
 import { typeOf } from '../data/trains.js';
@@ -31,25 +31,26 @@ export const viewMethods = {
     // offen ist, bleibt es beim nächsten Auffrischen.
     this.offeneHinweise ??= new Set();
     const zeile = (z) => {
+      const key = hinweisKey(z.text);
       const p = el('p', `live__alert is-l${z.level}`, z.text);
       if (z.text.length <= 110) return p;
       const zeigen = (an) => { p.classList.toggle('is-open', an); p.setAttribute('aria-expanded', String(an)); };
       const um = () => {
-        const an = !this.offeneHinweise.has(z.text);
-        if (an) this.offeneHinweise.add(z.text); else this.offeneHinweise.delete(z.text);
+        const an = !this.offeneHinweise.has(key);
+        if (an) this.offeneHinweise.add(key); else this.offeneHinweise.delete(key);
         zeigen(an);
       };
       p.classList.add('is-long');
       p.tabIndex = 0;
       p.setAttribute('role', 'button');
-      zeigen(this.offeneHinweise.has(z.text));
+      zeigen(this.offeneHinweise.has(key));
       p.addEventListener('click', um);
       p.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); um(); } });
       return p;
     };
     for (const z of zeilen.slice(0, 4)) box.append(zeile(z));
     if (zeilen.length > 4) {
-      const mehr = el('details', 'live__alerts-more');
+      const mehr = bleibtOffen(el('details', 'live__alerts-more'), 'live-hinweise');
       mehr.append(el('summary', null, zeilen.length === 5 ? 'ein weiterer Hinweis' : `${zeilen.length - 4} weitere Hinweise`),
         ...zeilen.slice(4).map(zeile));
       box.append(mehr);
