@@ -1665,10 +1665,10 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__train.is-nort .map__train-halo { fill: var(--train-color); }
 
 /* Der gerade verfolgte Zug: ROT, wie seine Strecke. Von einem verspäteten
-   (auch rot) unterscheidet ihn der weiße Kern. Er wird ein zweites Mal gezeichnet, über
+   (auch rot) unterscheidet ihn der weiße Rand. Er wird ein zweites Mal gezeichnet, über
    der verfolgten Route; die Farbe gewinnt deshalb über die Pünktlichkeit. */
 .map__train.is-tracked { --train-color: var(--tracked); }
-/* WEISS MIT ROTEM RAND, nicht rot auf rot: der Pfeil liegt auf seiner
+/* ROT MIT WEISSEM RAND, nicht rot auf rot: der Pfeil liegt auf seiner
    eigenen Strecke und verschwand darin. Größer, mit Hof und mit
    Namen daneben. Immer gleich - auch bei offenem Zugfenster (is-focus),
    nach Fahrplan (is-plan) und mit geschätzter Stelle: ein gestrichelter Ring
@@ -1679,9 +1679,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__train.is-tracked.is-subway .map__train-dot,
 .map__train.is-tracked.is-tram .map__train-dot,
 .map__train.is-tracked.is-plan .map__train-dot {
-  fill: #ffffff;
-  stroke: var(--tracked);
-  stroke-width: 2.8;
+  fill: var(--tracked);
+  stroke: #ffffff;
+  stroke-width: 2.4;
   stroke-linejoin: round;
 }
 
@@ -1690,9 +1690,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 
 .map__train.is-tracked:hover .map__train-dot,
 .map__train.is-tracked:focus-visible .map__train-dot {
-  fill: #ffffff;
-  stroke: var(--tracked);
-  stroke-width: 3.6;
+  fill: var(--tracked);
+  stroke: #ffffff;
+  stroke-width: 3;
 }
 
 /* Der Zug aus der Zugsuche: größer, mit kräftigem Hof und Beschriftung -
