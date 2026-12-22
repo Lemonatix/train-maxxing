@@ -642,7 +642,7 @@ function handleTrainSearch(Http $http, array $config, Cache $cache): void
     $heuteTag = (new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin')))->format('Y-m-d');
     $fenster = $date === $heuteTag ? time() - 3600 : null;
 
-    $key = 'tsearch8:' . $date . ':' . $q;
+    $key = 'tsearch9:' . $date . ':' . $q;
     $cached = $cache->get($key, 120);
     if ($cached === null) {
         $res = (new OebbHafas($http, $config['providers']['oebb']))->trainSearch($q, $date, $fenster);
