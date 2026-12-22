@@ -55,6 +55,29 @@ export function wantsInbound(leg, run = null) {
   return !saysSomething(ein?.departure, ein?.departureReal);
 }
 
+/**
+ * DER ZUBRINGER WARTET. Je Treffer eine Frage an mehrere Bahnhofstafeln:
+ * sechs auf einmal belegten alle Verbindungen des Browsers, und "nächste
+ * Fahrt dieser Linie" kam erst nach ihnen dran - zehn Sekunden statt einer
+ * halben. Jetzt höchstens zwei zugleich, und erst nach allem, was gerade
+ * angestoßen wird.
+ */
+const ZUGLEICH = 2;
+let laufend = 0;
+const warteschlange = [];
+function weiter() {
+  while (laufend < ZUGLEICH && warteschlange.length) {
+    laufend++;
+    warteschlange.shift()().finally(() => { laufend--; weiter(); });
+  }
+}
+function hintenan(frage) {
+  return new Promise((ok, fehler) => {
+    warteschlange.push(() => frage().then(ok, fehler));
+    setTimeout(weiter, 0);
+  });
+}
+
 /** Der Zubringer zu einem Abschnitt, oder null. Fehler bleiben still. */
 export async function inboundFor(leg) {
   const ab = Date.parse(leg.departure);
@@ -64,7 +87,7 @@ export async function inboundFor(leg) {
   if (!e || Date.now() - e.at > TTL_MS) {
     e = {
       at: Date.now(),
-      promise: api.inbound(station, new Date(ab).toISOString()).then((r) => r.links || []).catch(() => []),
+      promise: hintenan(() => api.inbound(station, new Date(ab).toISOString())).then((r) => r.links || []).catch(() => []),
     };
     cache.set(key, e);
   }
