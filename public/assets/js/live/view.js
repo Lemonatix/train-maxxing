@@ -7,7 +7,7 @@
 import { wantsInbound, inboundFor, inboundText } from '../inbound.js';
 import { trainLabel } from '../map.js';
 import { exitSideBadge, gleisWort, platformLabel } from '../render.js';
-import { IS_IOS, IS_STANDALONE, bleibtOffen, el, fmtTime, hinweisKey, minutenSpaet } from './util.js';
+import { IS_IOS, IS_STANDALONE, bleibtOffen, el, fmtTime, hinweisKey, minutenSpaet, stopTimeLine } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 import { tripAlerts } from './alerts.js';
 import { typeOf } from '../data/trains.js';
@@ -140,6 +140,10 @@ export const viewMethods = {
       const r = el('span', 'live__eta-rest');
       const text = rest < 60 ? `${rest} min` : `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')} h`;
       r.append(el('span', 'live__eta-rest-label', vorher ? 'Reise startet in' : 'noch'), el('strong', 'live__eta-rest-value', text));
+      box.append(r);
+    } else if (this.arrivedAt() != null) {
+      const r = el('span', 'live__eta-rest');
+      r.append(el('span', 'live__eta-rest-label', 'Reise'), el('strong', 'live__eta-rest-value', 'beendet'));
       box.append(r);
     }
     return box;
@@ -450,28 +454,8 @@ export const viewMethods = {
       // am Ausstieg nur die Ankunft.
       const zeiten = el('span', 'live__stop-times');
       const zeile = (art, plan, real) => {
-        const p = fmtTime(plan);
-        if (!p) return;
-        const z = el('span', 'live__stop-tline');
-        z.append(el('span', 'live__stop-kind', art));
-        const time = el('span', 'live__stop-time', p);
-        z.append(time);
-        const r = fmtTime(real);
-        if (r && r !== p) {
-          time.classList.add('is-shifted');
-          const spaet = minutenSpaet(Date.parse(plan), Date.parse(real));
-          const ist = el('span', 'live__stop-real' + (spaet < 0 ? ' is-early' : spaet < 5 ? ' is-minor' : ''), r);
-          ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
-          z.append(ist);
-        } else if (r) {
-          // Auch pünktlich steht die erwartete Zeit da: das ist eine
-          // Auskunft, kein Fahrplan.
-          time.classList.add('is-plan');
-          const ist = el('span', 'live__stop-real is-ontime', r);
-          ist.title = 'pünktlich laut Echtzeit';
-          z.append(ist);
-        }
-        zeiten.append(z);
+        const z = stopTimeLine(art, plan, real);
+        if (z) zeiten.append(z);
       };
       // EINSTIEG AB: Am Einstieg zählt sonst nur die Abfahrt. Steht der Zug
       // dort schon vorher (Ankunft vor Abfahrt), steht darüber, ab wann man
