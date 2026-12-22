@@ -1395,6 +1395,15 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__tracked-end.is-start { fill: var(--tracked); }
 .map__tracked-end.is-end { stroke: var(--tracked-open); }
 
+/* Halte dazwischen: kleiner, Umstiege kräftiger umrandet. */
+.map__tracked-stop {
+  fill: var(--map-stop-fill);
+  stroke: var(--tracked);
+  stroke-width: 1.5;
+}
+
+.map__tracked-stop.is-major { stroke-width: 2.5; }
+
 /* Die Zugposition hat hier KEINEN eigenen Marker mehr. Der verfolgte Zug
    wird in der Live-Ebene gezeichnet und dort rot eingefärbt — siehe
    `.map__train.is-tracked`. Zwei Punkte für einen Zug waren einer zu viel. */
