@@ -190,9 +190,12 @@ export function arrivalOf(trip) {
  * noch drinsitzt, soll seine Reise nicht unter "Vergangen" suchen müssen.
  */
 export const PAST_GRACE_MS = 20 * 60_000;
+/** Ist die Ankunft gemeldet (noteArrival), genügt so lange "Reise beendet". */
+export const ARRIVED_GRACE_MS = 5 * 60_000;
 
 /** Ist die Reise vorbei? */
 export function isPast(trip, now = Date.now()) {
+  if (trip.arrived) return Date.parse(trip.journey.arrivalReal || '') + ARRIVED_GRACE_MS < now;
   return arrivalOf(trip) + PAST_GRACE_MS < now;
 }
 
@@ -332,12 +335,16 @@ export const trips = {
     if (neu) write(list);
   },
 
-  noteArrival(key, iso) {
+  noteArrival(key, iso, now = Date.now()) {
     if (!key || !Number.isFinite(Date.parse(iso || ''))) return;
     const list = read();
     const t = list.find((x) => x.key === key);
-    if (!t || t.journey.arrivalReal === iso) return;
+    // Liegt die gemeldete Ankunft hinter uns, ist man da. Meldet die Bahn
+    // danach doch eine spätere, fährt der Zug noch.
+    const da = Date.parse(iso) <= now;
+    if (!t || (t.journey.arrivalReal === iso && Boolean(t.arrived) === da)) return;
     t.journey.arrivalReal = iso;
+    if (da) t.arrived = true; else delete t.arrived;
     write(list);
   },
 
