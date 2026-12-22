@@ -1047,7 +1047,8 @@ function handleSequence(Http $http, array $config, Cache $cache): void
         $seq['sectorGeo'] = sectorGeo($eva, (string) ($seq['platform'] ?? ''), $seq['sectors'] ?? []);
         $seq['awayFromZero'] = leavesFromMeterZero($eva, $seq['vehicles'] ?? []);
     }
-    ok(['sequence' => $seq]);
+    // `failed`: die DB war nicht erreichbar - etwas anderes als "gibt es nicht".
+    ok(['sequence' => $seq] + ($cs->failed ? ['failed' => true] : []));
 }
 
 /**
@@ -1169,9 +1170,11 @@ function swissFormation(SwissFormation $sf, Cache $cache, string $num, string $t
 {
     $key = 'sf:' . $tag . ':' . $num;
     $full = $cache->get($key, 1800);
-    if ($full === null) {
+    // Ohne Ergebnis nur zwei Minuten merken: ein Aussetzer sah sonst eine
+    // halbe Stunde lang aus wie "keine Wagenreihung".
+    if (!$full && $cache->get('leer:' . $key, 120) === null) {
         $full = $sf->full($num, $tag) ?? [];
-        $cache->set($key, $full);
+        $full === [] ? $cache->set('leer:' . $key, 1) : $cache->set($key, $full);
     }
-    return $full === [] ? null : SwissFormation::atStop($full, $uic);
+    return !$full ? null : SwissFormation::atStop($full, $uic);
 }
