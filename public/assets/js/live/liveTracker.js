@@ -5,7 +5,7 @@
  * was mehrere Teile brauchen, wird importiert.
  */
 import { legGeometryFromRun, RouteMap } from '../map.js';
-import { REFRESH_MS, REFRESH_NAH_AB_MS, REFRESH_NAH_MS, STALE_AFTER_ARRIVAL_MS, el, messageBox, nativePush, readNotifyPref } from './util.js';
+import { REFRESH_MS, REFRESH_NAH_AB_MS, REFRESH_NAH_MS, STALE_AFTER_ARRIVAL_MS, bleibtOffen, el, messageBox, nativePush, readNotifyPref } from './util.js';
 import { notifyMethods, notifyStatics } from './notify.js';
 import { sourcesMethods, sourcesStatics } from './sources.js';
 import { journeyStateMethods, journeyStateStatics } from './journeyState.js';
@@ -436,7 +436,7 @@ export class LiveTracker {
     const mvg = this.messages.map((m) => messageBox('live__msg', m.title || 'Meldung', m.description));
     koerper.append(...mvg.slice(0, 2));
     if (mvg.length > 2) {
-      const mehr = el('details', 'live__msgs');
+      const mehr = bleibtOffen(el('details', 'live__msgs'), 'live-meldungen');
       mehr.append(el('summary', null,
         mvg.length === 3 ? 'eine weitere Meldung' : `${mvg.length - 2} weitere Meldungen`));
       mehr.append(...mvg.slice(2));
