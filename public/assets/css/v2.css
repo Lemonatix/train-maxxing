@@ -1086,7 +1086,7 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop-time.is-live { color: var(--text); }
 .wagen__unit { margin: -0.1rem 0 0.45rem; font-size: 0.78rem; font-weight: 600; color: var(--text-dim); }
 /* Die Live-Verfolgung steht nur im Reisen-Tab (tabs.js) */
-.live.is-elsewhere { display: none; }
+.live.is-elsewhere, #live-hint.is-elsewhere { display: none; }
 
 /* ---------- 42. Punkte genau auf Höhe der Orte, mittig auf der Linie ---- */
 /* Mitte der ersten Textzeile = Polster oben + halbe Zeilenhöhe (1,6). */
