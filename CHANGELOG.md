@@ -41,8 +41,8 @@
   Wer die Karte selbst verschiebt, wird erst nach acht Sekunden zurückgeholt.
 - **Linie der Live-Verfolgung ohne graue Punkte**: An den Nähten zwischen
   zwei Halten lagen zwei halb durchsichtige Stücke übereinander.
-- **Verfolgter Zug auf der Karte**: ein weißer Pfeil mit rotem Rand, der in
-  Fahrtrichtung zeigt - auch bei geschätzter Position. Am Bahnhof wartend
+- **Verfolgter Zug auf der Karte**: ein roter Pfeil mit weißem Rand, der in
+  Fahrtrichtung zeigt - auch bei geschätzter Position, herausgezoomt kleiner. Am Bahnhof wartend
   zeigt er dorthin, wo es weitergeht.
 - **Geteilte Fahrt öffnet im Reisen-Tab**: Wer den Link aus der
   Live-Verfolgung öffnet, landet direkt dort, wo die Verfolgung steht -
