@@ -276,10 +276,7 @@ export const liveLayerMethods = {
         + (t.source === 'mvg-plan' ? ' is-plan' : '')
         // Pünktlichkeit als Farbe: grün, ab 3 min gelb, ab 10 rot; grau,
         // wo HAFAS keine Echtzeit hat und die Stelle nur gerechnet ist.
-        + (delay == null ? ' is-nort' : delay >= 10 ? ' is-late' : delay >= 3 ? ' is-slow' : '')
-        // Hochgerechnete Position: derselbe Punkt, nur hohl - damit man
-        // sieht, dass die Stelle geschätzt und nicht gemeldet ist.
-        + (t.estimated ? ' is-estimated' : ''));
+        + (delay == null ? ' is-nort' : delay >= 10 ? ' is-late' : delay >= 3 ? ' is-slow' : ''));
       if (t.jid) {
         g.dataset.jid = t.jid;
         g.setAttribute('tabindex', '0');
@@ -300,14 +297,14 @@ export const liveLayerMethods = {
       const halo = document.createElementNS(NS, 'circle');
       halo.setAttribute('cx', x.toFixed(1));
       halo.setAttribute('cy', y.toFixed(1));
-      halo.setAttribute('r', t === focus ? '12' : t === own ? '14' : '7');
+      halo.setAttribute('r', t === own ? '14' : t === focus ? '12' : '7');
       halo.setAttribute('class', 'map__train-halo');
       g.append(halo);
 
       const dot = document.createElementNS(NS, 'circle');
       dot.setAttribute('cx', x.toFixed(1));
       dot.setAttribute('cy', y.toFixed(1));
-      dot.setAttribute('r', t === focus ? '5' : t === own ? '6' : '3.2');
+      dot.setAttribute('r', t === own ? '6' : t === focus ? '5' : '3.2');
       dot.setAttribute('class', 'map__train-dot');
       g.append(dot);
 
