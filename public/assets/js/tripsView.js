@@ -16,6 +16,7 @@ import { trainLabel, RouteMap } from './map.js';
 import { journeyToIcs, icsFileName, downloadIcs } from './ics.js';
 import { gleisWort, renderJourneyCard } from './render.js';
 import { typeOf } from './data/trains.js';
+import { pendingLoads } from './prefetch.js';
 import { commutes } from './commutes.js';
 import { createCommuteView } from './commuteView.js';
 
@@ -39,6 +40,8 @@ const RECHECK_AFTER_MS = 6 * 3600_000;
 const ALL_RUNS_BEFORE_MS = LIVE_WINDOW_MS;
 /** So viele Hinweise stehen sofort da, der Rest ist einen Tipp entfernt. */
 const ALERTS_VISIBLE = 4;
+/** So lange gilt die nächste Fahrt einer Linie, dann wird die Tafel neu gefragt. */
+const TAKT_TTL_MS = 5 * 60_000;
 
 
 /**
@@ -137,6 +140,40 @@ export function initTrips(root, actions) {
   const live = new Map(); // key -> {at, delay, cancelled, error}
   const offen = new Set(); // Reisen mit aufgeklapptem Streckenverlauf
   const kmVersucht = new Set(); // Reisen, deren Zuglänge schon nachgeladen wurde
+  const takt = new Map(); // "Reise|Abschnitt" -> {at, felder}, siehe ladeTakt()
+
+  /** Was die Tafel schon ergeben hat, in die frisch gelesene Reise einsetzen. */
+  function setzeTakt(t, j) {
+    j.legs.forEach((leg, i) => Object.assign(leg, takt.get(`${t.key}|${i}`)?.felder));
+  }
+
+  /**
+   * Knapper Umstieg auf S-Bahn, Bus oder Tram: wann kommt die nächste? Die
+   * Trefferliste fragt das selbst (ensureFallbacks), hier fragte niemand -
+   * "nächste Fahrt dieser Linie wird geprüft …" blieb für immer stehen.
+   * Nur für aufgeklappte Reisen: erst dort steht der Satz.
+   */
+  function ladeTakt(t, j) {
+    if (!actions.loadNextOnLine) return;
+    const frei = j.legs.map((leg, i) => {
+      const e = takt.get(`${t.key}|${i}`);
+      const { nextOnLine, nextOnLineState, fallbacks, fallbackState, ...rest } = leg;
+      return e && Date.now() - e.at < TAKT_TTL_MS ? leg : rest;
+    });
+    for (const { kind, leg, dest } of pendingLoads([{ journey: { ...j, legs: frei } }], 1)) {
+      if (kind !== 'nextOnLine') continue;
+      const key = `${t.key}|${frei.indexOf(leg)}`;
+      // Beim Erneuern bleibt die alte Auskunft stehen, bis die neue da ist.
+      const alt = takt.get(key)?.felder;
+      takt.set(key, { at: Date.now(), felder: alt || { nextOnLineState: 'loading' } });
+      const zeigen = () => {
+        const { nextOnLine, nextOnLineState, fallbacks, fallbackState } = leg;
+        takt.set(key, { at: Date.now(), felder: { nextOnLine, nextOnLineState, fallbacks, fallbackState } });
+        if (aktiv) render();
+      };
+      actions.loadNextOnLine(leg, dest, alt ? null : zeigen).then(zeigen);
+    }
+  }
 
   /**
    * Genaue Kilometer auch für Reisen, die ohne Zuglänge gemerkt wurden:
@@ -232,6 +269,8 @@ export function initTrips(root, actions) {
 
     // Aufgeklappt bleibt aufgeklappt, auch wenn die Echtzeit neu zeichnet.
     j._detailsOpen = offen.has(t.key);
+    setzeTakt(t, j);
+    if (!vorbei && j._detailsOpen) ladeTakt(t, j);
     const karte = renderJourneyCard(j, actions.state, {
       ...actions,
       trackable: (x) => !vorbei && LiveTracker.trackableLegs(x).length > 0,
@@ -244,6 +283,7 @@ export function initTrips(root, actions) {
     karte.classList.add('trip__card');
     karte.querySelector('.journey__details')?.addEventListener('toggle', (e) => {
       if (e.target.open) offen.add(t.key); else offen.delete(t.key);
+      if (e.target.open && !vorbei) ladeTakt(t, j);
     });
 
     // Echtzeit des ersten Zuges, wenn die Reise bald losgeht - und solange
