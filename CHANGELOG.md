@@ -2,6 +2,14 @@
 
 ## Nächste Version
 
+- **Der verfolgte Zug fährt fließend über die Karte**: Der Punkt bewegt
+  sich in jedem Bild ein Stück entlang der Strecke, statt alle 15 bis 30
+  Sekunden zu springen (neben der Verfolgung jede Sekunde). Neue Meldungen
+  rechnet er sanft ein. Gezeichnet wird dabei nur der Punkt, nicht mehr die
+  ganze Karte (`live/glide.js`, `RouteMap.moveTracked()`).
+- **Mitfahren (GPS) im Gleichlauf**: Zug, eigener Standort und Ausschnitt
+  bewegen sich gemeinsam, zwischen zwei Messungen mit dem gemessenen Tempo.
+  Wer die Karte selbst verschiebt, wird erst nach acht Sekunden zurückgeholt.
 - **Linie der Live-Verfolgung ohne graue Punkte**: An den Nähten zwischen
   zwei Halten lagen zwei halb durchsichtige Stücke übereinander.
 - **Verfolgter Zug auf der Karte**: immer ein weißer Punkt mit rotem Ring,
