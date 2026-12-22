@@ -45,6 +45,29 @@ export function ortBei({ line, bei, laenge }, s) {
 }
 
 /**
+ * Fahrtrichtung nach `s` Metern, in Grad (0 = Norden, 90 = Osten).
+ *
+ * Gemessen über `m` Meter davor und dahinter: die Karte gibt dafür ein paar
+ * Pixel vor, sonst zappelte der Pfeil weit herausgezoomt mit jedem Gleisbogen.
+ *
+ * @returns {?number} null, wenn die Linie dort keine Richtung hat
+ */
+export function kursBei(mass, s, m = 60) {
+  const grad = (a, b) => {
+    const dx = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180);
+    const dy = b[0] - a[0];
+    return dx === 0 && dy === 0 ? null : (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+  };
+  const vorn = Math.min(mass.laenge, s + m);
+  const hinten = Math.max(0, s - m);
+  const [a, b, hier] = [ortBei(mass, hinten), ortBei(mass, vorn), ortBei(mass, s)];
+  // Kopfbahnhof in der Mitte: davor und dahinter heben sich auf - dann
+  // zählt, wohin es weitergeht.
+  if (metresBetween(a, b) < (vorn - hinten) * 0.3) return vorn > s ? grad(hier, b) : grad(a, hier);
+  return grad(a, b);
+}
+
+/**
  * Wie viele Meter vom Anfang liegt `pt`? Liegt er an mehreren Stellen gleich
  * nah (Kopfbahnhof, Hin- und Rückweg auf denselben Gleisen), zählt die, die
  * `soll` am nächsten ist.
@@ -214,7 +237,7 @@ export const glideMethods = {
    */
   glidePosition(frisch = false, now = Date.now()) {
     const entry = this.currentEntry();
-    if (!entry) { this.gleiter = null; return this.trainPosition(); }
+    if (!entry) { this.gleiter = null; return this.mitWarteKurs(this.trainPosition(), now); }
 
     let g = this.gleiter;
     if (g?.entry !== entry) g = this.gleiter = { entry, rest: 0, versatz: 0, fest: null, gezeigt: null, zuletzt: 0, gelesen: 0 };
@@ -232,7 +255,11 @@ export const glideMethods = {
       g.neu = true;
     }
     const { weg, roh } = g;
-    if (!weg || weg.marken.length < 2 || !roh || roh.waiting) return roh;
+    if (!weg || !roh) return roh;
+    // Die Richtung für den Pfeil auf der Karte - wie weit davor und dahinter
+    // gemessen wird, weiß erst sie (Zoom).
+    const mitKurs = (pos, s) => ({ ...pos, kurs: (m) => kursBei(weg.mass, s, m) });
+    if (weg.marken.length < 2 || roh.waiting) return mitKurs(roh, stelleAuf(weg.mass, [roh.lat, roh.lon]).s);
 
     if (g.neu) {
       g.neu = false;
@@ -260,7 +287,7 @@ export const glideMethods = {
         }
       }
     }
-    if (g.neben) { g.gezeigt = null; return roh; }
+    if (g.neben) { g.gezeigt = null; return mitKurs(roh, stelleAuf(weg.mass, [roh.lat, roh.lon], { soll: soWeit(weg, now) }).s); }
 
     const ziel = zielJetzt();
     const pause = now - g.zuletzt;
@@ -283,7 +310,21 @@ export const glideMethods = {
     g.gezeigt = s;
     g.zuletzt = now;
     const [lat, lon] = ortBei(weg.mass, s);
-    return { ...roh, lat, lon, gleitet: true };
+    return mitKurs({ ...roh, lat, lon, gleitet: true }, s);
+  },
+
+  /**
+   * Am Bahnhof wartend zeigt der Pfeil dorthin, wo es weitergeht - am Ziel
+   * so, wie der Zug angekommen ist.
+   */
+  mitWarteKurs(pos, now = Date.now()) {
+    if (!pos) return pos;
+    const naechster = this.legs.find((e) => Date.parse(e.leg.departureReal || e.leg.departure || '') > now);
+    const line = (naechster || this.legs[this.legs.length - 1])?.leg.geometry;
+    if (!(line?.length > 1)) return pos;
+    if (this.warteMass?.line !== line) this.warteMass = messen(line);
+    const mass = this.warteMass;
+    return { ...pos, kurs: (m) => kursBei(mass, naechster ? 0 : mass.laenge, m) };
   },
 
   /** Den Punkt bewegen, solange eine Karte mit ihm zu sehen ist. */
