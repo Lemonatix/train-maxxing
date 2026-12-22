@@ -2,6 +2,11 @@
 
 ## Nächste Version
 
+- **Halte der verfolgten Fahrt auf der Karte**: Start, Ziel, Umstiege und
+  alle Halte der Fernzüge stehen als Punkte mit Namen auf der Linie. S-Bahn,
+  U-Bahn, Tram, Bus und Regionalzüge zeigen ihre Zwischenhalte, sobald sie
+  auf dem Bildschirm genug Abstand haben: auf einer kurzen Fahrt gleich, als
+  Zubringer zum ICE erst beim Hineinzoomen (`trackedStops()`).
 - **Zug und Zuglauf in einem Reiter**: In den Infos zu einem Zug stehen
   Fahrzeug (samt Herkunft der Angabe), Auslastung, Komfort (Nerd-Modus) und
   Ausstattung jetzt oben im Zuglauf - sofort, während der Lauf noch lädt.
