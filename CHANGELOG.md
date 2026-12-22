@@ -2,6 +2,8 @@
 
 ## Nächste Version
 
+- **Linie der Live-Verfolgung ohne graue Punkte**: An den Nähten zwischen
+  zwei Halten lagen zwei halb durchsichtige Stücke übereinander.
 - **Verfolgter Zug auf der Karte**: immer ein weißer Punkt mit rotem Ring,
   auch bei geschätzter Position - der gestrichelte Ring dort ist weg.
 - **Geteilte Fahrt öffnet im Reisen-Tab**: Wer den Link aus der
