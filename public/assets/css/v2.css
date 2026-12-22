@@ -1275,3 +1275,18 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
   #train-search > input { padding-right: 0.3rem; text-overflow: ellipsis; }
   #train-search > input::placeholder { text-overflow: ellipsis; }
 }
+
+/* ---------- 54. Lange Haltestellennamen, Zug genau am Linienende ------ */
+/* „Nächste Reise“: Links kürzt sich der Name, rechts bleibt „noch …“ stehen.
+   Vorher schob ein langer Name die rechte Spalte in eine eigene Zeile. */
+.trips__next-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.trips__next-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; }
+.trips__next-kicker { grid-area: 1 / 1 / 2 / 3; }
+.trips__next-badge { grid-area: 1 / 3; }
+.trips__next-head .chip { grid-area: 2 / 1; }
+.trips__next-head .trips__next-route { grid-area: 2 / 2 / 3 / 4; overflow-wrap: anywhere; }
+.trips__next-head .trips__next-kicker:nth-last-child(2) + .trips__next-route { grid-column-start: 1; }
+/* Die Schiene ist auf beiden Seiten 4 px eingerückt (Abschnitt 50) - der Zug
+   fährt auf derselben Länge, sonst schaut die rote Linie vorn heraus. */
+.live__ride-train { left: calc(4px + var(--ride) * (100% - 54px)); top: 0.5px; }
+.live__ride-ends > :last-child { text-align: right; }
