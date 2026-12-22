@@ -1185,11 +1185,9 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop-tline--board .live__stop-kind { width: auto; }
 
 /* ---------- 48. Suchfelder: lange Ortsnamen -------------------------- */
-/* Steht ein Ort im Feld, reicht vom Standort-Knopf das Zeichen - der Platz
-   gehört dem Namen. Was dann noch zu lang ist, setzt felder.js kleiner. */
-#search-form .row--stations .field.is-filled .here-btn__t { display: none; }
-#search-form .row--stations .field.is-filled input { padding-right: 106px; text-overflow: ellipsis; }
-#search-form .row--stations .field.is-filled:nth-of-type(2) input { padding-right: 84px; }
+/* Vom Standort-Knopf reicht das Zeichen - der Platz gehört dem Namen. Was dann noch zu lang ist, setzt felder.js kleiner. */
+#search-form .row--stations .field input { padding-right: 106px; text-overflow: ellipsis; }
+#search-form .row--stations .field:nth-of-type(2) input { padding-right: 84px; }
 
 /* ---------- 49. Abfahrten: Formular aus denselben Teilen wie die Suche --- */
 #board-form { border-radius: 26px; gap: 0.6rem; }
@@ -1264,5 +1262,4 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .map__btn .ico-ort { width: 19px; height: 19px; vertical-align: 0; }
 #search-form .here-btn .ico-ort { width: 18px; height: 18px; vertical-align: -5px; }
 #search-form .fav-star.is-empty { opacity: 0.5; }
-#search-form .row--stations .field:not(.is-filled) input { padding-right: 166px; }
-#search-form .row--stations .field:not(.is-filled):nth-of-type(2) input { padding-right: 90px; }
+
