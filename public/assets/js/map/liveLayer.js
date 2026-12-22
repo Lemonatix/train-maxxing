@@ -4,7 +4,8 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { NS, TRACKED_JID, metresBetween, sameTrain, snapToLine, splitAtTrain, trainLabel } from './util.js';
+import { NS, TRACKED_JID, metresBetween, sameTrain, snapToLine, splitAtTrain, trackedStops, trainLabel } from './util.js';
+import { placeLabels } from './routeMap.js';
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const liveLayerMethods = {
@@ -22,7 +23,7 @@ export const liveLayerMethods = {
    * eine ganz andere Suche zeigt. `position` ist die aktuelle Zugposition,
    * soweit bekannt — sonst null.
    *
-   * @param {?object} route {geometry: [[lat,lon][]], stops: [], label, position,
+   * @param {?object} route {journey, geometry: [[lat,lon][]], from, to, label, position,
    *   fahrt: {teil, anteil}} - fahrt siehe splitAtTrain()
    */
   setTrackedRoute(route) {
@@ -71,7 +72,7 @@ export const liveLayerMethods = {
     zeichne(offen, 'map__tracked-line is-open');
     zeichne(gefahren, 'map__tracked-line');
 
-    // Start und Ziel als Ringe - der Rest der Halte steckt schon in der Linie.
+    // Start und Ziel als Ringe - die übrigen Halte zeichnet trackedStopLayer().
     for (const [pt, cls] of [[t.from, 'is-start'], [t.to, 'is-end']]) {
       if (!pt) continue;
       const [x, y] = toPx(pt);
@@ -84,6 +85,52 @@ export const liveLayerMethods = {
     }
 
     svg.append(g);
+  },
+
+  /**
+   * Die Halte der verfolgten Verbindung als Punkte mit Namen. Welche, sagt
+   * trackedStops(); wessen Name keinen Platz hat, behält nur den Punkt.
+   *
+   * Gibt die fertige Ebene zurück, statt sie einzuhängen: ihre Namen haben
+   * Vorrang und müssen vor denen der Suchergebnisse platziert werden,
+   * gezeichnet wird sie aber darüber.
+   *
+   * @param {Array} belegt  vergebene Flächen, wird ergänzt (placeLabels)
+   * @returns {?SVGGElement}
+   */
+  trackedStopLayer(w, h, toPx, belegt) {
+    const t = this.tracked;
+    if (!t?.journey) return null;
+    const halte = trackedStops(t.journey, this.zoom);
+    if (halte.length === 0) return null;
+
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'map__tracked');
+    for (const s of halte) {
+      // Start und Ziel haben schon ihre Ringe (renderTracked).
+      if (s.rank === 0) continue;
+      const [x, y] = toPx([s.lat, s.lon]);
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', x.toFixed(1));
+      c.setAttribute('cy', y.toFixed(1));
+      c.setAttribute('r', s.major ? '4.5' : '3');
+      c.setAttribute('class', 'map__tracked-stop' + (s.major ? ' is-major' : ''));
+      g.append(c);
+    }
+
+    // Der eigene Zug trägt sein Schild rechts neben dem Punkt - den Platz
+    // freihalten, sonst liegt der Name des Bahnhofs darunter.
+    const { own } = this.trainsOnMap();
+    if (own) {
+      const [x, y] = toPx([own.lat, own.lon]);
+      // Nicht größer als ein Halt: steht der Zug im Bahnhof, muss dessen
+      // Name noch daneben passen.
+      belegt.push({ x: x - 5, y: y - 5, w: 10, h: 10 },
+        { x: x + 10, y: y - 15, w: trainLabel(own).length * 6.5, h: 13 });
+    }
+    placeLabels(g, halte, toPx, w, h, belegt);
+    return g;
   },
 
   /**
