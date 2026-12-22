@@ -8,7 +8,7 @@ import { typeOf } from '../data/trains.js';
 import { openInfo } from '../info.js';
 import { trainLabel, walkText } from '../map.js';
 import { formatDuration, comfortOf } from '../scoring.js';
-import { missChance, RISK_SHOW } from '../prefetch.js';
+import { missChance, umstiegKnapp } from '../prefetch.js';
 import { OCCUPANCY_LABELS, el, occLevel } from './util.js';
 import { exitSideBadge, platformPill } from './platform.js';
 import { renderWeather } from './weather.js';
@@ -95,10 +95,7 @@ export function renderLegs(journey, entry, state, actions) {
     // Umsteigezeit vor diesem Zug, wenn sie knapp ist - nach der
     // Pünktlichkeit des Zubringers, wo bekannt, sonst nach Minuten.
     const risiko = missChance(journey, leg);
-    const knapp = risiko
-      ? risiko.chance >= RISK_SHOW || (leg.transferMin ?? 99) <= 4
-      : Boolean(leg.transferRisk && leg.transferRisk !== 'ok');
-    if (knapp) {
+    if (umstiegKnapp(journey, leg)) {
       umstieg.append(renderTransferWarning(leg, risiko));
 
       // Bei sehr knappen Umstiegen die Alternativen gleich mitliefern:
