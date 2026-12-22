@@ -29,6 +29,11 @@ export const MVG_FALLBACK_MIN = 30;
 
 /** Nur solange die Verbindung noch läuft, ist Auffrischen sinnvoll. */
 export const STALE_AFTER_ARRIVAL_MS = 15 * 60_000;
+/**
+ * Ist die Ankunft gemeldet, steht so lange noch "Reise beendet" da. Danach
+ * hört die Verfolgung auf, und die Reise liegt unter "Vergangen".
+ */
+export const ENDED_SHOWN_MS = 5 * 60_000;
 
 /**
  * Fahrgastrechte, nachgelesen bei DB und SBB (2026-09):
@@ -194,6 +199,38 @@ export const fmtTime = (iso) => {
  * daneben stand 7:59 durchgestrichen neben 7:59.
  */
 export const minutenSpaet = (plan, real) => Math.floor(real / 60_000) - Math.floor(plan / 60_000);
+
+/**
+ * Eine Zeit an einem Halt: "an 20:15 20:13" - Plan und erwartete Zeit. Für
+ * die Halte der Verfolgung und das Zugfenster der Karte, damit beide
+ * dasselbe zeigen.
+ *
+ * @returns {?HTMLElement} null ohne Planzeit
+ */
+export function stopTimeLine(art, plan, real) {
+  const p = fmtTime(plan);
+  if (!p) return null;
+  const z = el('span', 'live__stop-tline');
+  z.append(el('span', 'live__stop-kind', art));
+  const time = el('span', 'live__stop-time', p);
+  z.append(time);
+  const r = fmtTime(real);
+  if (r && r !== p) {
+    time.classList.add('is-shifted');
+    const spaet = minutenSpaet(Date.parse(plan), Date.parse(real));
+    const ist = el('span', 'live__stop-real' + (spaet < 0 ? ' is-early' : spaet < 5 ? ' is-minor' : ''), r);
+    ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
+    z.append(ist);
+  } else if (r) {
+    // Auch pünktlich steht die erwartete Zeit da: das ist eine Auskunft,
+    // kein Fahrplan.
+    time.classList.add('is-plan');
+    const ist = el('span', 'live__stop-real is-ontime', r);
+    ist.title = 'pünktlich laut Echtzeit';
+    z.append(ist);
+  }
+  return z;
+}
 
 /** Entfernung zweier Punkte in Metern. */
 export function distance(aLat, aLon, bLat, bLon) {
