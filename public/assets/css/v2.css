@@ -1089,7 +1089,11 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 /* Vorbei: Namen treten zurück, die Zeiten bleiben lesbar (wie im Bild) */
 .live__stop.is-past { opacity: 1; }
 .live__stop.is-past .live__stop-time:not(.is-shifted) { color: var(--text-dim); }
-/* Pünktlich laut Echtzeit: weiß wie im Entwurf, die Auskunft steht im Hinweis */
+/* Pünktlich laut Echtzeit: Plan klein, daneben die erwartete Zeit in Weiß -
+   Farbe bekommt nur, was abweicht. */
+.live__stop-times .live__stop-time.is-plan { font-size: 0.72rem; font-weight: 500; color: var(--text-muted); }
+.live__stop-real.is-ontime { color: var(--text); }
+.live__stop.is-past .live__stop-real.is-ontime { color: var(--text-dim); }
 .live__stop-time.is-live { color: var(--text); }
 .wagen__unit { margin: -0.1rem 0 0.45rem; font-size: 0.78rem; font-weight: 600; color: var(--text-dim); }
 /* Die Live-Verfolgung steht nur im Reisen-Tab (tabs.js) */
