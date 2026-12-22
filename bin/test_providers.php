@@ -509,6 +509,27 @@ pruefe('Ausfall', $mit['entries'][2]['cancelled'] ?? false, true);
 pruefe('Unbekannter Zug bleibt, wie er ist', [$mit['entries'][3]['real'], $mit['entries'][3]['source']], [null, 'hafas']);
 pruefe('gezählt: drei Treffer', $mit['matched'], 3);
 
+// Zu früh: nur die Tafel weiß es (ICE 1064 in Offenburg, 22.12.2026)
+$ort = sys_get_temp_dir() . '/tm-frueh-' . getmypid();
+@mkdir($ort);
+$fc = new Cache($ort);
+$an19 = strtotime('2026-12-22T19:00:00+01:00');
+$fc->set('ob:arrivals:8000290:' . intdiv($an19 - 1200, 60) . ':22', [
+    ['number' => '1064', 'ar' => ['pt' => '2026-12-22T19:00:00+01:00', 'ct' => '2026-12-22T18:56:14+01:00']]]);
+$fdb = new DbApi(new Http(1), ['client_id' => 'x', 'api_key' => 'x', 'endpoint' => 'http://127.0.0.1:9'], $fc);
+$flauf = ['trainNumber' => '1064', 'stops' => [
+    ['id' => '8000774', 'arrival' => '2026-12-22T18:38:00+01:00', 'arrivalReal' => '2026-12-22T18:40:00+01:00', 'delay' => 1],
+    ['id' => '8000290', 'arrival' => '2026-12-22T19:00:00+01:00', 'arrivalReal' => '2026-12-22T19:00:00+01:00', 'delay' => 0],
+    ['id' => '8500010', 'arrival' => '2026-12-22T19:05:00+01:00', 'arrivalReal' => null],
+]];
+$fr = $fdb->earlyArrivals($flauf, $an19 - 180);
+pruefe('zu früh: Ankunft von der Tafel', [$fr['stops'][1]['arrivalReal'], $fr['stops'][1]['delay']], ['2026-12-22T18:56:14+01:00', -4]);
+pruefe('verspätete und ausländische Halte bleiben', [$fr['stops'][0], $fr['stops'][2]], [$flauf['stops'][0], $flauf['stops'][2]]);
+pruefe('eine Stunde später noch gemerkt', $fdb->earlyArrivals($flauf, $an19 + 3600)['stops'][1]['delay'], -4);
+pruefe('ohne Schlüssel unverändert', (new DbApi(new Http(1), [], $fc))->earlyArrivals($flauf, $an19), $flauf);
+array_map('unlink', glob($ort . '/*') ?: []);
+@rmdir($ort);
+
 $anlagen = DbApi::mapFacilities([
     ['equipmentnumber' => 1, 'type' => 'ELEVATOR', 'description' => 'zu Gleis 5/6', 'state' => 'INACTIVE',
         'stateExplanation' => 'not available', 'geocoordX' => 11.5600, 'geocoordY' => 48.1400],
