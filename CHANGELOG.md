@@ -2,6 +2,9 @@
 
 ## Nächste Version
 
+- **Datum tippen nur mit Ziffern**: erst Tag, dann Monat, dann Jahr, die Punkte
+  kommen von selbst. Buchstaben und Tage oder Monate, die es nicht gibt, nimmt
+  das Feld nicht an. Auch die Uhrzeit nimmt keine Buchstaben mehr.
 - **Schweizer IR und IC mit ihrer Linie**: „IR 37“ statt „IR 2287“, wie am
   Bahnsteig. HAFAS kennt nur die Zugnummer; die Linie kommt aus den Ist-Daten
   von opentransportdata.swiss (`data/ch_lines.json`, einmal je Fahrplanjahr mit
