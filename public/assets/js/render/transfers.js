@@ -149,6 +149,8 @@ export function renderTransferWarning(leg, risiko = null) {
   // ('none'), ist der Satz berechtigt: dann kann es die letzte Fahrt des
   // Tages gewesen sein.
   const offen = typeOf(leg).frequent
+    // Ohne Kennung des Halts fragt niemand - dann auch nichts versprechen.
+    && Boolean(leg.from?.id)
     && leg.nextOnLineState !== 'none'
     && leg.nextOnLineState !== 'error';
 
