@@ -7,7 +7,8 @@
  * Der Cursor bleibt dabei im Text - tippen und klicken geht beides.
  */
 
-const PC = typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)') : null;
+/** Maus statt Finger? (null ohne Browser, in den Tests) */
+export const PC = typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)') : null;
 const zwei = (n) => String(n).padStart(2, '0');
 const tag = (d) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
 const el = (name, cls, text) => {
