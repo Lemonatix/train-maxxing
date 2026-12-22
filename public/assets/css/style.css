@@ -1668,7 +1668,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
    (auch rot) unterscheidet ihn der weiße Kern. Er wird ein zweites Mal gezeichnet, über
    der verfolgten Route; die Farbe gewinnt deshalb über die Pünktlichkeit. */
 .map__train.is-tracked { --train-color: var(--tracked); }
-/* WEISS MIT ROTEM RING, nicht rot auf rot: der Punkt liegt auf seiner
+/* WEISS MIT ROTEM RAND, nicht rot auf rot: der Pfeil liegt auf seiner
    eigenen Strecke und verschwand darin. Größer, mit Hof und mit
    Namen daneben. Immer gleich - auch bei offenem Zugfenster (is-focus),
    nach Fahrplan (is-plan) und mit geschätzter Stelle: ein gestrichelter Ring
@@ -1681,7 +1681,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__train.is-tracked.is-plan .map__train-dot {
   fill: #ffffff;
   stroke: var(--tracked);
-  stroke-width: 3.2;
+  stroke-width: 2.8;
+  stroke-linejoin: round;
 }
 
 .map__train.is-tracked .map__train-halo { fill: var(--tracked); opacity: 0.28; }
@@ -1691,7 +1692,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .map__train.is-tracked:focus-visible .map__train-dot {
   fill: #ffffff;
   stroke: var(--tracked);
-  stroke-width: 4;
+  stroke-width: 3.6;
 }
 
 /* Der Zug aus der Zugsuche: größer, mit kräftigem Hof und Beschriftung -
@@ -2001,7 +2002,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   list-style: none;
   margin: 0.6rem 0 0;
   padding: 0;
-  max-height: 260px;
+  max-height: 400px;
   overflow-y: auto;
 }
 
@@ -2029,24 +2030,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   background: var(--amber-soft);
 }
 
-.train-panel__time {
-  flex: 0 0 auto;
-  min-width: 44px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-/* Weicht die Ist-Zeit ab, wird die Planzeit durchgestrichen daneben gezeigt. */
-.train-panel__time.is-shifted { color: var(--text-muted); text-decoration: line-through; }
-
-.train-panel__real {
-  flex: 0 0 auto;
-  min-width: 44px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--amber);
-}
+/* Zeiten wie in der Verfolgung (.live__stop-times). */
+.train-panel__stop.is-past .train-panel__name { color: var(--text-muted); }
+.train-panel__stop.is-cancelled .live__stop-real { display: none; }
 
 .train-panel__name { flex: 1 1 auto; color: var(--text-dim); }
 
@@ -2054,12 +2040,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--text-muted);
-}
-
-.train-panel__stop-delay {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--amber);
 }
 
 /* --- Ergebnisse ---------------------------------------------------- */
