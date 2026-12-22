@@ -5,7 +5,7 @@
  * was mehrere Teile brauchen, wird importiert.
  */
 import { legGeometryFromRun, RouteMap } from '../map.js';
-import { REFRESH_MS, REFRESH_NAH_AB_MS, REFRESH_NAH_MS, STALE_AFTER_ARRIVAL_MS, bleibtOffen, el, messageBox, nativePush, readNotifyPref } from './util.js';
+import { ENDED_SHOWN_MS, REFRESH_MS, REFRESH_NAH_AB_MS, REFRESH_NAH_MS, STALE_AFTER_ARRIVAL_MS, bleibtOffen, el, messageBox, nativePush, readNotifyPref } from './util.js';
 import { notifyMethods, notifyStatics } from './notify.js';
 import { sourcesMethods, sourcesStatics } from './sources.js';
 import { journeyStateMethods, journeyStateStatics } from './journeyState.js';
@@ -182,8 +182,23 @@ export class LiveTracker {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
   }
 
+  /**
+   * Wann man am Ziel angekommen ist, laut Echtzeit des letzten Zuges - null,
+   * solange er fährt, ohne Echtzeit oder mit geplatztem Anschluss.
+   */
+  arrivedAt(now = Date.now()) {
+    if (this.risk?.status === 'missed' || this.risk?.status === 'cancelled') return null;
+    const ziel = this.legs[this.legs.length - 1];
+    if (!ziel?.data) return null;
+    const an = LiveTracker.stopTime(ziel.data, ziel.leg.to, 'arrival');
+    return an?.live && an.at <= now ? an.at : null;
+  }
+
   /** Ist die Verbindung längst angekommen, hört das Auffrischen auf. */
   isOver() {
+    // Gemeldet angekommen: noch ein paar Minuten "Reise beendet", dann Schluss.
+    const da = this.arrivedAt();
+    if (da != null) return Date.now() > da + ENDED_SHOWN_MS;
     // Die späteste bekannte Ankunft - refresh() schreibt die erwartete ans
     // Ziel nach. Nach Fahrplan allein endete die Verfolgung bei einer Stunde
     // Verspätung mitten in der Fahrt.
@@ -195,7 +210,7 @@ export class LiveTracker {
 
   async refresh() {
     if (!this.journey || this.loading) return;
-    // Angekommen und eine Viertelstunde vorbei: die Verfolgung hat sich erledigt.
+    // Angekommen und ein paar Minuten vorbei: die Verfolgung hat sich erledigt.
     if (this.isOver()) { this.stop(); return; }
     this.gefragtAm = Date.now();
     this.checkPushTakt();
