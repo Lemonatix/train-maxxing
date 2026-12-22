@@ -527,6 +527,29 @@ pruefe('verspätete und ausländische Halte bleiben', [$fr['stops'][0], $fr['sto
 pruefe('eine Stunde später noch gemerkt', $fdb->expectedArrivals($flauf, $an19 + 3600)['stops'][1]['delay'], -4);
 pruefe('ohne Schlüssel unverändert', (new DbApi(new Http(1), [], $fc))->expectedArrivals($flauf, $an19), $flauf);
 pruefe('Quelle weg: die letzte Auskunft gilt weiter', $fdb->expectedArrivals($flauf, $an19)['stops'][1]['delay'], -4);
+// Erst eine halbe Stunde nach der Ankunft geöffnet: der Halt wird nachgetragen
+$fhttp = new class(1) extends Http {
+    public array $gefragt = [];
+    public bool $kaputt = false;
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8, array $daten = []): array
+    {
+        $this->gefragt[] = array_map(static fn($d) => $d['stopPlaceOrStation']['evaNumbers'][0], array_values($daten));
+        $json = ['arrivals' => [['transport' => ['category' => 'ICE', 'journeyNumber' => 1064],
+            'timeSchedule' => '2026-12-22T19:00:00+01:00', 'time' => '2026-12-22T18:56:10+01:00']]];
+        return array_map(fn() => $this->kaputt ? ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'x', 'json' => null]
+            : ['ok' => true, 'status' => 200, 'body' => '', 'error' => null, 'json' => $json], $urls);
+    }
+};
+array_map('unlink', glob($ort . '/*') ?: []);
+$fspaet = new DbApi($fhttp, ['client_id' => 'x', 'api_key' => 'x'], $fc);
+$fhttp->kaputt = true;
+$fspaet->expectedArrivals($flauf, $an19 + 1740);
+$fhttp->kaputt = false;
+pruefe('nach einem Fehler eine Minute Pause', $fspaet->expectedArrivals($flauf, $an19 + 1750)['stops'][1]['delay'], 0);
+pruefe('später geöffnet: vergangene Ankunft nachgetragen', $fspaet->expectedArrivals($flauf, $an19 + 1800)['stops'][1]['delay'], -4);
+$fspaet->expectedArrivals($flauf, $an19 + 3600);
+pruefe('... und nur einmal gefragt', array_values(array_filter($fhttp->gefragt)), [['8000290'], ['8000290']]);
+
 // Basel SBB: DB und ÖBB planen 20:15, die SBB plant 20:21 und erwartet 20:18 = pünktlich
 $an2015 = strtotime('2026-12-22T20:15:00+01:00');
 $fsbb = static fn(string $pt, string $ct) => $fc->set('ojpan2:1064:8500010:' . $an2015,
