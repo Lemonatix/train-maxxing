@@ -1449,10 +1449,6 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
             $scrollF = CityTrips::scrollFor(end($localJourneys)['departure'] ?? null, 1);
             $scrollB = CityTrips::scrollFor($localJourneys[0]['departure'] ?? null, -30);
         }
-        if ($scroll === '') {
-            $notices[] = 'Stadtfahrt: Verbindungen mit U-Bahn, Tram und Bus von der MVG. '
-                . 'Im ganzen MVV gilt das Deutschlandticket.';
-        }
 
         // EIN PREIS FÜR DIESELBE FAHRT. Die Verbindungen der DB trugen den
         // geschätzten Entfernungspreis, die der MVG nur ihre Tarifzonen - für
