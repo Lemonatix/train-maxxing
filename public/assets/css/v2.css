@@ -373,9 +373,14 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .live__stop:first-child::after, .live__stop:last-child::after { width: 14px; height: 14px; border: 0;
   left: calc(8.6em + 0.45rem + 9.5px - 7px); top: calc(0.85em - 7px); background: var(--text-dim);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--text-dim) 22%, transparent); }
-/* Der Zug: zwischen dem letzten erreichten und dem nächsten Halt */
-.live__stop.is-past + .live__stop:not(.is-past) > .live__stop-name::before {
-  content: ''; position: absolute; z-index: 2; left: calc(8.6em + 0.45rem + 9.5px - 8px); top: -9px;
+/* Der Zug, zwischen dem letzten erreichten und dem nächsten Halt: --weg ist
+   der gefahrene Anteil (glide.js), --mitte die Höhe des Haltepunkts in der
+   Zeile, --kopf die Zeile „Einstieg ab“ darüber, die der nächste nicht hat. */
+.live__stop { --mitte: calc(0.15em + 0.8em); --kopf: 0rem; }
+.live__stop.has-board { --kopf: 1.4rem; }
+.live__stop-train {
+  position: absolute; z-index: 2; left: calc(7.4em + 0.45rem + 9.5px - 8px);
+  top: calc(var(--kopf) + var(--mitte) + var(--weg, 0) * (100% - var(--kopf)) - 8px);
   width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
   box-shadow: 0 0 0 3px var(--surface); animation: v2-puls 1.8s var(--ease) infinite;
 }
@@ -959,7 +964,6 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop::before { left: calc(5.4em + 0.45rem + 8px); }
 .live__stop::after { left: calc(5.4em + 0.45rem + 9.5px - 5px); }
 .live__stop:first-child::after, .live__stop:last-child::after { left: calc(5.4em + 0.45rem + 9.5px - 7px); }
-.live__stop.is-past + .live__stop:not(.is-past) > .live__stop-name::before { left: calc(5.4em + 0.45rem + 9.5px - 8px); }
 
 /* Versteckt heißt versteckt: das Live-Feld stand sonst als leerer Balken
    unter den Tagespreisen und im Reisen-Tab (display:flex schlug [hidden]). */
@@ -1179,7 +1183,13 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop::before { left: calc(7.4em + 0.45rem + 8px); }
 .live__stop::after { left: calc(7.4em + 0.45rem + 9.5px - 5px); }
 .live__stop:first-child::after, .live__stop:last-child::after { left: calc(7.4em + 0.45rem + 9.5px - 7px); }
-.live__stop.is-past + .live__stop:not(.is-past) > .live__stop-name::before { left: calc(7.4em + 0.45rem + 9.5px - 8px); }
+/* Die Linie ist nur bis zum Zug gefahren. Beim ersten Halt beginnt sie erst
+   im Haltepunkt, sonst 1 px über der Zeile. */
+.live__stop.is-current::before {
+  --bis: calc(1px + var(--kopf) + var(--mitte) + var(--weg, 0) * (100% - 2px - var(--kopf)));
+  background: linear-gradient(var(--text-dim) var(--bis), color-mix(in srgb, var(--text-dim) 30%, var(--surface)) var(--bis));
+}
+.live__stop.is-current:first-child::before { --bis: calc(var(--weg, 0) * (100% - 1px + var(--mitte))); }
 /* „Einstieg ab“ ebenso in einer Zeile */
 .live__stop-tline--board .live__stop-kind { width: auto; }
 
