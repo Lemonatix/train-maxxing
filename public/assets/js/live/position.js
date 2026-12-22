@@ -36,6 +36,7 @@ export const positionMethods = {
     // Schwenk und Zoom wiedererkennen können, nicht nur alle 30 s, wenn hier
     // neu gerechnet wird.
     const current = this.currentEntry();
+    this.aufKarte = current;
 
     const route = {
       // Für die Halte auf der Karte - welche, hängt am Zoom (trackedStops).
@@ -55,15 +56,12 @@ export const positionMethods = {
         // DB-Abschnitte) holt die App den Lauf über den Abschnitt selbst.
         leg: current.leg,
       } : null,
-      position: this.trainPosition(),
+      position: this.glidePosition(true),
       fahrt: this.fahrtStand(current),
     };
     this.map?.setTrackedRoute(route);
     // Die Karte neben der Verfolgung (Desktop) zeigt dieselbe Fahrt.
-    // Der Punkt dort behält seine Stelle; der Sekundentakt zieht ihn weich
-    // zur neuen (LiveTracker.startDeskTick), statt dass er hier springt.
-    const dort = this.deskMap?.tracked?.position;
-    this.deskMap?.setTrackedRoute(dort && route.position ? { ...route, position: dort } : route);
+    this.deskMap?.setTrackedRoute(route);
 
     // DAS ZUGFENSTER gleich mit aufmachen - wie beim Antippen des Punkts.
     // Einmal je Zug: zu Beginn der Verfolgung (vor der Abfahrt der erste
@@ -164,7 +162,7 @@ export const positionMethods = {
       // Vor der gemeldeten Position: die der Live-Ebene ist für deutsche
       // Züge selbst nur aus dem Fahrplan gerechnet.
       if (auf && distance(ich.lat, ich.lon, auf[0], auf[1]) < 500) {
-        return { lat: auf[0], lon: auf[1], label, estimated: false, own: true };
+        return { lat: auf[0], lon: auf[1], label, estimated: false, own: true, at: ich.at, v: ich.v };
       }
     }
 
@@ -176,17 +174,20 @@ export const positionMethods = {
     // sich. Und zwar genau dann, wenn man tatsächlich im Zug saß — vorher
     // und nachher liefert currentEntry() null und die Zeile wird gar nicht
     // erreicht.
-    const live = (this.map?.liveTrains || []).find(
+    // Nur frische: geholt werden sie bloß bei offener Live-Karte. Im Tab
+    // "Reisen" blieb der Zug sonst an der Stelle von vorhin stehen.
+    const geholt = this.map?.liveTrainsAt ?? now;
+    const live = now - geholt < 90_000 ? (this.map?.liveTrains || []).find(
       (t) => t.lat != null && t.lon != null && sameTrain(current.leg, t)
-    );
+    ) : null;
     if (live) {
-      return { lat: live.lat, lon: live.lon, label, estimated: false };
+      return { lat: live.lat, lon: live.lon, label, estimated: false, at: geholt, grob: true };
     }
 
     // 1b. GPS-Position aus dem Zuglauf (NS), höchstens zwei Minuten alt.
     const gps = current.data?.gpsPosition;
     if (gps?.lat != null && gps?.lon != null && now - Date.parse(gps.time || '') < 120_000) {
-      return { lat: gps.lat, lon: gps.lon, label, estimated: false };
+      return { lat: gps.lat, lon: gps.lon, label, estimated: false, at: Date.parse(gps.time) };
     }
 
     // 2. Aus dem Fahrplan hochrechnen.
@@ -282,17 +283,25 @@ export const positionMethods = {
     this.error = null;
     this.watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        this.position = { lat: latitude, lon: longitude, acc: accuracy, at: pos.timestamp || Date.now() };
+        const { latitude, longitude, accuracy, speed } = pos.coords;
+        const erster = !this.position;
+        const at = Math.min(pos.timestamp || Date.now(), Date.now());
+        this.position = { lat: latitude, lon: longitude, acc: accuracy, at,
+          v: Number.isFinite(speed) && speed >= 0 ? speed : null };
         this.error = null;
-        this.map?.setUserLocation(latitude, longitude, accuracy);
-        // Der Zugpunkt folgt der eigenen Position - siehe trainPosition().
-        this.pushToMap();
-        // Mitziehen, aber den Zoom des Nutzers respektieren.
+        // Zugpunkt, eigener Punkt und Ausschnitt gleiten gemeinsam weiter -
+        // siehe glide.js. Neu gezeichnet wird nur, wenn das nicht geht: beim
+        // ersten Fix und abseits der Strecke.
+        if (this.gleiter) this.gleiter.gelesen = 0;
+        const mit = this.glidePosition();
         if (this.map) {
-          this.map.center = { lat: latitude, lon: longitude };
-          if (this.map.zoom < 9) this.map.zoom = 11;
-          this.map.render();
+          this.map.userLocation = { lat: latitude, lon: longitude, acc: accuracy };
+          if (erster || !mit?.own) {
+            this.map.center = { lat: latitude, lon: longitude };
+            // Mitziehen, aber den Zoom des Nutzers respektieren.
+            if (this.map.zoom < 9) this.map.zoom = 11;
+            this.pushToMap();
+          }
         }
         this.render();
       },
