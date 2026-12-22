@@ -54,6 +54,7 @@ export const positionMethods = {
         leg: current.leg,
       } : null,
       position: this.trainPosition(),
+      fahrt: this.fahrtStand(current),
     };
     this.map?.setTrackedRoute(route);
     // Die Karte neben der Verfolgung (Desktop) zeigt dieselbe Fahrt.
@@ -80,6 +81,23 @@ export const positionMethods = {
         leg: l,
       });
     }
+  },
+
+  /**
+   * Wie weit die Reise ist, als Stelle in geometryOf(): `teil` = der
+   * Linienzug des laufenden Zuges (beim Umstieg der des nächsten, nach der
+   * Ankunft hinter dem letzten), `anteil` = davon nach Zeit gefahren.
+   */
+  fahrtStand(current = this.currentEntry(), now = Date.now()) {
+    const zeit = (leg, kind) => Date.parse(leg[`${kind}Real`] || leg[kind] || '');
+    const dran = current || this.legs.find((e) => zeit(e.leg, 'departure') > now);
+    const legs = this.journey?.legs || [];
+    const bis = dran ? legs.indexOf(dran.leg) : legs.length;
+    if (bis < 0) return null;
+    const ab = dran ? zeit(dran.leg, 'departure') : NaN;
+    const an = dran ? zeit(dran.leg, 'arrival') : NaN;
+    const anteil = an > ab ? Math.max(0, Math.min(1, (now - ab) / (an - ab))) : 0;
+    return { teil: geometryOf({ legs: legs.slice(0, bis) }).length, anteil };
   },
 
   /**
