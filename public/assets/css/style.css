@@ -3209,6 +3209,7 @@ details.live__msg .live__msg-text {
 
 .leg__alt:hover { border-color: var(--accent); background: var(--surface-card-hover); }
 .leg__alt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.leg__alt--info, .leg__alt--info:hover { cursor: default; border-color: var(--border); background: none; }
 
 .leg__alt-times { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 500; }
 .leg__alt-meta { min-width: 0; }
