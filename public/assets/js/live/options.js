@@ -8,7 +8,7 @@ import { api } from '../api.js';
 import { trainLabel, nextOnLine, lineKey } from '../map.js';
 import { spliceJourney, bridgeOption, mergeAlternatives } from '../scoring.js';
 import { typeOf } from '../data/trains.js';
-import { OPTIONS_VISIBLE, RIGHTS, RIGHTS_LINKS, SAFE_TRANSFER_MIN, el, fmtTime } from './util.js';
+import { OPTIONS_VISIBLE, RIGHTS, RIGHTS_LINKS, SAFE_TRANSFER_MIN, bleibtOffen, el, fmtTime } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
@@ -536,7 +536,7 @@ export const optionsMethods = {
 
     const rest = this.options.slice(OPTIONS_VISIBLE);
     if (rest.length > 0) {
-      const mehr = el('details', 'live__msgs live__more-options');
+      const mehr = bleibtOffen(el('details', 'live__msgs live__more-options'), 'live-moeglichkeiten');
       mehr.append(el('summary', null,
         rest.length === 1 ? 'eine weitere Möglichkeit' : `${rest.length} weitere Möglichkeiten`));
       const l2 = el('div', 'live__options');
