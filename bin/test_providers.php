@@ -31,6 +31,7 @@ require $lib . '/Http.php';
 require $lib . '/Text.php';
 require $lib . '/Walks.php';
 require $lib . '/Products.php';
+require $lib . '/SwissLines.php';
 require $lib . '/Fares.php';
 require $lib . '/GbFares.php';
 require $lib . '/Providers/OebbHafas.php';
@@ -2036,8 +2037,8 @@ $pbI = static fn(int $f, int $v): string => $pbV($f << 3) . $pbV($v);
 $pbS = static fn(int $f, string $s): string => $pbV(($f << 3) | 2) . $pbV(strlen($s)) . $s;
 $halt = static fn(int $seq, ?int $arr, ?int $dep, string $id) => $pbS(2, $pbI(1, $seq)
     . ($arr === null ? '' : $pbS(2, $pbI(1, $arr))) . ($dep === null ? '' : $pbS(3, $pbI(1, $dep))) . $pbS(4, $id));
-$fahrt = static fn(string $trip, string $start, string $extra, string $halte) =>
-    $pbS(2, $pbS(1, $trip) . $pbS(3, $pbS(1, $pbS(1, $trip) . $pbS(2, $start) . $pbS(3, '20261214') . $pbS(8, $extra)) . $halte));
+$fahrt = static fn(string $trip, string $start, string $extra, string $halte, string $route = '') =>
+    $pbS(2, $pbS(1, $trip) . $pbS(3, $pbS(1, $pbS(1, $trip) . $pbS(2, $start) . $pbS(3, '20261214') . $pbS(5, $route) . $pbS(8, $extra)) . $halte));
 $feed = $pbS(1, $pbS(1, '2.0'))
     // S 11 Aarau 15:16 -> Winterthur: unterwegs, Halt 1 fehlt schon
     . $fahrt('.ojp-1', '15:16:00', 'ch:1:sjyid:100001:18165-001',
@@ -2046,10 +2047,11 @@ $feed = $pbS(1, $pbS(1, '2.0'))
     . $fahrt('.ojp-2', '16:02:00', 'ch:1:sjyid:100001:2076-001', $halt(1, null, 300, 'ch:1:sloid:207:2:3') . $halt(2, 300, 300, 'ch:1:sloid:3000:1:1'));
 $chIx = SwissGtfsRt::buildIndex($feed);
 pruefe('GTFS-RT Schweiz: Schlüssel über letzten Halt, ersten nur vor der Abfahrt',
-    array_keys($chIx), ['Z8503100|1516', 'S8500207|1602', 'Z8503000|1602']);
+    array_keys($chIx), ['F', 'Z8503100|1516', 'S8500207|1602', 'Z8503000|1602']);
+$chF = $chIx['F'][$chIx['Z8503100|1516']];
 pruefe('GTFS-RT: Verspätung gilt ab ihrem Halt weiter; vor der ersten Meldung zählt die erste',
-    [GtfsRt::delayAt($chIx['Z8503100|1516'][1], 2.0), GtfsRt::delayAt($chIx['Z8503100|1516'][1], 5.0),
-     GtfsRt::delayAt($chIx['Z8503100|1516'][1], 7.5), GtfsRt::delayAt([], 3.0)],
+    [GtfsRt::delayAt($chF[1], 2.0), GtfsRt::delayAt($chF[1], 5.0),
+     GtfsRt::delayAt($chF[1], 7.5), GtfsRt::delayAt([], 3.0)],
     [3, 3, -1, null]);
 pruefe('GTFS-RT: Position aus Plan-Start und -Ziel, über Mitternacht',
     [GtfsRt::position(900, 1000, 950, 1, 9), GtfsRt::position(1430, 20, 5, 1, 11), GtfsRt::position(900, 1000, 800, 1, 9)],
@@ -2060,6 +2062,29 @@ pruefe('GTFS-RT Schweiz: S 11 auf der Karte ohne Zugnummer, über Ziel und Start
      SwissGtfsRt::liveDelay($chIx, str_replace('#1T#1516#', '#1T#1517#', $jidS11), time()),
      SwissGtfsRt::uic('ch:1:sloid:7000:4:8'), SwissGtfsRt::uic('8503000:0:7'), SwissGtfsRt::uic('de:08111:6115')],
     [-1, null, '8507000', '8503000', null]);
+// 23:05 nach Bülach: S 36 aus Waldshut (deutscher Halt) und S 41 aus Winterthur.
+$buelach = SwissGtfsRt::buildIndex($pbS(1, $pbS(1, '2.0'))
+    . $fahrt('.ojp-3', '23:05:00', 'ch:1:sjyid:100046:23995-001', $halt(1, null, 240, '8014474_gen:missingSLOID_pf:5') . $halt(12, 240, null, 'ch:1:sloid:3400:3:6'), '91-36-j27-1')
+    . $fahrt('.ojp-4', '23:05:00', 'ch:1:sjyid:100046:19888-001', $halt(1, null, 0, 'ch:1:sloid:6000:5:9') . $halt(6, 0, null, 'ch:1:sloid:3400:2:4'), '91-41-j27-1')
+    . $fahrt('.ojp-5', '23:07:00', 'ch:1:sjyid:100001:1993-001', $halt(3, null, 600, 'ch:1:sloid:2100:1:1') . $halt(8, 600, null, 'ch:1:sloid:3000:7:13'), '91-36-A-j27-1'));
+$jidS36 = '2|#VN#1#DA#221226#1S#8006167#1T#2305#LS#8503400#LT#2353#PU#81#CA#s#ZE#36#ZB#S 36    #FR#8006167#FT#2305#TO#8503400#TT#2353#';
+$um = strtotime('2026-12-22T23:20:00+01:00');
+pruefe('GTFS-RT Schweiz: S 36 aus Waldshut über Ziel, Zeit und Linie; S 41 nicht verwechselt; S 6 gibt es dort nicht; IR über die Nummer',
+    [SwissGtfsRt::liveDelay($buelach, $jidS36, $um),
+     SwissGtfsRt::liveDelay($buelach, str_replace(['8006167', '#ZE#36#'], ['8506000', '#ZE#41#'], $jidS36), $um),
+     SwissGtfsRt::liveDelay($buelach, str_replace('#ZE#36#', '#ZE#6#', $jidS36), $um),
+     SwissGtfsRt::liveDelay($buelach, '2|#1S#8500010#1T#2307#LS#8503000#LT#10024#CA#IR#ZE#1993#ZB#IR 1993 #FR#8500010#FT#2307#TO#8503000#TT#10024#', $um)],
+    [4, 0, null, 10]);
+$jidIr = '2|#1S#8500010#1T#2043#LS#8503000#LT#2152#CA#IR#ZE#2287#';
+pruefe('Schweizer Linien: IR 2287 ist der IR 37, IC 837 der IC 8, IC 187 bleibt; außerhalb der Schweiz nichts',
+    [SwissLines::of('IR', '2287', $jidIr), SwissLines::of('IC', '837', $jidIr), SwissLines::of('IC', '187', $jidIr),
+     SwissLines::of('IR', '2287', '2|#1S#5300010#LS#5400010#'), in_array('2287', SwissLines::numbers('IR', '37'), true)],
+    ['37', '8', '', '', true]);
+$ir37 = [['category' => 'IR', 'line' => '37', 'trainNumber' => '2287', 'name' => 'IR 2287', 'departure' => 'a'],
+    ['category' => 'IR', 'line' => '13', 'trainNumber' => '2237', 'name' => 'IR 2237', 'departure' => 'b']];
+pruefe('Zugsuche: "IR 37", "IR 2287" und "2287" finden den Zug',
+    array_map(static fn(string $q) => array_column(OebbHafas::exactTrains($ir37, $q), 'trainNumber'), ['IR 37', 'IR 2287', '2287']),
+    [['2287'], ['2287'], ['2287']]);
 
 // Niederlande (OVapi): Zugnummer in der Erweiterung 1003, ohne stop_sequence.
 $ovHalt = static fn(?int $arr, ?int $dep, bool $durch = false) => $pbS(2,
