@@ -354,9 +354,12 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .live__stop { position: relative; font-family: var(--font-main); font-size: 0.8rem; }
 .live__stop-times { width: 8.6em; min-width: 0; }
 .live__stop-name { padding-left: 22px; }
+/* Jeder Halt zeichnet sein Stück Linie, die Stücke überlappen um 2 px. Die
+   Farbe ist deshalb DECKEND gemischt: halb durchsichtig lagen dort zwei
+   Schichten übereinander, und man sah an jeder Naht einen hellen Punkt. */
 .live__stop::before {
-  content: ''; position: absolute; left: calc(8.6em + 0.45rem + 8px); top: -1px; bottom: -1px; width: 3px; border-radius: 2px;
-  background: color-mix(in srgb, var(--text-dim) 30%, transparent);
+  content: ''; position: absolute; left: calc(8.6em + 0.45rem + 8px); top: -1px; bottom: -1px; width: 3px;
+  background: color-mix(in srgb, var(--text-dim) 30%, var(--surface));
 }
 .live__stop.is-past::before { background: var(--text-dim); }
 .live__stop:first-child::before { top: 0.85em; }
