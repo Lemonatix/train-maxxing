@@ -1291,6 +1291,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
    (renderFast) - von der linken oberen Ecke aus gerechnet, und als eigene
    Ebene auf der Grafikkarte, damit nichts neu gezeichnet werden muss. */
 .map__tiles, .map__svg { transform-origin: 0 0; will-change: transform; }
+/* Verschoben zeigt die Ebene auch, was über ihren Rand hinausgeht - sonst
+   endet die Strecke ein Stück vor dem Kartenrand. Der Viewport schneidet ab. */
+.map__svg { overflow: visible; }
 .map__tiles.is-off { display: none; }
 
 /* --- Die Karte ist schwarzweiß ------------------------------------
