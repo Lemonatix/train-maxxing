@@ -480,8 +480,12 @@
         <input id="train-search-input" type="search" placeholder="Zug suchen, z. B. RJ 80"
                aria-label="Zug nach Namen oder Nummer suchen" autocomplete="off" maxlength="20">
         <!-- Leer heißt heute. Ein anderer Tag für den Zug von morgen früh. -->
-        <input id="train-search-date" type="date" aria-label="An welchem Tag">
-        <button type="submit" class="btn btn--ghost train-search__go">Suchen</button>
+        <span class="train-search__day when__part">
+          <input type="text" class="when__text" id="train-search-date-text" inputmode="numeric" autocomplete="off"
+                 spellcheck="false" placeholder="TT.MM.JJ" aria-label="An welchem Tag, zum Beispiel 21.12.26">
+          <span class="when__pick" title="Kalender"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" id="train-search-date" tabindex="-1" aria-label="Tag im Kalender wählen"></span>
+        </span>
+        <button type="submit" class="btn btn--ghost train-search__go" aria-label="Zug suchen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><span>Suchen</span></button>
       </form>
 
       <span id="live-note" class="map-bar__note"></span>
