@@ -1093,6 +1093,16 @@ console.log('\nDatum und Uhrzeit tippen, Steig beim Bus, angezeigte Minuten');
     [splitAtTrain([hin, weiter], { teil: 0 }, null), splitAtTrain([hin, weiter], { teil: 1 }, null),
       splitAtTrain([hin, weiter], { teil: 2 }, [48, 9])].map((x) => [x.gefahren.length, x.offen.length]),
     [[0, 2], [1, 1], [2, 0]]);
+  const { hinweisKey } = await import('../public/assets/js/live/util.js');
+  pruefe('Hinweis bleibt derselbe, wenn sich nur die Minuten ändern',
+    [hinweisKey('Verspätungen bis zu 10 Min') === hinweisKey('Verspätungen bis zu 15 Min'),
+      hinweisKey('U6: Umleitung') === hinweisKey('U6: Sperrung')], [true, false]);
+  const { RouteMap } = await import('../public/assets/js/map.js');
+  const karte = (tracked, zug) => RouteMap.prototype.aufStrecke.call({ tracked }, zug);
+  const strecke = { geometry: [hin, weiter], fahrt: { teil: 0 }, position: {} };
+  pruefe('verfolgter Zug steht auf der Linie, auf einer Umleitung und wartend nicht',
+    [karte(strecke, { lat: 48.005, lon: 9.05 }).lat, karte(strecke, { lat: 48.05, lon: 9.05 }).lat,
+      karte({ ...strecke, position: { waiting: true } }, { lat: 48.005, lon: 9.05 }).lat], [48, 48.05, 48.005]);
   const { monatsblatt } = await import('../public/assets/js/app/auswahl.js');
   const dez = monatsblatt(2026, 11);
   const feb = monatsblatt(2027, 1);
