@@ -1363,8 +1363,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 /* --- Verfolgte Verbindung auf der Karte ------------------------------ */
 
 /* Liegt über den Suchergebnissen und fängt keine Klicks ab — sie ist eine
-   Anzeige, keine Auswahl. Kräftiges Rot für das, was noch kommt, ein
-   ruhigerer Ton für das Gefahrene; die gesuchte Verbindung daneben bekommt
+   Anzeige, keine Auswahl. Kräftiges Rot für das Gefahrene, Grau für
+   das, was noch kommt - wie im Balken der Verfolgung; die gesuchte Verbindung daneben bekommt
    einen dritten (--searched), damit man die beiden nicht verwechselt. */
 .map__tracked { pointer-events: none; }
 
@@ -1383,7 +1383,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.map__tracked-line.is-done { stroke: var(--tracked-done); }
+.map__tracked-line.is-open { stroke: var(--tracked-open); }
 .has-tracked .map__route.is-active .map__line { stroke: var(--searched); stroke-width: 3; }
 
 .map__tracked-end {
@@ -1392,7 +1392,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   stroke-width: 3;
 }
 
-.map__tracked-end.is-end { fill: var(--tracked); }
+.map__tracked-end.is-start { fill: var(--tracked); }
+.map__tracked-end.is-end { stroke: var(--tracked-open); }
 
 /* Die Zugposition hat hier KEINEN eigenen Marker mehr. Der verfolgte Zug
    wird in der Live-Ebene gezeichnet und dort rot eingefärbt — siehe
@@ -3799,10 +3800,10 @@ details.live__msg .live__msg-text {
   --mode-fern: var(--text);
   --mode-regio: #7b8794;
   --mode-walk: var(--purple);
-  /* Die verfolgte Fahrt auf der Karte: Zug und offene Strecke, Gefahrenes,
+  /* Die verfolgte Fahrt auf der Karte: Zug und Gefahrenes, was noch kommt,
      und die gesuchte Verbindung, solange beide zu sehen sind. */
   --tracked: #d8102c;
-  --tracked-done: #e59aa5;
+  --tracked-open: #a08a8e;
   --searched: #6d1b34;
 }
 [data-theme="dark"] {
@@ -3812,7 +3813,7 @@ details.live__msg .live__msg-text {
   --mode-bus: #5b85d9;
   --mode-regio: #8f9aa6;
   --tracked: #ff2f45;
-  --tracked-done: #8f3440;
+  --tracked-open: #94858a;
   --searched: #ffb0b8;
 }
 
