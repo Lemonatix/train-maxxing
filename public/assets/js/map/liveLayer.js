@@ -7,8 +7,25 @@
 import { NS, TRACKED_JID, latToY, lonToX, metresBetween, sameTrain, snapToLine, splitAtTrain, trackedStops, trainLabel } from './util.js';
 import { placeLabels } from './routeMap.js';
 
+/**
+ * Der verfolgte Zug: ein Pfeil in Fahrtrichtung, Spitze oben, Mitte bei 0/0.
+ * Alle Ecken und das Heck sind gerundet.
+ */
+const PFEIL = 'M-2.4 -9.2 Q0 -14.3 2.4 -9.2 L8.4 3.6 Q10.5 8 6 8.8 Q0 9.9 -6 8.8 Q-10.5 8 -8.4 3.6 Z';
+
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const liveLayerMethods = {
+
+  /**
+   * Fahrtrichtung in Grad für den Pfeil, oder null. Gemessen über gut fünf
+   * Pixel vor und hinter dem Zug, mindestens 40 m: so liegt der Pfeil auf
+   * der gezeichneten Linie und nicht quer zu ihr.
+   */
+  pfeilKurs(pos) {
+    if (typeof pos?.kurs !== 'function') return null;
+    const jePixel = 156543 * Math.cos((pos.lat * Math.PI) / 180) / 2 ** this.zoom;
+    return pos.kurs(Math.max(40, jePixel * 6));
+  },
 
   setLiveTrains(trains) {
     this.liveTrains = trains || [];
@@ -63,6 +80,12 @@ export const liveLayerMethods = {
     if (Boolean(pos.own) !== e.own) { this.renderSoon(); return; }
     // Umleitung oder am Bahnhof: dort entscheidet renderLiveTrains().
     if (!pos.gleitet && !pos.waiting && !pos.own) return;
+    // Den Pfeil erst drehen, wenn man es sieht.
+    const kurs = e.pfeil ? this.pfeilKurs(pos) : null;
+    if (kurs != null && Math.abs(((kurs - e.kurs + 540) % 360) - 180) > 1) {
+      e.kurs = kurs;
+      e.pfeil.setAttribute('transform', `translate(${e.x.toFixed(1)} ${e.y.toFixed(1)}) rotate(${kurs.toFixed(1)})`);
+    }
     if (Math.hypot(x - e.jetzt[0], y - e.jetzt[1]) < 0.15) return;
     e.jetzt = [x, y];
     e.g.setAttribute('transform', `translate(${(x - e.x).toFixed(2)} ${(y - e.y).toFixed(2)})`);
@@ -373,10 +396,19 @@ export const liveLayerMethods = {
       halo.setAttribute('class', 'map__train-halo');
       g.append(halo);
 
-      const dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('cx', x.toFixed(1));
-      dot.setAttribute('cy', y.toFixed(1));
-      dot.setAttribute('r', t === own ? '6' : t === focus ? '5' : '3.2');
+      // Der verfolgte Zug als Pfeil in Fahrtrichtung. Ohne Richtung (keine
+      // Strecke bekannt) bleibt es beim Punkt.
+      const kurs = t === own ? this.pfeilKurs(this.tracked.position) : null;
+      const dot = document.createElementNS(NS, kurs == null ? 'circle' : 'path');
+      if (kurs == null) {
+        dot.setAttribute('cx', x.toFixed(1));
+        dot.setAttribute('cy', y.toFixed(1));
+        dot.setAttribute('r', t === own ? '6' : t === focus ? '5' : '3.2');
+      } else {
+        dot.setAttribute('d', PFEIL);
+        dot.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${kurs.toFixed(1)})`);
+        Object.assign(this._eigen, { pfeil: dot, kurs });
+      }
       dot.setAttribute('class', 'map__train-dot');
       g.append(dot);
 
