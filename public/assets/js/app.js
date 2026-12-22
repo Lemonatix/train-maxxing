@@ -2338,9 +2338,14 @@ async function ensureFallbacks() {
   });
 
   if (jobs.length === 0) return;
-  await Promise.all(jobs);
-  // Zweiter Durchlauf findet nur noch 'done'/'error' und startet nichts Neues.
-  draw();
+  // Jede Antwort gleich zeigen, statt auf die langsamste zu warten - was
+  // kurz nacheinander kommt, in einem Zug. Das Neuzeichnen findet nur noch
+  // 'loading'/'done'/'error' und startet nichts Neues.
+  let timer = null;
+  const zeigen = () => {
+    timer ??= setTimeout(() => { timer = null; draw(); }, 150);
+  };
+  await Promise.all(jobs.map((j) => j.then(zeigen)));
 }
 
 /**
