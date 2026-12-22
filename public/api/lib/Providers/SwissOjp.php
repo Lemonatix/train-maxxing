@@ -305,6 +305,53 @@ XML;
     }
 
     /**
+     * Die Ankunft am EINZIGEN Schweizer Halt eines Zuglaufs (ICE nach Basel
+     * SBB). Für zwei und mehr fragt die Live-Verfolgung trip(); für einen
+     * fehlte die SBB ganz, und es blieb der Wert der ÖBB.
+     *
+     * Der war für ICE 1064 falsch: DB und ÖBB planen 20:15, die SBB plant
+     * 20:21. Die ÖBB meldete diese Planzeit als Ist-Zeit, also "+6", während
+     * die SBB den Zug um 20:18 erwartete. Deshalb zählt hier die Zugnummer,
+     * und die Planzeiten dürfen eine Viertelstunde auseinanderliegen.
+     */
+    public function borderArrival(array $lauf, int $now, Cache $cache): array
+    {
+        $num = ltrim(trim((string) ($lauf['trainNumber'] ?? '')), '0');
+        $ch = array_filter((array) ($lauf['stops'] ?? []),
+            static fn($s) => preg_match('/^85\d{5}$/', (string) ($s['id'] ?? '')) === 1);
+        if ($num === '' || count($ch) !== 1 || !$this->isConfigured()) {
+            return $lauf;
+        }
+        $i = array_key_first($ch);
+        $plan = strtotime((string) ($ch[$i]['arrival'] ?? ''));
+        if ($plan === false || !empty($ch[$i]['cancelled'])) {
+            return $lauf;
+        }
+        $key = 'ojpan:' . $num . ':' . $ch[$i]['id'] . ':' . $plan;
+        $wert = $cache->get($key, 43200);
+        $wert = is_array($wert) ? $wert : ['um' => 0, 'ct' => null];
+        if ($plan >= $now - 1800 && $plan <= $now + 10800 && $now - (int) $wert['um'] >= 60) {
+            $res = $this->stopEvents((string) $ch[$i]['id'], $plan - 900, true, 60);
+            $wert['um'] = $now;
+            foreach ($res['ok'] ? $res['data'] : [] as $e) {
+                if (ltrim((string) $e['trainNumber'], '0') === $num
+                    && abs((int) strtotime((string) $e['planned']) - $plan) <= 900) {
+                    $wert['ct'] = $e['real'] ?? $wert['ct'];
+                    break;
+                }
+            }
+            $cache->set($key, $wert);
+        }
+        $ist = is_string($wert['ct']) ? strtotime($wert['ct']) : false;
+        if ($ist !== false) {
+            $lauf['stops'][$i]['arrivalReal'] = $wert['ct'];
+            $lauf['stops'][$i]['delay'] = intdiv($ist, 60) - intdiv($plan, 60);
+            $lauf['hasRealtime'] = true;
+        }
+        return $lauf;
+    }
+
+    /**
      * Eine HAFAS-Tafel um die Ist-Daten der Schweizer Bahnen ergänzen - wie
      * DbApi::enrichBoard(), nur mit OJP.
      *
