@@ -2,6 +2,8 @@
 
 ## Nächste Version
 
+- **Verfolgter Zug auf der Karte**: immer ein weißer Punkt mit rotem Ring,
+  auch bei geschätzter Position - der gestrichelte Ring dort ist weg.
 - **Geteilte Fahrt öffnet im Reisen-Tab**: Wer den Link aus der
   Live-Verfolgung öffnet, landet direkt dort, wo die Verfolgung steht -
   auch der Hinweis, dass die Fahrt schon angekommen ist, erscheint dort.
