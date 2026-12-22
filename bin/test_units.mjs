@@ -1183,7 +1183,7 @@ console.log('\nWettersymbol');
 // ---------------------------------------------------------------------
 console.log('\nDatum und Uhrzeit tippen, Steig beim Bus, angezeigte Minuten');
 {
-  const { parseDatum, parseZeit } = await import('../public/assets/js/app/felder.js');
+  const { parseDatum, parseZeit, datumMaske } = await import('../public/assets/js/app/felder.js');
   const { gleisWort } = await import('../public/assets/js/render/platform.js');
   const { minutenSpaet } = await import('../public/assets/js/live/util.js');
   const heute = new Date(2026, 11, 21, 11);
@@ -1191,6 +1191,11 @@ console.log('\nDatum und Uhrzeit tippen, Steig beim Bus, angezeigte Minuten');
     ['21.12.26', '21.12.2026', '221226', '2212', '20.12.', '5', '31.2.26', 'abc', ''].map((x) => parseDatum(x, heute)),
     ['2026-12-21', '2026-12-21', '2026-12-22', '2026-12-22', '2027-12-20', '2027-01-05', null, null, null]);
   pruefe('Datum: der angezeigte Text mit Wochentag lässt sich wieder lesen', parseDatum('Di., 22.12.26', heute), '2026-12-22');
+  pruefe('Datum tippen: Punkte von selbst, Unmögliches und Buchstaben fallen weg',
+    ['2', '21', '21.1', '21.12', '21.12.26', '211226', '21122026', '5', '5.', '21.3', '35', '21.13', '00', 'ab', '21x', '21.1x2', '21.12.267', 'Di., 22.12.26'].map(datumMaske),
+    ['2', '21.', '21.1', '21.12.', '21.12.26', '21.12.26', '21.12.2026', '05.', '05.', '21.03.', '3', '21.1', '0', '', '21.', '21.12.', '21.12.26', '22.12.26']);
+  pruefe('Datum tippen: nur den Tag ändern lässt Monat und Jahr stehen',
+    ['3.12.26', '4.12.26', '215.12.26'].map(datumMaske), ['3.12.26', '4.12.26', '21.12.26']);
   pruefe('Uhrzeit: 8, 830, 0830, 8.30; 24:10 und 8:75 abgelehnt',
     ['8', '830', '0830', '8.30', '24:10', '8:75'].map(parseZeit), ['08:00', '08:30', '08:30', '08:30', null, null]);
   const { splitAtTrain } = await import('../public/assets/js/map.js');
