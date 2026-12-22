@@ -123,6 +123,28 @@ export const IS_STANDALONE = typeof window !== 'undefined'
   && (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
 
 /**
+ * Woran ein Hinweis beim Auffrischen wiedererkannt wird: am Wortlaut ohne
+ * Zahlen. Aus "+8 min" wird "+9 min", aus "bis zu 10 Min" "bis zu 15 Min" -
+ * es bleibt derselbe Hinweis.
+ */
+export const hinweisKey = (text) => String(text || '').replace(/\d+/g, '#').trim();
+
+const offeneKaesten = new Set();
+
+/**
+ * Ein <details>, das offen bleibt, wenn man es geöffnet hat. Die Verfolgung
+ * wird bei jedem Auffrischen neu gebaut - ohne das klappten die gelben
+ * Kästen dabei mitten im Lesen zu.
+ */
+export function bleibtOffen(box, key) {
+  box.open = offeneKaesten.has(key);
+  box.addEventListener('toggle', () => {
+    if (box.open) offeneKaesten.add(key); else offeneKaesten.delete(key);
+  });
+  return box;
+}
+
+/**
  * Eine Meldung, zugeklappt auf ihre Überschrift.
  *
  * DIE GELBEN KÄSTEN WAREN ZU LANG. Die MVG schickt zu jeder Störung einen
@@ -143,7 +165,7 @@ export function messageBox(cls, title, body) {
     p.append(el('span', 'live__msg-title', title));
     return p;
   }
-  const box = el('details', `${cls} live__msg--more`);
+  const box = bleibtOffen(el('details', `${cls} live__msg--more`), `${cls}|${hinweisKey(title)}`);
   const sum = el('summary', null);
   sum.append(el('span', 'live__msg-title', title));
   box.append(sum);
