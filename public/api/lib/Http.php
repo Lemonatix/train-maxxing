@@ -324,9 +324,10 @@ class Http
      *
      * @param array<string|int,string> $urls    Schlüssel => URL
      * @param array<string,string>     $headers für alle Anfragen dieselben
+     * @param array<string|int,array>  $daten   Schlüssel => JSON-Körper: diese Anfrage geht als POST
      * @return array<string|int,array{ok:bool,status:int,body:string,error:?string,json:?array}>
      */
-    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8): array
+    public function getJsonAll(array $urls, array $headers = [], int $parallel = 8, array $daten = []): array
     {
         if ($urls === []) {
             return [];
@@ -335,7 +336,7 @@ class Http
             // Ohne curl_multi eben nacheinander - langsam, aber richtig.
             $out = [];
             foreach ($urls as $k => $url) {
-                $out[$k] = $this->getJson($url, $headers);
+                $out[$k] = isset($daten[$k]) ? $this->postJson($url, $daten[$k], $headers) : $this->getJson($url, $headers);
             }
             return $out;
         }
@@ -366,6 +367,10 @@ class Http
                     CURLOPT_SSL_VERIFYPEER => true,
                     CURLOPT_SSL_VERIFYHOST => 2,
                 ]);
+                if (isset($daten[$k])) {
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($daten[$k], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, array_merge($hdr, ['Content-Type: application/json;charset=UTF-8']));
+                }
                 // Dasselbe Browser-Profil wie in request() - ohne blockt
                 // bahn.de auch die gleichzeitigen Anfragen (Wagenreihung).
                 if ($this->browserTls) {
