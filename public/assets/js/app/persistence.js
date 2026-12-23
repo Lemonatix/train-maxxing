@@ -6,7 +6,8 @@
  */
 import { api } from '../api.js';
 import { TRAIN_MODELS } from '../data/trains.js';
-import { $, OUTBOUND_KEY, STORAGE_KEY, TRACK_KEY, live, state } from './state.js';
+import { $, OUTBOUND_KEY, STORAGE_KEY, live, state } from './state.js';
+import { TRACK_GRACE_MS, ankunftVon, tracked } from '../tracked.js';
 import { logbuch } from '../extras/logbuch.js';
 import { rerankSoon } from './search.js';
 import { currentTab, showTab } from './tabs.js';
@@ -142,16 +143,12 @@ export function loadOutbound() {
 }
 
 /** Sichert die verfolgte Verbindung, damit sie ein Neuladen übersteht. */
-export function saveTracked(journey) {
+export function saveTracked(journey, opts) {
   // Eine fremde, geteilte Fahrt überschreibt nicht die eigene. Sie kommt
   // beim Neuladen ohnehin wieder - über den Link in der Adresszeile.
   if (journey?.shared) return;
-  try {
-    if (!journey) localStorage.removeItem(TRACK_KEY);
-    else localStorage.setItem(TRACK_KEY, JSON.stringify(journey));
-  } catch {
-    // Voller oder gesperrter Storage darf die Verfolgung nicht abbrechen.
-  }
+  if (journey) tracked.save(journey);
+  else tracked.clear(opts);
 }
 
 /**
@@ -211,22 +208,18 @@ export function openSharedFahrt() {
  * neu geladen, gespeichert ist nur das Gerüst der Verbindung.
  */
 export function restoreTracked() {
-  let journey = null;
-  try {
-    const raw = localStorage.getItem(TRACK_KEY);
-    if (raw) journey = JSON.parse(raw);
-  } catch {
-    return;
-  }
+  const journey = tracked.journey();
   if (!journey?.legs?.length) return;
 
   // Die späteste bekannte Ankunft - die Verfolgung schreibt die erwartete
   // mit, siehe refresh() in live.js.
-  const arrived = Math.max(Date.parse(journey.arrival || '') || 0, Date.parse(journey.arrivalReal || '') || 0);
-  if (arrived > 0 && Date.now() > arrived + 15 * 60_000) {
+  const arrived = ankunftVon(journey);
+  if (arrived > 0 && Date.now() > arrived + TRACK_GRACE_MS) {
     // Verfolgt und inzwischen angekommen: für den Rückblick festhalten.
     logbuch.note(journey);
-    saveTracked(null);
+    // Nur nach dem letzten Stand dieses Geräts vorbei: ein anderes weiß es
+    // vielleicht besser, siehe tracked.js.
+    saveTracked(null, { nurHier: true });
     return;
   }
   live.start(journey);
