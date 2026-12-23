@@ -2160,6 +2160,8 @@ pruefe('Höhenpunkte: gleichmäßig auf der Linie, mit Anfang und Ende',
 $tq = Extras::tunnelQuery($linie);
 pruefe('Tunnel: nur Hauptgleise, 350 m um die Linie',
     [substr_count($tq, 'around:350'), str_contains($tq, '"usage"="main"'), str_contains($tq, '"usage"="branch"')], [2, true, true]);
+pruefe('Overpass: abgebrochene Abfrage ist kein leeres Ergebnis',
+    [Overpass::aborted(['elements' => [], 'remark' => 'runtime error: Query timed out in "query" at line 1 after 2 seconds.']), Overpass::aborted(['elements' => []])], [true, false]);
 pruefe('Tunnel: ohne Linie im Element nichts', Extras::parseTunnels([['tags' => ['name' => 'X']]]), []);
 $bruecke = static fn(string $n, string $s, string $hoch = '', string $t = 'Q1210334'): array => array_filter([
     'i' => ['value' => 'http://www.wikidata.org/entity/' . md5($n)], 't' => ['value' => 'http://www.wikidata.org/entity/' . $t], 'n' => ['value' => $n],
