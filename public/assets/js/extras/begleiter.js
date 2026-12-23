@@ -357,10 +357,11 @@ function seiteFenster(now, l) {
   }
   const rest = wann(naechster.t);
   const jetztDa = rest < 45_000;
+  const wo = naechster.seite === 'mitte' ? 'auf deiner Strecke' : naechster.seite;
   out.push(bild('begl__bild', fensterSvg(naechster.kind, naechster.seite)));
   const gross = el('div', 'begl__gross');
-  gross.append(el('small', null, !l.faehrt ? `${spanne(naechster.t - zeitVon(l.entry, 'departure'))} nach der Abfahrt, ${naechster.seite}`
-    : jetztDa ? `Jetzt ${naechster.seite}` : `In ${spanne(rest)} ${naechster.seite}`),
+  gross.append(el('small', null, !l.faehrt ? `${spanne(naechster.t - zeitVon(l.entry, 'departure'))} nach der Abfahrt, ${wo}`
+    : jetztDa ? `Jetzt ${wo}` : `In ${spanne(rest)} ${wo}`),
   el('b', null, naechster.name), el('p', null, [naechster.text, naechster.ab > 1500 ? `${Math.round(naechster.ab / 1000)} km entfernt` : null].filter(Boolean).join(' · ')));
   out.push(gross);
 
@@ -375,6 +376,7 @@ function seiteFenster(now, l) {
       seiten.append(el('div', 'm', `${p.tunnel.name || 'Tunnel'}, ${((p.tunnel.bis - p.tunnel.von) / 1000).toFixed(1).replace('.', ',')} km`));
       continue;
     }
+    if (p.seite === 'mitte') { seiten.append(el('div', 'm is-bruecke', `${p.name}, ${min}`)); continue; }
     const d = el('div', p.seite === 'links' ? 'l' : 'r');
     d.append(el('b', null, p.name), el('small', null, min));
     seiten.append(d);
