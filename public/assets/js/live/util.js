@@ -249,5 +249,62 @@ export function distance(aLat, aLon, bLat, bLon) {
  */
 export const GRUND_RE = /verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung|defekt|technisch|ausfall eines|zugfolge|warten auf/iu;
 
+/** Aufzug, Rolltreppe: betrifft nur, wer an diesem Bahnhof ein- oder aussteigt. */
+const AUFZUG_RE = /aufzug|aufzüge|fahrstuhl|personenlift|\blifte?s?\b|rolltreppe|fahrtreppe/iu;
+/** Hinweise zum Bahnsteig ("Abstand zwischen Zug und Bahnsteig"). */
+const BAHNSTEIG_RE = /bahnsteig|beim (?:aus|ein)steigen/iu;
+
+/**
+ * Nennt die Meldung einen Verspätungsgrund? Ein defekter Aufzug ist keiner,
+ * auch wenn "Umbauarbeiten" oder "technische Störung" darin vorkommt.
+ */
+export const istGrund = (text) => GRUND_RE.test(text) && !AUFZUG_RE.test(text);
+
+/**
+ * Betrifft eine Zugmeldung den eigenen Abschnitt (Halte `von` bis `bis`)?
+ *
+ * Trägt sie ihren Geltungsbereich mit, entscheidet der. Die Meldungen der DB
+ * haben keinen, der Ort steht nur im Text: "Hagen Hbf: Der Aufzug ..." stand
+ * so auch bei Stuttgart - München oben, weil der ICE vorher in Hagen hielt.
+ * Aufzüge und Bahnsteige zählen nur am Ein- und Ausstieg, unterwegs bleibt man
+ * sitzen (wie DbVendo::stationNotesOf()). Mit `alleHalte` zählt jeder Halt des
+ * Abschnitts: an der Abfahrtstafel weiß man nicht, wo jemand aussteigt. Ein
+ * Polizeieinsatz weiter vorn bleibt stehen, der macht den Zug auch hier spät.
+ */
+export function betrifftAbschnitt(m, stops, von, bis, alleHalte = false) {
+  if (von < 0 || bis < von) return true;
+  if (typeof m === 'object' && Number.isInteger(m?.from) && Number.isInteger(m?.to)
+    && (Math.max(m.from, m.to) < von || Math.min(m.from, m.to) > bis)) return false;
+  const text = (typeof m === 'string' ? m : m?.text) || '';
+  if (!AUFZUG_RE.test(text) && !(BAHNSTEIG_RE.test(text) && !GRUND_RE.test(text))) return true;
+  const genannt = genannteHalte(text, stops || []);
+  return !genannt.length || genannt.some((i) => (alleHalte ? i >= von && i <= bis : i === von || i === bis));
+}
+
+/** "Frankfurt (Main) Hauptbahnhof" und "Frankfurt(Main)Hbf" gleich schreiben. */
+const ortsname = (s) => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ')
+  .replace(/hauptbahnhof/g, 'hbf').replace(/\s+gl\.\s*[\d-]+$/, '').replace(/\s+/g, ' ').trim();
+
+/** Die Halte, deren Namen im Text stehen: erst die vollen, dann ohne "Hbf". */
+function genannteHalte(text, stops) {
+  let rest = ortsname(text);
+  const out = new Set();
+  const suche = (namen) => {
+    namen.sort((a, b) => b.name.length - a.name.length);
+    for (const { name, i } of namen) {
+      if (name.length < 3) continue;
+      // Ganzes Wort: "Hamburg" steckt nicht in "Hamburg-Harburg".
+      const da = rest.split(name);
+      if (da.some((teil, k) => k > 0 && !/[\p{L}\d-]$/u.test(da[k - 1]) && !/^[\p{L}\d-]/u.test(teil))) out.add(i);
+    }
+    // Gefundenes heraus, damit "Hamburg" nicht noch einmal in "Hamburg Hbf" trifft.
+    for (const { name, i } of namen) if (out.has(i)) rest = rest.split(name).join('|');
+  };
+  const voll = stops.map((s, i) => ({ name: ortsname(s?.name), i }));
+  suche(voll);
+  suche(voll.map(({ name, i }) => ({ name: name.replace(/ (?:hbf|bahnhof|bf)$/, ''), i })));
+  return [...out];
+}
+
 /** Gründe von der Abfahrtstafel, je Zug fünf Minuten gemerkt. */
 export const tafelGruende = new Map();
