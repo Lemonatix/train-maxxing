@@ -33,13 +33,19 @@ def frage(**p):
 ziele = json.load(open(ZIELE, encoding='utf8'))
 nach = {(z[0], round(z[1], 4), round(z[2], 4)): e for e, z in ziele.items()}
 heute = datetime.date.today().isoformat()
-zuege = {}
-for h in range(datetime.datetime.now().hour, 24, 2):
+# Ein Aufruf nennt je Zug nur die Halte SEINER Stunde (dazu Anfang und Ende).
+# Erst alle Stunden zusammen ergeben den Laufweg - und nur der zeigt, ob der
+# Zug zwischendurch in einem Kopfbahnhof gewendet hat.
+laeufe = collections.defaultdict(dict)
+for h in range(24):
     d = frage(action='zeitraffer', date=heute, h=h)
     for t in d['trains']:
         if t['category'] in GATTUNG and t['trainNumber'].isdigit():
-            halte = [(nach.get((d['stations'][i][0], d['stations'][i][1], d['stations'][i][2])), an, ab) for i, an, ab in t['stops']]
-            zuege[(t['category'], t['trainNumber'])] = halte
+            for i, an, ab in t['stops']:
+                name, la, lo = d['stations'][i][:3]
+                laeufe[(t['category'], t['trainNumber'])][ab or an] = (nach.get((name, la, lo)), an, ab)
+zuege = {k: [v[z] for z in sorted(v)] for k, v in laeufe.items()}
+json.dump({' '.join(k): [h[0] for h in v] for k, v in zuege.items()}, open(AUS + '.laeufe', 'w', encoding='utf8'))
 print(len(zuege), 'Züge', flush=True)
 da = collections.Counter()
 fertig = set()
@@ -57,7 +63,7 @@ while n < MAX and zuege:
         offen = [e for e, an, ab in hs if e and e.startswith(NETZ) and ab > jetzt + 120 and (*k, e) not in fertig]
         return sum(1 / (1 + 4 * da[e]) for e in offen if da[e] < GENUG)
     k, halte = max(zuege.items(), key=wert)
-    if wert((k, halte)) < 0.3:
+    if wert((k, halte)) < (0.3 if GENUG <= 3 else 0.1):
         break
     del zuege[k]
     leer = 0
