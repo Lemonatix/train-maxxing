@@ -115,7 +115,7 @@ export function setupTabs() {
     // mit offenen Abschnitten und GPS. Vor die Liste, nicht hinein - die
     // zeichnet tripsView bei jeder Änderung komplett neu.
     // Sichtbar nur im Reisen-Tab (v2.0); "Live verfolgen" führt dorthin.
-    for (const p of document.querySelectorAll('#live-panel, #live-hint')) p.classList.toggle('is-elsewhere', name !== 'trips');
+    for (const p of document.querySelectorAll('#live-panel, #live-hint, #abholen')) p.classList.toggle('is-elsewhere', name !== 'trips');
     if (name === 'trips') {
       tripsView ??= initTrips(views.trips, {
         track: (journey) => live.start(journey),
