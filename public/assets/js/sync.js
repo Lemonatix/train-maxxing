@@ -36,6 +36,7 @@ import { siteUrl } from './site.js';
 import { trips, mergeTrips, tripsSignature } from './trips.js';
 import { places, mergeFavorites, favoritesSignature } from './favorites.js';
 import { commutes, mergeCommutes, commutesSignature } from './commutes.js';
+import { logbuch, logbuchSignature, mergeLogbuch } from './extras/logbuch.js';
 
 const KEY = 'train-maxxing:sync';
 /** Ohne I, L, O, U: nichts, was man beim Abtippen verwechselt. */
@@ -127,6 +128,7 @@ export async function encryptState(key, state) {
     ...(state.favorites ? { favorites: state.favorites } : {}),
     ...(state.commutes ? { commutes: state.commutes } : {}),
     ...(state.prefs ? { prefs: state.prefs } : {}),
+    ...(state.logbuch?.items?.length || Object.keys(state.logbuch?.removed || {}).length ? { logbuch: state.logbuch } : {}),
   }));
   let format = 0;
   if (typeof CompressionStream === 'function') {
@@ -168,6 +170,10 @@ export async function decryptState(key, data) {
       removed: obj(v.commutes?.removed) || {},
     },
     prefs: obj(v.prefs),
+    logbuch: {
+      items: Array.isArray(v.logbuch?.items) ? v.logbuch.items : [],
+      removed: obj(v.logbuch?.removed) || {},
+    },
   };
 }
 
@@ -289,7 +295,7 @@ function snapshotAll() {
   const t = trips.snapshot();
   return {
     trips: t.trips, removed: t.removed, favorites: places.snapshot(), commutes: commutes.snapshot(),
-    prefs: prefsSource?.snapshot() ?? null,
+    prefs: prefsSource?.snapshot() ?? null, logbuch: logbuch.snapshot(),
   };
 }
 
@@ -302,12 +308,14 @@ export function mergeAll(lokal, fern) {
     favorites: mergeFavorites(lokal.favorites, fern.favorites),
     commutes: mergeCommutes(lokal.commutes, fern.commutes),
     prefs: mergePrefs(lokal.prefs, fern.prefs),
+    logbuch: mergeLogbuch(lokal.logbuch, fern.logbuch),
   };
 }
 
 export function signatureAll(st) {
   return JSON.stringify([
     tripsSignature(st), favoritesSignature(st.favorites), commutesSignature(st.commutes), prefsSignature(st.prefs),
+    logbuchSignature(st.logbuch),
   ]);
 }
 
@@ -316,6 +324,7 @@ function adoptAll(merged, lokal) {
   if (tripsSignature(merged) !== tripsSignature(lokal)) trips.adopt(merged);
   if (favoritesSignature(merged.favorites) !== favoritesSignature(lokal.favorites)) places.adopt(merged.favorites);
   if (commutesSignature(merged.commutes) !== commutesSignature(lokal.commutes)) commutes.adopt(merged.commutes);
+  if (logbuchSignature(merged.logbuch) !== logbuchSignature(lokal.logbuch)) logbuch.adopt(merged.logbuch);
   if (prefsSource && merged.prefs && prefsSignature(merged.prefs) !== prefsSignature(lokal.prefs)) {
     prefsSource.adopt(merged.prefs);
   }
@@ -494,6 +503,7 @@ export const sync = {
     trips.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     places.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     commutes.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
+    logbuch.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && Date.now() - lastRun > RESUME_MIN_MS) schedule(0);
     });
