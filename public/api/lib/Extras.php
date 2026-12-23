@@ -26,7 +26,8 @@ final class Extras
         'Q11166728' => ['turm', 12], 'Q1440476' => ['turm', 6], 'Q12518' => ['turm', 4],
         'Q483110' => ['stadion', 3], 'Q1154710' => ['stadion', 3],
         'Q12323' => ['staumauer', 5], 'Q134447' => ['kraftwerk', 10], 'Q200141' => ['kraftwerk', 6],
-        'Q12280' => ['bruecke', 2], 'Q570116' => ['ort', 2],
+        'Q12280' => ['bruecke', 2], 'Q537127' => ['bruecke', 2], 'Q1068842' => ['bruecke', 2], 'Q12570' => ['bruecke', 3],
+        'Q181348' => ['bruecke', 2], 'Q976622' => ['bruecke', 2], self::RAIL_BRIDGE => ['bruecke', 2], 'Q570116' => ['ort', 2],
     ];
 
     /**
@@ -34,6 +35,20 @@ final class Extras
      * Neben "Burg Teck, in 4 Minuten rechts" haben sie nichts verloren.
      */
     private const NOT_A_SIGHT = '/t(ö|oe)tungsanstalt|konzentrationslager|vernichtungslager|\bKZ\b|gefängnis|justizvollzug|hinrichtung|massaker/iu';
+
+    /**
+     * Eisenbahnbrücken haben eigene Regeln: Die Filstalbrücke, 85 m hoch,
+     * steht in nur zwei Sprachen in Wikipedia. Auffällig sind sie trotzdem,
+     * erst recht, wenn man selbst darüberfährt.
+     */
+    private const RAIL_BRIDGE = 'Q1210334';
+    /**
+     * So nah an der eigenen Strecke heißt: man fährt darüber (in km). Bei
+     * hohen Talbrücken mehr: der Punkt der Filstalbrücke liegt 317 m neben
+     * der Linie, und eine zweite so hohe steht kaum daneben.
+     */
+    private const ON_LINE_KM = 0.15;
+    private const ON_LINE_HIGH_KM = 0.4;
 
     /** Eine Kirche in drei Sprachen ist noch keine Sehenswürdigkeit. */
     private const MIN_LINKS = 8;
@@ -51,21 +66,23 @@ final class Extras
         // OHNE OPTIMIERER, in dieser Reihenfolge: erst das Feld, dann die
         // Bekanntheit, dann die Art. Wikidata selbst fing bei den Arten an
         // (alle Kirchen der Welt) und brauchte 23 statt einer Sekunde.
-        return 'SELECT ?i ?n ?c ?s ?h ?t WHERE { hint:Query hint:optimizer "None" .'
+        return 'SELECT ?i ?n ?c ?s ?h ?t ?hoch ?lang WHERE { hint:Query hint:optimizer "None" .'
             . ' SERVICE wikibase:box { ?i wdt:P625 ?c .'
             . " bd:serviceParam wikibase:cornerSouthWest \"Point($lon $lat)\"^^geo:wktLiteral ."
             . ' bd:serviceParam wikibase:cornerNorthEast "Point(' . ($lon + 1) . ' ' . ($lat + 1) . ')"^^geo:wktLiteral . }'
-            . ' ?i wikibase:sitelinks ?s . FILTER(?s >= ' . self::MIN_LINKS . ')'
+            . ' ?i wikibase:sitelinks ?s . FILTER(?s >= 1)'
             . " ?i wdt:P31 ?t . FILTER(?t IN ($arten))"
+            . ' FILTER(?s >= ' . self::MIN_LINKS . ' || ?t = wd:' . self::RAIL_BRIDGE . ')'
             . ' ?i rdfs:label ?n FILTER(LANG(?n) = "de")'
             . ' OPTIONAL { ?i schema:description ?h FILTER(LANG(?h) = "de") }'
-            . '} LIMIT 600';
+            . ' OPTIONAL { ?i wdt:P2048 ?hoch } OPTIONAL { ?i wdt:P2043 ?lang }'
+            . '} LIMIT 900';
     }
 
     /**
      * Die Antwort von Wikidata auf das Nötige gekürzt, jede Stelle einmal.
      *
-     * @return array<int,array{id:string,name:string,lat:float,lon:float,kind:string,reach:int,rank:int,text:string}>
+     * @return array<int,array{id:string,name:string,lat:float,lon:float,kind:string,reach:int|float,rank:int,text:string,over:int|float}>
      */
     public static function parseSights(array $json): array
     {
@@ -84,18 +101,44 @@ final class Extras
             if ($art[0] === 'kirche' && $art[1] < 7 && $rang < self::MIN_LINKS_CHURCH) {
                 continue;
             }
+            $text = trim((string) ($b['h']['value'] ?? ''));
+            $over = 0;
+            if ($art[0] === 'bruecke') {
+                $hoch = (float) ($b['hoch']['value'] ?? 0);
+                $lang = (float) ($b['lang']['value'] ?? 0);
+                if ($rang < self::MIN_LINKS) {
+                    if ($rang < 2 && $hoch < 25 && $lang < 400) {
+                        continue;
+                    }
+                    // Die übrigen nur, wenn man darüberfährt.
+                    $art[1] = $hoch >= 25 || $rang >= 4 ? 2 : self::ON_LINE_KM;
+                }
+                if (basename((string) $b['t']['value']) === self::RAIL_BRIDGE) {
+                    $over = $hoch >= 25 ? self::ON_LINE_HIGH_KM : self::ON_LINE_KM;
+                }
+                // "Filstalbrücke (Neubaustrecke Wendlingen–Ulm)"
+                $name = trim((string) preg_replace('/\s*\([^)]*\)$/u', '', $name));
+                $masse = array_filter([$hoch >= 10 && $hoch < 400 ? round($hoch) . ' m hoch' : '', $lang >= 50 && $lang < 20000 ? round($lang) . ' m lang' : '']);
+                // Teilen sich Bahn und Autobahn einen Eintrag, passt dessen Text nicht zum Zug.
+                $text = implode(', ', $masse) ?: ($over > 0 && preg_match('/autobahn|straßen/iu', $text) ? '' : $text);
+            }
             // Ein Hügel, den kaum jemand kennt, ist auch nicht weit zu sehen.
             if ($art[0] === 'berg') {
                 $art[1] = max(6, min($art[1], $rang));
             }
             // Dieselbe Stelle in zwei Klassen (Burg und Burgruine): die weiter sichtbare gilt.
+            // Bahnbrücke bleibt sie, auch wenn sie zuerst als Viadukt kam.
+            $over = max($over, $out[$id]['over'] ?? 0);
+            if (isset($out[$id])) {
+                $out[$id]['over'] = $over;
+            }
             if (isset($out[$id]) && $out[$id]['reach'] >= $art[1]) {
                 continue;
             }
             $out[$id] = [
                 'id' => $id, 'name' => $name, 'lat' => round((float) $m[2], 5), 'lon' => round((float) $m[1], 5),
                 'kind' => $art[0], 'reach' => $art[1], 'rank' => $rang,
-                'text' => trim((string) ($b['h']['value'] ?? '')),
+                'text' => $text, 'over' => $over,
             ];
         }
         return array_values($out);
