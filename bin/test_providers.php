@@ -2161,6 +2161,14 @@ $tq = Extras::tunnelQuery($linie);
 pruefe('Tunnel: nur Hauptgleise, 350 m um die Linie',
     [substr_count($tq, 'around:350'), str_contains($tq, '"usage"="main"'), str_contains($tq, '"usage"="branch"')], [2, true, true]);
 pruefe('Tunnel: ohne Linie im Element nichts', Extras::parseTunnels([['tags' => ['name' => 'X']]]), []);
+$bruecke = static fn(string $n, string $s, string $hoch = '', string $t = 'Q1210334'): array => array_filter([
+    'i' => ['value' => 'http://www.wikidata.org/entity/' . md5($n)], 't' => ['value' => 'http://www.wikidata.org/entity/' . $t], 'n' => ['value' => $n],
+    's' => ['value' => $s], 'c' => ['value' => 'Point(9.64249 48.5694)'], 'hoch' => $hoch === '' ? null : ['value' => $hoch]]);
+pruefe('Eisenbahnbrücken: hohe weithin, übrige nur von oben, unbekannte gar nicht',
+    array_map(static fn($o) => [$o['name'], $o['reach'], $o['over'], $o['text']], Extras::parseSights(['results' => ['bindings' => [
+        $bruecke('Filstalbrücke (Neubaustrecke Wendlingen–Ulm)', '2', '85', 'Q976622'), $bruecke('Filstalbrücke (Neubaustrecke Wendlingen–Ulm)', '2', '85'),
+        $bruecke('Kapellbrücke', '33', '', 'Q1068842'), $bruecke('Neckarbrücke', '2'), $bruecke('Brücke B3', '1')]]])),
+    [['Filstalbrücke', 2, 0.4, '85 m hoch'], ['Kapellbrücke', 2, 0, ''], ['Neckarbrücke', 0.15, 0.15, '']]);
 pruefe('Sehenswertes: leere Antwort', Extras::parseSights([]), []);
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
