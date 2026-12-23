@@ -86,18 +86,21 @@ export function seiteVon(mass, s, pt) {
  *
  * In der Nähe liegen auch fremde: die Gegenröhre, die S-Bahn unter der
  * Stadt. Es zählt, was an BEIDEN Enden auf der Linie liegt und dazwischen
- * so lang ist, wie der Tunnel sein soll. Stücke, die sich berühren oder
- * decken (zwei Röhren, zerschnittene Tunnel), werden eins.
+ * so lang ist, wie der Tunnel sein soll. Kurze Stücke müssen dichter dran
+ * sein: die S-Bahn-Röhre neben dem Hauptbahnhof liegt 50 bis 130 m daneben,
+ * die eigenen Tunnel höchstens 25 m. Stücke, die sich berühren oder decken
+ * (zwei Röhren, zerschnittene Tunnel), werden eins.
  *
  * @returns {Array<{von: number, bis: number, name: string}>} in Metern
  */
 export function tunnelAuf(mass, tunnel) {
   const stuecke = [];
   for (const t of tunnel || []) {
+    const nah = t.len < 1000 ? 45 : 180;
     const a = stelleAuf(mass, t.a);
-    if (a.ab > 180) continue;
+    if (a.ab > nah) continue;
     const b = stelleAuf(mass, t.b, { soll: a.s });
-    if (b.ab > 180) continue;
+    if (b.ab > nah) continue;
     const [von, bis] = a.s < b.s ? [a.s, b.s] : [b.s, a.s];
     if (Math.abs(bis - von - t.len) > Math.max(120, t.len * 0.25)) continue;
     // Der Bezirk der Strecke ist kein Tunnelname.
@@ -116,25 +119,56 @@ export function tunnelAuf(mass, tunnel) {
   return out.filter((t) => t.bis - t.von >= 150);
 }
 
-/**
- * Höhe über dem Meer nach `s` Metern.
- *
- * Das Höhenmodell kennt die Oberfläche, nicht das Gleis: im Tunnel stünde
- * dort der Berggipfel. Dazwischen gilt deshalb die Gerade von Portal zu
- * Portal.
- */
-export function hoeheBei(hoehen, laenge, s, tunnel = []) {
+/** Höhe nach `s` Metern aus Werten in gleichen Abständen. */
+export function hoeheBei(hoehen, laenge, s) {
   if (!hoehen?.length) return null;
-  const roh = (x) => {
-    const i = Math.max(0, Math.min(1, x / laenge)) * (hoehen.length - 1);
-    const a = Math.floor(i);
-    const b = Math.min(hoehen.length - 1, a + 1);
-    return hoehen[a] + (hoehen[b] - hoehen[a]) * (i - a);
-  };
-  const t = tunnel.find((x) => s > x.von && s < x.bis);
-  if (!t) return roh(s);
-  const f = (s - t.von) / (t.bis - t.von);
-  return roh(t.von) + (roh(t.bis) - roh(t.von)) * f;
+  const i = Math.max(0, Math.min(1, s / laenge)) * (hoehen.length - 1);
+  const a = Math.floor(i);
+  const b = Math.min(hoehen.length - 1, a + 1);
+  return hoehen[a] + (hoehen[b] - hoehen[a]) * (i - a);
+}
+
+/**
+ * Aus der Höhe des Geländes die des Gleises schätzen.
+ *
+ * Das Höhenmodell kennt nur die Oberfläche: im Tunnel den Berg darüber, auf
+ * der Brücke das Tal darunter. Werte im Tunnel und dicht davor gelten
+ * deshalb nicht, dort läuft das Gleis gerade von einer Seite zur anderen.
+ * Einzelne Ausreißer fallen weg, der Rest wird leicht geglättet - Züge
+ * fahren keine Zacken.
+ */
+export function gleisHoehen(hoehen, laenge, tunnel = []) {
+  const n = hoehen?.length || 0;
+  if (n < 3) return hoehen || [];
+  const frei = hoehen.map((_, i) => {
+    const s = (i / (n - 1)) * laenge;
+    return !tunnel.some((t) => s > t.von - 250 && s < t.bis + 250);
+  });
+  if (!frei.includes(true)) return hoehen;
+  let h = hoehen.map((v, i) => {
+    if (frei[i]) return v;
+    const a = frei.lastIndexOf(true, i);
+    const b = frei.indexOf(true, i);
+    if (a < 0 || b < 0) return hoehen[a < 0 ? b : a];
+    return hoehen[a] + ((hoehen[b] - hoehen[a]) * (i - a)) / (b - a);
+  });
+  const nachbarn = (i) => [h[Math.max(0, i - 1)], h[i], h[Math.min(n - 1, i + 1)]];
+  h = h.map((_, i) => nachbarn(i).sort((x, y) => x - y)[1]);
+  return h.map((_, i) => { const [a, b, c] = nachbarn(i); return (a + 2 * b + c) / 4; });
+}
+
+/**
+ * Welche Tunnel im Höhenprofil zu sehen sind: mit weniger als `kurz` Metern
+ * wären sie nur ein Strich, und was dichter als `kurz / 2` liegt, wird eins.
+ */
+export function tunnelImProfil(tunnel, kurz) {
+  const out = [];
+  for (const t of tunnel) {
+    const v = out[out.length - 1];
+    if (v && t.von - v.bis < kurz / 2) v.bis = t.bis;
+    else out.push({ von: t.von, bis: t.bis });
+  }
+  return out.filter((t) => t.bis - t.von >= kurz);
 }
 
 /** Felder von einem Grad zwischen zwei Stellen der Strecke, für action=sehenswert. */
