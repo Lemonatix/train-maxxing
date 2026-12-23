@@ -1770,5 +1770,133 @@ console.log('\nHalte der verfolgten Fahrt auf der Karte');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nBegleiter - Rechnen entlang der Strecke');
+{
+  const st = await import('../public/assets/js/extras/strecke.js');
+  const { fahrweg } = await import('../public/assets/js/live/glide.js');
+  pruefe('Linie kodiert wie bei Google', st.kodiere([[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]), '_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+  const zickzack = Array.from({ length: 500 }, (_, i) => [48 + i / 1000, 9 + (i % 2) / 1e5]);
+  pruefe('ausgedünnt, Enden bleiben', [st.duenner(zickzack, 50).length <= 50, st.duenner(zickzack, 50)[0], st.duenner(zickzack, 50).at(-1)], [true, zickzack[0], zickzack[499]]);
+
+  // Eine gerade Strecke nach Norden: 48 bis 49 Grad, 60 Minuten.
+  const t0 = Date.parse('2026-12-23T12:00:00+01:00');
+  const min = (n) => t0 + n * 60_000;
+  const linie = Array.from({ length: 101 }, (_, i) => [48 + i / 100, 9]);
+  const weg = fahrweg(linie, [
+    { lat: 48, lon: 9, an: NaN, ab: min(0) },
+    { lat: 49, lon: 9, an: min(60), ab: NaN },
+  ]);
+  pruefe('Fahrweg steht', Boolean(weg?.marken?.length), true);
+  const mitte = weg.mass.laenge / 2;
+  pruefe('zeitBei ist das Gegenstück zu soWeit', Math.abs(st.soWeit(weg, st.zeitBei(weg, mitte)) - mitte) < 5, true);
+  pruefe('Westen ist links, Osten rechts', [st.seiteVon(weg.mass, mitte, [48.5, 8.95]), st.seiteVon(weg.mass, mitte, [48.5, 9.05])], ['links', 'rechts']);
+
+  const orte = [
+    { id: 'a', name: 'Burg', kind: 'burg', reach: 7, rank: 20, lat: 48.4, lon: 8.95, text: '' },
+    { id: 'b', name: 'Ferne Kirche', kind: 'kirche', reach: 3, rank: 90, lat: 48.5, lon: 9.2, text: '' },
+    { id: 'c', name: 'Schloss', kind: 'schloss', reach: 4, rank: 20, lat: 48.7, lon: 9.03, text: '' },
+  ];
+  pruefe('Sehenswertes der Reihe nach, zu Fernes fehlt', st.sehenswertes(weg, orte).map((o) => [o.name, o.seite]), [['Burg', 'links'], ['Schloss', 'rechts']]);
+  pruefe('im Tunnel sieht man nichts', st.sehenswertes(weg, orte, [{ von: weg.mass.laenge * 0.35, bis: weg.mass.laenge * 0.45 }]).map((o) => o.name), ['Schloss']);
+
+  const tunnel = st.tunnelAuf(weg.mass, [
+    { name: 'Langer Tunnel', a: [48.2, 9], b: [48.22, 9], len: 2224 },
+    { name: '', a: [48.22, 9.0002], b: [48.23, 9.0002], len: 1112 },
+    { name: 'Querende S-Bahn', a: [48.5, 8.98], b: [48.5, 9.02], len: 2950 },
+    { name: 'Kurzes Stück', a: [48.8, 9], b: [48.8005, 9], len: 56 },
+  ]);
+  pruefe('Tunnelstücke werden eins, Fremdes fällt weg', tunnel.map((t) => [t.name, Math.round((t.bis - t.von) / 100)]), [['Langer Tunnel', 33]]);
+  pruefe('Höhe im Tunnel: von Portal zu Portal', st.hoeheBei([100, 100, 900, 100, 100], 4000, 2000, [{ von: 1000, bis: 3000 }]), 100);
+  pruefe('Höhe ohne Tunnel: das Gelände', st.hoeheBei([100, 100, 900, 100, 100], 4000, 2000), 900);
+  pruefe('Felder von einem Grad', st.felder(weg.mass, 40_000, 60_000), ['48,9', '48,8']);
+
+  const sek = (n) => min(n) / 1000;
+  const gegen = { stations: [['Nord', 49, 9], ['Süd', 48, 9], ['Weit weg', 48.5, 10]], trains: [
+    { name: 'Entgegen', stops: [[0, sek(0), sek(0)], [1, sek(60), sek(60)]] },
+    { name: 'Gleiche Richtung', stops: [[1, sek(5), sek(5)], [0, sek(50), sek(50)]] },
+    { name: 'Andere Strecke', stops: [[0, sek(0), sek(0)], [2, sek(40), sek(40)]] },
+    { name: 'Unmöglich schnell', stops: [[0, sek(28), sek(28)], [1, sek(33), sek(33)]] },
+  ] };
+  const treffen = st.begegnungen(weg, gegen, min(1), min(60));
+  pruefe('nur der Gegenzug, in der Mitte', treffen.map((b) => [b.zug.name, Math.round((b.t - t0) / 60_000)]), [['Entgegen', 30]]);
+  pruefe('vorbei ist vorbei', st.begegnungen(weg, gegen, min(40), min(60)), []);
+  pruefe('Gegenzug: Deutschland links, Schweiz rechts, sonst offen',
+    ['8000096', '8500010', '5400014'].map((id) => st.gegenzugSeite({ id })), ['links', 'rechts', null]);
+}
+
+console.log('\nBegleiter - der nächste Schritt');
+{
+  const { naechsterSchritt } = await import('../public/assets/js/extras/assistent.js');
+  const t0 = Date.parse('2026-12-23T12:00:00+01:00');
+  const min = (n) => t0 + n * 60_000;
+  const zuege = [
+    { label: 'ICE 1', ab: min(0), an: min(60), von: 'A', nach: 'B', gleisAb: '7', gleisAbPlan: '7', gleisAn: '3', seite: 'rechts' },
+    { label: 'RE 2', ab: min(70), an: min(90), von: 'B', nach: 'C', gleisAb: '12', gleisAbPlan: '11', wegMin: 4 },
+  ];
+  const bei = (m, mehr = {}) => { const r = naechsterSchritt({ zuege, ...mehr }, min(m)); return [r.art, r.klein, r.gross]; };
+  pruefe('zwei Stunden vorher: Reise beginnt', bei(-125), ['warten', 'Deine Reise beginnt in', '2:05 h']);
+  pruefe('mit Fußweg: erst losgehen', bei(-30, { fussweg: { min: 10 } }), ['gehen', 'Losgehen in', '17 min']);
+  pruefe('kurz vorher: ans Gleis', bei(-5), ['gleis', 'Einsteigen', 'Zu Gleis 7']);
+  pruefe('im Zug: sitzen bleiben', bei(20), ['sitzen', 'Sitzen bleiben', '40 min']);
+  pruefe('kurz vor der Ankunft', bei(56), ['aussteigen', 'Gleich aussteigen', 'B']);
+  pruefe('beim Umstieg mit Gleiswechsel', bei(62), ['gleis', 'Gleis geändert, nicht mehr 11', 'Zu Gleis 12']);
+  pruefe('Anschluss weg: der Ersatz', bei(62, { problem: { status: 'missed', index: 1, ersatz: { label: 'RE 4', ab: min(100), gleis: '5' } } }), ['warnung', 'RE 2 ist weg', 'Nimm RE 4']);
+  pruefe('ein Problem viel später stört noch nicht', bei(20, { problem: { status: 'missed', index: 5, ersatz: null } })[0], 'sitzen');
+  pruefe('angekommen', bei(95), ['ziel', 'Geschafft', 'Du bist da']);
+  pruefe('ohne Züge nichts', naechsterSchritt({ zuege: [] }), null);
+}
+
+console.log('\nLogbuch, Rückblick, Abholen, Simulator, Reichweite, Zeitraffer');
+{
+  const lb = await import('../public/assets/js/extras/logbuch.js');
+  const { kodiere } = await import('../public/assets/js/extras/strecke.js');
+  const linie = [[48.14, 11.56], [48.4, 9.98], [48.78, 9.18]];
+  pruefe('Linie: hin und zurück kodiert', lb.dekodiere(kodiere(linie)), linie);
+  pruefe('Land aus der Bahnhofsnummer', ['8000261', '8503000', 'de:08111:6115', 'A=1@O=Wien Hbf@L=008100003@', '999', null].map((id) => lb.landVon({ id })),
+    ['Deutschland', 'Schweiz', 'Deutschland', 'Österreich', null, null]);
+  const e = (k, ab, an, q = 'v') => ({ k, q, ab: `2026-12-23T${ab}:00Z`, an: `2026-12-23T${an}:00Z`, at: '2026-12-23T20:00:00Z', km: 100, min: 60, spaet: 0, l: ['Deutschland'], z: [{ n: 'ICE 1', m: 'ice4' }] });
+  const [a, b, c] = [e('a', '08:00', '10:00', 'g'), e('b', '09:00', '11:00'), e('c', '12:00', '13:00')];
+  const k = (x) => x && x.map((y) => y.k + y.q);
+  pruefe('verfolgt schlägt gemerkt zur selben Zeit', k(lb.einsortiert([a], b)), ['bv']);
+  pruefe('gemerkt verdrängt keine verfolgte', lb.einsortiert([b], a), null);
+  pruefe('nacheinander: beide, nach Zeit', k(lb.einsortiert([c], b)), ['bv', 'cv']);
+  pruefe('dieselbe Fahrt zählt nur einmal', lb.einsortiert([b], b), null);
+  const m1 = lb.mergeLogbuch({ items: [a], removed: {} }, { items: [b, c], removed: { c: 'x' } });
+  const m2 = lb.mergeLogbuch({ items: [b, c], removed: { c: 'x' } }, { items: [a], removed: {} });
+  pruefe('Abgleich: entfernt bleibt entfernt, Reihenfolge egal', [k(m1.items), lb.logbuchSignature(m1) === lb.logbuchSignature(m2)], [['bv'], true]);
+  const reise = { legs: [{ mode: 'train', category: 'ICE', trainNumber: '1', from: { id: '8000261', name: 'München Hbf' }, to: { id: '8000096', name: 'Stuttgart Hbf' },
+    departure: '2026-12-23T08:00:00Z', arrival: '2026-12-23T10:00:00Z', arrivalReal: '2026-12-23T10:07:30Z', geometry: linie }] };
+  const x = lb.eintragVon(reise);
+  pruefe('Eintrag: Orte, Dauer, Verspätung in ganzen Minuten', [x.von, x.nach, x.min, x.spaet, x.l], ['München Hbf', 'Stuttgart Hbf', 128, 7, ['Deutschland']]);
+  pruefe('ausgefallene Fahrt zählt nicht', lb.eintragVon({ legs: [{ ...reise.legs[0], cancelled: true }] }), null);
+
+  const { bilanz, vergleich } = await import('../public/assets/js/extras/rueckblick.js');
+  const sum = bilanz([b, { ...c, spaet: 12 }]);
+  pruefe('Bilanz', [sum.km, sum.fahrten, sum.spaet, sum.puenktlich, sum.modelle.get('ice4')], [200, 2, 12, 1, 2]);
+  pruefe('Vergleich', [vergleich(20_000), vergleich(40_075), vergleich(900)], ['50 % einmal um die Erde', 'einmal um die Erde', 'weiter als von Hamburg nach München']);
+
+  const { losfahren } = await import('../public/assets/js/extras/abholen.js');
+  const [t0, min] = [Date.parse('2026-12-23T12:00:00Z'), 60_000];
+  pruefe('Losfahren: Ankunft minus Fahrt und Reserve', losfahren(t0 + 60 * min, 20, t0), { los: t0 + 35 * min, lage: 'warten', rest: 35 * min });
+  pruefe('Losfahren: jetzt, zu spät, da', [34, 45, 60].map((m) => losfahren(t0 + 60 * min, 20, t0 + m * min).lage), ['jetzt', 'spaet', 'da']);
+
+  const { schwellen, ersatzNach } = await import('../public/assets/js/extras/simulator.js');
+  pruefe('Umstieg 11 min, Weg 4: ab +5 knapp, nach +7 weg', schwellen(11, 4), { knapp: 4, weg: 7 });
+  pruefe('Zeit kürzer als der Weg: weg erst, wenn der Zug fort ist', schwellen(4, 6), { knapp: 0, weg: 4 });
+  const ang = [{ label: 'früh', ab: 10, an: 90 }, { label: 'spät', ab: 30, an: 95 }, { label: 'langsam', ab: 25, an: 200 }];
+  pruefe('Ersatz: der früheste an, den man noch erreicht', [ersatzNach(ang, 5)?.label, ersatzNach(ang, 20)?.label, ersatzNach(ang, 40)], ['früh', 'spät', null]);
+
+  const { aufgeraeumt } = await import('../public/assets/js/extras/reichweite.js');
+  pruefe('Gleisteile zählen zum Bahnhof', aufgeraeumt([['1', 'München Hbf Gl.5-10', 48, 11, 164, 3], ['2', 'München Hbf', 48.1, 11.1, 170, 3]]), [['2', 'München Hbf', 48.1, 11.1, 164, 3]]);
+
+  const { fuegeEin, ortUm } = await import('../public/assets/js/extras/zeitraffer.js');
+  const film = new Map();
+  const std = { stations: [['A', 48, 9], ['B', 49, 10]], trains: [{ name: 'ICE 1', category: 'ICE', stops: [[0, 100, 100], [1, 200, 200]] }] };
+  fuegeEin(film, std); fuegeEin(film, std);
+  const zug = [...film.values()][0];
+  pruefe('Zeitraffer: ein Zug je Fahrt, dazwischen anteilig', [film.size, ortUm(zug, 150_000), ortUm(zug, 99_000), ortUm(zug, 201_000)], [1, [48.5, 9.5], null, null]);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
