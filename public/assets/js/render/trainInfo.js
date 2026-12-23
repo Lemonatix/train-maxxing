@@ -7,6 +7,7 @@
 import { trainLabel, RouteMap } from '../map.js';
 import { formatTime } from '../scoring.js';
 import { wantsInbound, inboundFor, inboundText, inboundAt, onwardAt, onwardText, cameAsText } from '../inbound.js';
+import { betrifftAbschnitt } from '../live/util.js';
 import { el } from './util.js';
 import { legWeatherPoints, weatherInto } from './weather.js';
 import { canSequence, sequenceInto } from './sequence.js';
@@ -283,7 +284,7 @@ export async function runInto(body, leg, state, actions) {
   });
   out.push(list);
 
-  const meldungen = [...new Set((run.messages || []).map((m) => m.text).filter(Boolean))].slice(0, 3);
+  const meldungen = [...new Set((run.messages || []).filter((m) => betrifftAbschnitt(m, stops, ein, aus)).map((m) => m.text).filter(Boolean))].slice(0, 3);
   for (const m of meldungen) out.push(el('p', 'leg__remark', m));
   body.replaceChildren(...out);
 }
