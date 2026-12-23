@@ -16,7 +16,7 @@
  * kommt dessen Stand zurück und die Runde beginnt von vorn.
  *
  * WANN: beim Start, beim Zurückkehren in die App, wenn wieder Netz da ist,
- * und kurz nach jeder Änderung.
+ * kurz nach jeder Änderung und, solange die App offen ist, jede Minute.
  *
  * VIER TEILE, zwei Regeln:
  *   - Reisen, Lieblingsorte und Pendelstrecken sind Listen. Zusammengeführt wird, was beide
@@ -36,6 +36,7 @@ import { siteUrl } from './site.js';
 import { trips, mergeTrips, tripsSignature } from './trips.js';
 import { places, mergeFavorites, favoritesSignature } from './favorites.js';
 import { commutes, mergeCommutes, commutesSignature } from './commutes.js';
+import { mergeTracked, tracked, trackedSignature } from './tracked.js';
 import { logbuch, logbuchSignature, mergeLogbuch } from './extras/logbuch.js';
 
 const KEY = 'train-maxxing:sync';
@@ -46,6 +47,8 @@ const CODE_LEN = 20;
 const DEBOUNCE_MS = 1500;
 /** Beim Zurückkehren in die App höchstens so oft. */
 const RESUME_MIN_MS = 30_000;
+/** Solange die App offen ist, so oft nachsehen. */
+const POLL_MS = 60_000;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -129,6 +132,7 @@ export async function encryptState(key, state) {
     ...(state.commutes ? { commutes: state.commutes } : {}),
     ...(state.prefs ? { prefs: state.prefs } : {}),
     ...(state.logbuch?.items?.length || Object.keys(state.logbuch?.removed || {}).length ? { logbuch: state.logbuch } : {}),
+    ...(state.tracked?.active || Object.keys(state.tracked?.stopped || {}).length ? { tracked: state.tracked } : {}),
   }));
   let format = 0;
   if (typeof CompressionStream === 'function') {
@@ -174,6 +178,7 @@ export async function decryptState(key, data) {
       items: Array.isArray(v.logbuch?.items) ? v.logbuch.items : [],
       removed: obj(v.logbuch?.removed) || {},
     },
+    tracked: { active: obj(v.tracked?.active), stopped: obj(v.tracked?.stopped) || {} },
   };
 }
 
@@ -296,6 +301,7 @@ function snapshotAll() {
   return {
     trips: t.trips, removed: t.removed, favorites: places.snapshot(), commutes: commutes.snapshot(),
     prefs: prefsSource?.snapshot() ?? null, logbuch: logbuch.snapshot(),
+    tracked: tracked.snapshot(),
   };
 }
 
@@ -309,13 +315,14 @@ export function mergeAll(lokal, fern) {
     commutes: mergeCommutes(lokal.commutes, fern.commutes),
     prefs: mergePrefs(lokal.prefs, fern.prefs),
     logbuch: mergeLogbuch(lokal.logbuch, fern.logbuch),
+    tracked: mergeTracked(lokal.tracked, fern.tracked),
   };
 }
 
 export function signatureAll(st) {
   return JSON.stringify([
     tripsSignature(st), favoritesSignature(st.favorites), commutesSignature(st.commutes), prefsSignature(st.prefs),
-    logbuchSignature(st.logbuch),
+    logbuchSignature(st.logbuch), trackedSignature(st.tracked),
   ]);
 }
 
@@ -325,6 +332,7 @@ function adoptAll(merged, lokal) {
   if (favoritesSignature(merged.favorites) !== favoritesSignature(lokal.favorites)) places.adopt(merged.favorites);
   if (commutesSignature(merged.commutes) !== commutesSignature(lokal.commutes)) commutes.adopt(merged.commutes);
   if (logbuchSignature(merged.logbuch) !== logbuchSignature(lokal.logbuch)) logbuch.adopt(merged.logbuch);
+  if (trackedSignature(merged.tracked) !== trackedSignature(lokal.tracked)) tracked.adopt(merged.tracked);
   if (prefsSource && merged.prefs && prefsSignature(merged.prefs) !== prefsSignature(lokal.prefs)) {
     prefsSource.adopt(merged.prefs);
   }
@@ -504,6 +512,12 @@ export const sync = {
     places.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     commutes.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     logbuch.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
+    tracked.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
+    // Liegen Laptop und Handy offen nebeneinander, meldet sich sonst keiner.
+    // Nicht bei offenem Fenster: dort tippt man gerade Code oder Gerätename.
+    setInterval(() => {
+      if (!document.hidden && navigator.onLine && Date.now() - lastRun >= POLL_MS && !document.querySelector('dialog[open]')) schedule(0);
+    }, 5000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && Date.now() - lastRun > RESUME_MIN_MS) schedule(0);
     });
