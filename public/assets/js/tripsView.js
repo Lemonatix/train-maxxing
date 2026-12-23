@@ -8,6 +8,8 @@
  * "fährt mein Zug pünktlich?" ohne weiteren Tipp beantwortet ist.
  */
 import { rueckblickKarte } from './extras/rueckblick.js';
+import { geldKarte, geldZurueck, spaeterZeile } from './extras/geldzurueck.js';
+import { alarmTeile, preisalarm } from './extras/preisalarm.js';
 import { trips, arrivalOf, isPast } from './trips.js';
 import { api } from './api.js';
 import { tripAlerts } from './live/alerts.js';
@@ -39,6 +41,8 @@ const RECHECK_AFTER_MS = 6 * 3600_000;
  * nur, was den ersten Zug betraf - der Kasten wirkte wie "nur ein Hinweis".
  */
 const ALL_RUNS_BEFORE_MS = LIVE_WINDOW_MS;
+/** So lange nach der Ankunft kennt die Auskunft den Zuglauf mit Echtzeit meist noch. */
+const NACHSEHEN_MS = 36 * 3600_000;
 /** So viele Hinweise stehen sofort da, der Rest ist einen Tipp entfernt. */
 const ALERTS_VISIBLE = 4;
 /** So lange gilt die nächste Fahrt einer Linie, dann wird die Tafel neu gefragt. */
@@ -202,6 +206,8 @@ export function initTrips(root, actions) {
 
   trips.onChange(() => { if (aktiv) render(); });
   commutes.onChange(() => { if (aktiv) render(); });
+  geldZurueck.onChange(() => { if (aktiv) render(); });
+  preisalarm.onChange(() => { if (aktiv) render(); });
   const pendeln = createCommuteView({
     track: actions.track,
     isTracking: actions.isTracking,
@@ -292,6 +298,8 @@ export function initTrips(root, actions) {
     const ab = Date.parse(j.departure);
     const laufend = ab - Date.now() < LIVE_WINDOW_MS && arrivalOf(t) + RECHECK_AFTER_MS > Date.now();
     if (laufend && (!s || Date.now() - s.at > LIVE_TTL_MS)) ladeEchtzeit(t);
+    // Schon vorbei, aber die echte Ankunft fehlt: einmal nachsehen, für "Geld zurück".
+    else if (vorbei && !t.arrived && !s && Date.now() - arrivalOf(t) < NACHSEHEN_MS) ladeEchtzeit(t);
     const knoepfe = karte.querySelector('.card-actions') || el('div', 'card-actions');
     if (!vorbei && ab - Date.now() < LIVE_WINDOW_MS) {
       let text = 'Echtzeit wird geladen …';
@@ -330,7 +338,8 @@ export function initTrips(root, actions) {
 
     // Das ✕ bleibt ganz rechts (margin-left: auto), die Knöpfe davor.
     const weg = knoepfe.querySelector('.trip__remove');
-    for (const b of [kalender, neu].filter(Boolean)) {
+    const alarm = vorbei ? { knopf: null, zeile: null } : alarmTeile(t, render);
+    for (const b of [kalender, neu, alarm.knopf].filter(Boolean)) {
       if (weg) weg.before(b); else knoepfe.append(b);
     }
     if (!knoepfe.parentNode) karte.querySelector('.chain')?.after(knoepfe);
@@ -339,6 +348,8 @@ export function initTrips(root, actions) {
     // wird erst beim Aufklappen gebaut.
     const vor = karte.querySelector(':scope > .card-actions, :scope > .journey__details');
     karte.insertBefore(routeKarte(t), vor);
+    const unten = vorbei ? spaeterZeile(t) : alarm.zeile;
+    if (unten) knoepfe.after(unten);
 
     li.append(karte);
     return li;
@@ -579,6 +590,8 @@ export function initTrips(root, actions) {
     if (wichtig) out.push(wichtig);
     const naechste = renderNaechste(kommend, jetzt);
     if (naechste) out.push(naechste);
+    const geld = geldKarte();
+    if (geld) out.push(geld);
     if (alle.length === 0) {
       // Den Hinweis aufs Pendeln nur, solange es keine Pendelstrecke gibt.
       out.push(el('p', 'trips__empty',
@@ -623,7 +636,7 @@ export function initTrips(root, actions) {
   }
 
   return {
-    activate() { aktiv = true; render(); },
+    activate() { aktiv = true; geldZurueck.sammle(); preisalarm.frische(); render(); },
     deactivate() { aktiv = false; },
     render,
   };
