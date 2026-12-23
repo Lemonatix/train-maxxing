@@ -118,7 +118,7 @@ final class WagenTipp
         [$x, $y] = [($dort[1] - $a[1]) * $c, $dort[0] - $a[0]];
         $n = hypot($ux, $uy) * hypot($x, $y);
         $cos = $n > 0 ? ($ux * $x + $uy * $y) / $n : 0.0;
-        return abs($cos) < 0.5 ? null : ($cos > 0 ? 1 : -1) * ($raus ? 1 : -1);
+        return abs($cos) < 0.7 ? null : ($cos > 0 ? 1 : -1) * ($raus ? 1 : -1);
     }
 
     /** Nur die Richtung bekannt: Mitte auf Mitte. */
