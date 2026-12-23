@@ -555,7 +555,7 @@ function recordRunDelay(array $config, array $t): void
             $text = trim((string) (is_array($m) ? ($m['text'] ?? '') : $m));
             // Ein Aufzug ist kein Grund, auch nicht "aufgrund von Umbauarbeiten".
             if ($text !== '' && !preg_match('/aufzug|aufzüge|fahrstuhl|personenlift|\blifte?s?\b|rolltreppe|fahrtreppe/iu', $text)
-                && preg_match('/verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|defekt|technisch|ausfall eines|zugfolge|warten auf/iu', $text)) {
+                && preg_match('/verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|unbefugt|feuerwehr|sperrung|\btiere?\b|baum|oberleitung|defekt|technisch|ausfall eines|zugfolge|warten auf|behördlich|ärztlich|rettung|zollkontrolle|personen (?:im|am|auf)|gegenst[aä]nde? (?:im|am|auf)|vandalismus|entschärfung|beschädigung|unfall|anhängen von|geschwindigkeit|vorfahrt|zusätzlicher halt|umleitung|schnee|sturm|erdrutsch|hochwasser|streik/iu', $text)) {
                 $grund = $text;
                 break;
             }
