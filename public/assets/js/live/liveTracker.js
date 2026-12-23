@@ -39,6 +39,7 @@ export class LiveTracker {
     this.gezeigteMeldungen = new Set();
     this.options = [];       // Alternativen ab dem Umsteigebahnhof
     this.optionsFor = null;  // zu welchem risk.key die Alternativen gehören
+    this.optionsFailed = false; // die Suche danach scheiterte am Netz
     this.taktFor = null;     // zu welchem risk.key die Tafel gefragt wurde
     this.taktNext = null;    // nächste Fahrt derselben Linie, siehe loadTakt()
     this.optionsLoading = false;
@@ -108,6 +109,7 @@ export class LiveTracker {
     this.risk = null;
     this.options = [];
     this.optionsFor = null;
+    this.optionsFailed = false;
     this.taktFor = null;
     this.taktNext = null;
     this.choice = null;
