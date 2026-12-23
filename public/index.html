@@ -3,16 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Ohne https gibt es keinen Standort, keine Mitteilungen und keinen
-       Service Worker. Der Webspace leitet nicht selbst um. Hier statt in der
-       .htaccess: dort droht eine Endlosschleife, wenn der Server hinter
-       seinem Verteiler https nicht erkennt. Nur für die eigene Domain. -->
-  <script>
-    if (/^(www\.)?train-maxxing\.de$/.test(location.hostname)
-        && (location.protocol === 'http:' || location.hostname !== 'train-maxxing.de')) {
-      location.replace('https://train-maxxing.de' + location.pathname + location.search + location.hash);
-    }
-  </script>
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#f5f7fb">
   <!-- Für Suchmaschinen: Titel und Beschreibung auf Englisch. Die Oberfläche
@@ -60,6 +50,9 @@
     if (location.protocol === 'http:'
       && !/^(localhost|127\.|\[::1\]$)|\.(localhost|test)$/.test(location.hostname)) {
       location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+    } else if (location.hostname === 'www.train-maxxing.de') {
+      // Mit und ohne www wären zwei Herkünfte mit getrennten gemerkten Reisen.
+      location.replace('https://train-maxxing.de' + location.pathname + location.search + location.hash);
     }
   </script>
 
