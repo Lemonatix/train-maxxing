@@ -1,0 +1,16 @@
+{
+"1": {"a":[52.523403,13.370056],"b":[52.526941,13.367506],"m":430,"x":[[0,"steps"],[32,"escalator"],[34,"steps"],[102,"steps"],[120,"escalator"],[123,"elevator"],[167,"elevator"],[175,"elevator"],[236,"elevator"],[260,"escalator"],[260,"steps"],[329,"steps"],[330,"escalator"]]},
+"2": {"a":[52.526981,13.367668],"b":[52.523432,13.370155],"m":429,"x":[[100,"escalator"],[101,"steps"],[170,"escalator"],[170,"steps"],[191,"elevator"],[255,"elevator"],[263,"elevator"],[304,"elevator"],[310,"escalator"],[327,"steps"],[396,"steps"],[398,"escalator"],[429,"steps"]]},
+"3": {"a":[52.527013,13.367784],"b":[52.523461,13.370271],"m":430,"x":[[100,"escalator"],[101,"steps"],[182,"escalator"],[183,"steps"],[226,"elevator"],[246,"elevator"],[269,"elevator"],[294,"steps"],[307,"escalator"],[396,"steps"],[398,"escalator"],[430,"steps"]]},
+"4": {"a":[52.523504,13.370441],"b":[52.527053,13.367947],"m":430,"x":[[0,"steps"],[32,"escalator"],[33,"steps"],[123,"escalator"],[136,"steps"],[161,"elevator"],[184,"elevator"],[204,"elevator"],[247,"steps"],[248,"escalator"],[329,"steps"],[330,"escalator"]]},
+"5": {"a":[52.523532,13.370554],"b":[52.527086,13.368062],"m":430,"x":[[32,"escalator"],[34,"steps"],[123,"escalator"],[131,"steps"],[156,"elevator"],[178,"elevator"],[198,"elevator"],[223,"escalator"],[244,"escalator"],[244,"steps"],[329,"steps"],[330,"escalator"]]},
+"6": {"a":[52.527125,13.368227],"b":[52.523578,13.370712],"m":429,"x":[[100,"escalator"],[101,"steps"],[186,"escalator"],[186,"steps"],[206,"escalator"],[231,"elevator"],[251,"elevator"],[273,"elevator"],[299,"steps"],[306,"escalator"],[396,"steps"],[397,"escalator"]]},
+"7": {"a":[52.523604,13.37083],"b":[52.527158,13.36834],"m":430,"x":[[32,"escalator"],[33,"steps"],[102,"steps"],[120,"escalator"],[205,"elevator"],[260,"escalator"],[260,"steps"],[329,"steps"],[330,"escalator"]]},
+"8": {"a":[52.52719,13.36847],"b":[52.523632,13.370936],"m":430,"x":[[100,"escalator"],[101,"steps"],[170,"escalator"],[170,"steps"],[224,"elevator"],[310,"escalator"],[327,"steps"],[396,"steps"],[398,"escalator"]]},
+"11": {"a":[52.523873,13.365754],"b":[52.524902,13.371734],"m":421,"x":[[239,"escalator"],[240,"steps"],[268,"elevator"],[289,"elevator"],[317,"escalator"],[317,"steps"]]},
+"12": {"a":[52.525007,13.371736],"b":[52.523933,13.365689],"m":427,"x":[[107,"escalator"],[107,"steps"],[135,"elevator"],[156,"elevator"],[184,"escalator"],[185,"steps"]]},
+"13": {"a":[52.52405,13.365763],"b":[52.525077,13.37177],"m":423,"x":[[232,"escalator"],[232,"steps"],[260,"elevator"],[280,"elevator"],[308,"escalator"],[308,"steps"]]},
+"14": {"a":[52.525182,13.371769],"b":[52.524114,13.365692],"m":428,"x":[[117,"escalator"],[118,"steps"],[145,"elevator"],[165,"elevator"],[193,"escalator"],[193,"steps"]]},
+"15": {"a":[52.523461,13.370271],"b":[52.527013,13.367784],"m":430,"x":[[0,"steps"],[32,"escalator"],[33,"steps"],[123,"escalator"],[136,"steps"],[160,"elevator"],[184,"elevator"],[204,"elevator"],[247,"steps"],[248,"escalator"],[329,"steps"],[330,"escalator"]]},
+"22": {"a":[52.526987,13.369366],"b":[52.526366,13.36985],"m":77,"x":[[0,"steps"],[36,"elevator"],[62,"steps"]]}
+}
