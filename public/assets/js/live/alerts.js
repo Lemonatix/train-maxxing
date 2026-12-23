@@ -4,7 +4,7 @@
  * (v2.0, liveTracker.js).
  */
 import { LiveTracker } from './liveTracker.js';
-import { GRUND_RE } from './util.js';
+import { betrifftAbschnitt, istGrund } from './util.js';
 import { trainLabel } from '../map.js';
 import { gleisWort } from '../render/platform.js';
 
@@ -35,13 +35,12 @@ export function tripAlerts(journey, runs) {
     for (const m of run.messages || []) {
       const text = typeof m === 'string' ? m : m?.text;
       if (!text) continue;
-      if (von >= 0 && typeof m === 'object' && Number.isInteger(m.from) && Number.isInteger(m.to)
-        && (Math.max(m.from, m.to) < von || Math.min(m.from, m.to) > bis)) continue;
+      if (!betrifftAbschnitt(m, run.stops, von, bis)) continue;
       meldungen.push(text);
     }
     // Der Grund steht direkt bei Ausfall oder Verspätung, statt als eigene
     // Zeile weiter unten - dieselbe Auswahl wie recordRunDelay() in api/index.php.
-    const grund = meldungen.find((t) => GRUND_RE.test(t) && !/fällt aus/i.test(t)) || null;
+    const grund = meldungen.find((t) => istGrund(t) && !/fällt aus/i.test(t)) || null;
     const mitGrund = (t) => (grund ? `${t} – ${grund}` : t);
 
     if (LiveTracker.isCancelled(entry)) {
