@@ -22,7 +22,7 @@ import { select } from './app/selection.js';
 import { currentTab, setupTabs, showTab, tripsView } from './app/tabs.js';
 import { adoptPrefs, loadOutbound, loadSettings, openSharedFahrt, prefsListeners, prefsSnapshot, restoreTracked, saveTracked } from './app/persistence.js';
 import { setupLiveToggle, setupMode, setupNightValue, setupResize, setupSort, setupTheme, setupTripTabs } from './app/controls.js';
-import { dbLinkId, formSummary, loadCatalogue, loadFxRates, openDbLink, prefillLocation, setupDbLinkPaste, setupStationInputs } from './app/form.js';
+import { dbLinkId, formSummary, loadCatalogue, loadFxRates, openDbLink, prefillLocation, saveTrackedTrip, setupDbLinkPaste, setupStationInputs } from './app/form.js';
 import { scheduleLiveTrains, showLiveMap } from './app/livemap.js';
 import { setupTrainSearch, showTrainDetails } from './app/trainpanel.js';
 import { applyShareUrl, setupShare } from './app/share.js';
@@ -181,6 +181,10 @@ document.addEventListener('DOMContentLoaded', () => {
     discounts: state.discounts,
     products: state.products,
   });
+  // Der Stern im Live-Fenster. Er folgt auch, wenn die Reise in der Liste
+  // darunter entfernt wird.
+  live.saver = { has: (journey) => trips.has(journey), toggle: saveTrackedTrip };
+  trips.onChange(() => live.zeigeStern?.());
   let fremd = false;
   live.onJourneyChange = (journey, opts) => {
     // Eine geteilte Fahrt zu schließen beendet nicht die eigene.
