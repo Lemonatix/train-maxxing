@@ -8,13 +8,15 @@
 - **Reisebegleiter am Rand**: Ein kleiner Knopf in jedem Tab, solange eine
   Fahrt verfolgt wird. Er sagt schon zugeklappt, was als Nächstes kommt, und
   klappt seitlich auf:
-  - *Jetzt*: sitzen bleiben, aussteigen, zu Gleis 12, samt Ersatz bei
-    geplatztem Anschluss. Beim Umsteigen zeigt der Anschluss-Radar, wo der
+  - *Jetzt*: sitzen bleiben, aussteigen, zu Gleis 12. Ist der Anschluss weg
+    oder fällt der Zug aus, stehen die Alternativen gleich darunter und
+    lassen sich dort übernehmen. Beim Umsteigen zeigt der Anschluss-Radar, wo der
     nächste Zug gerade ist und wie viel Luft bleibt. Mit eingetragener
     Wagennummer steht der Abschnitt dabei.
     Nach der Ankunft erscheint dort die Umstiegskarte mit dem Weg zum Gleis.
   - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts,
-    dazu die Brücken, über die man selbst fährt (Filstalbrücke).
+    dazu die Brücken, über die man selbst fährt (Filstalbrücke). Der Name
+    steht im Bild.
   - *Tacho*: Tempo aus dem GPS, Höhenprofil, Tunnel.
   - *Gegenzug*: welcher Zug einem wann entgegenkommt.
 - **Abholmodus**: Beim Teilen „Holt mich ab“ wählen. Wer den Link öffnet, trägt
@@ -75,7 +77,7 @@
   zwei Halten lagen zwei halb durchsichtige Stücke übereinander.
 - **Verfolgter Zug auf der Karte**: ein roter Pfeil mit weißem Rand, der in
   Fahrtrichtung zeigt - auch bei geschätzter Position, herausgezoomt kleiner. Am Bahnhof wartend
-  zeigt er dorthin, wo es weitergeht.
+  ist er ein Punkt und wird mit der Abfahrt zum Pfeil.
 - **Geteilte Fahrt öffnet im Reisen-Tab**: Wer den Link aus der
   Live-Verfolgung öffnet, landet direkt dort, wo die Verfolgung steht -
   auch der Hinweis, dass die Fahrt schon angekommen ist, erscheint dort.
