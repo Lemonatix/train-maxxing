@@ -301,6 +301,9 @@ export const viewMethods = {
     if (this.offline) stamp.classList.add('is-offline');
     ctl.append(stamp);
 
+    const stern = this.renderStern();
+    if (stern) title.append(stern);
+
     const close = el('button', 'live__close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Live-Verfolgung beenden');
@@ -326,6 +329,32 @@ export const viewMethods = {
       head.append(el('p', 'live__notify-note', text));
     }
     return head;
+  },
+
+  /**
+   * Der Stern: die verfolgte Fahrt unter „Reisen“ merken, falls man es vor
+   * dem Verfolgen vergessen hat. Umdisponiert gilt er weiter der gebuchten
+   * Verbindung - sonst stünde dieselbe Reise zweimal in der Liste. Eine
+   * geteilte Fahrt gehört jemand anderem und bekommt keinen.
+   */
+  renderStern() {
+    if (!this.saver || this.journey.shared) return null;
+    let reise = this.journey;
+    while (reise.original) reise = reise.original;
+    const b = el('button', 'live__save');
+    b.type = 'button';
+    const zeige = () => {
+      const an = this.saver.has(reise);
+      b.textContent = an ? '★' : '☆';
+      b.classList.toggle('is-on', an);
+      b.setAttribute('aria-pressed', String(an));
+      b.title = an ? 'Gemerkt – aus „Reisen“ entfernen' : 'Unter „Reisen“ merken';
+      b.setAttribute('aria-label', b.title);
+    };
+    zeige();
+    b.addEventListener('click', () => { this.saver.toggle(reise); zeige(); });
+    this.zeigeStern = zeige;
+    return b;
   },
 
   renderProgress(prog) {
