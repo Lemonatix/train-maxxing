@@ -37,7 +37,7 @@ for z in open(sys.argv[2], encoding='utf8'):
         ZUEGE[(x['cat'], x['num'])][x['i']] = x
 SCHILDER = json.load(open(DATA + '/sections.json', encoding='utf8'))
 UNGEFAEHR = 12      # passen Schilder und DB schlechter als so (m), gilt die Lage als geschätzt
-MIN_SICHER = 1.0    # so viel Vorsprung braucht eine Richtung aus den Zügen
+MIN_SICHER = 1.5    # so viel Vorsprung braucht eine Richtung aus den Zügen (nachgerechnet: 46 von 47 richtig)
 
 
 def lade(eva, _c={}):
@@ -137,7 +137,9 @@ def gleichung():
                 return (1 if c > 0 else -1) * (1 if raus else -1), abs(c)
             dp, wp = richtung(bp, nach, True)
             dq, wq = richtung(bq, von, False)
-            if min(wp, wq) < 0.35:
+            # Die Luftlinie zum Nachbarhalt taugt nur, wenn sie längs zum Gleis liegt:
+            # aus Köln Hbf fährt man nach Westen hinaus, Bonn liegt im Südosten.
+            if min(wp, wq) < 0.7:
                 continue
             sp, sq = achse(bp)[1], achse(bq)[1]
             out.append(((p['eva'], gp), (q['eva'], gq), o * dp * dq * sp * sq, wp * wq))
