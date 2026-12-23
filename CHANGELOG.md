@@ -9,6 +9,7 @@
     geplatztem Anschluss. Beim Umsteigen zeigt der Anschluss-Radar, wo der
     nächste Zug gerade ist und wie viel Luft bleibt. Mit eingetragener
     Wagennummer steht der Abschnitt dabei.
+    Nach der Ankunft erscheint dort die Umstiegskarte mit dem Weg zum Gleis.
   - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts,
     dazu die Brücken, über die man selbst fährt (Filstalbrücke).
   - *Tacho*: Tempo aus dem GPS, Höhenprofil, Tunnel.
