@@ -237,7 +237,9 @@ export const glideMethods = {
    */
   glidePosition(frisch = false, now = Date.now()) {
     const entry = this.currentEntry();
-    if (!entry) { this.gleiter = null; return this.mitWarteKurs(this.trainPosition(), now); }
+    // Am Bahnhof wartend ohne Richtung: dann zeichnet die Karte einen Punkt,
+    // erst ab der Abfahrt wieder den Pfeil.
+    if (!entry) { this.gleiter = null; return this.trainPosition(); }
 
     let g = this.gleiter;
     if (g?.entry !== entry) g = this.gleiter = { entry, rest: 0, versatz: 0, fest: null, gezeigt: null, zuletzt: 0, gelesen: 0 };
@@ -311,20 +313,6 @@ export const glideMethods = {
     g.zuletzt = now;
     const [lat, lon] = ortBei(weg.mass, s);
     return mitKurs({ ...roh, lat, lon, gleitet: true }, s);
-  },
-
-  /**
-   * Am Bahnhof wartend zeigt der Pfeil dorthin, wo es weitergeht - am Ziel
-   * so, wie der Zug angekommen ist.
-   */
-  mitWarteKurs(pos, now = Date.now()) {
-    if (!pos) return pos;
-    const naechster = this.legs.find((e) => Date.parse(e.leg.departureReal || e.leg.departure || '') > now);
-    const line = (naechster || this.legs[this.legs.length - 1])?.leg.geometry;
-    if (!(line?.length > 1)) return pos;
-    if (this.warteMass?.line !== line) this.warteMass = messen(line);
-    const mass = this.warteMass;
-    return { ...pos, kurs: (m) => kursBei(mass, naechster ? 0 : mass.laenge, m) };
   },
 
   /** Den Punkt bewegen, solange eine Karte mit ihm zu sehen ist. */
