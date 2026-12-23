@@ -24,6 +24,12 @@
  *   ?action=works                           Bauarbeiten im Netz, mit Abschnitt und Zeitraum
  *   ?action=disruptions                     MVG-Störungsticker München
  *   ?action=walkroute&from=lat,lon&to=lat,lon  Fußweg auf der Straße (Linie, Länge, Gehzeit)
+ *   ?action=strecke&l=..                    Höhen und Tunnel entlang einer Strecke (Begleiter)
+ *   ?action=sehenswert&f=47,7;48,7          Sehenswertes in Feldern von einem Grad (Begleiter)
+ *   ?action=begegnungen&bbox=..             Züge im Ausschnitt mit ihren Halten (Begleiter)
+ *   ?action=reichweite&station=..&max=..    Alle Bahnhöfe, die man in einer Zeit erreicht
+ *   ?action=zeitraffer&date=..&h=..         Der Fernverkehr einer Stunde für den Zeitraffer
+ *   ?action=autofahrt&from=..&to=..         Fahrzeit mit dem Auto (Abholmodus)
  *   ?action=pushkey                         Öffentlicher VAPID-Schlüssel für Web Push
  *   POST ?action=pushsubscribe              Verfolgte Fahrt für Benachrichtigungen ablegen
  *   POST ?action=pushunsubscribe            … und wieder abmelden
@@ -170,6 +176,7 @@ require __DIR__ . '/lib/RailGeometry.php';
 require __DIR__ . '/lib/CityTrips.php';
 require __DIR__ . '/lib/Inbound.php';
 require __DIR__ . '/lib/TripSync.php';
+require __DIR__ . '/lib/Extras.php';
 
 // Die Handler - je Bereich eine Datei, siehe lib/Handlers/. API_DIR, weil
 // __DIR__ dort auf lib/Handlers zeigen würde.
@@ -182,6 +189,7 @@ require __DIR__ . '/lib/Handlers/Stations.php';
 require __DIR__ . '/lib/Handlers/Network.php';
 require __DIR__ . '/lib/Handlers/Push.php';
 require __DIR__ . '/lib/Handlers/System.php';
+require __DIR__ . '/lib/Handlers/Extras.php';
 
 $config = require __DIR__ . '/config.php';
 
@@ -266,6 +274,13 @@ const RATE_COST = [
     'bestprices'     => 5,
     'journeys'       => 5,
     'walkroute'      => 1,
+    'strecke'        => 3,
+    'sehenswert'     => 2,
+    'begegnungen'    => 3,
+    'reichweite'     => 5,
+    // Ein ganzer Tag sind 24 Aufrufe, halbtägig gecacht.
+    'zeitraffer'     => 2,
+    'autofahrt'      => 1,
     'pushkey'        => 0,
     'pushsubscribe'  => 5,
     'pushunsubscribe' => 1,
@@ -395,6 +410,24 @@ try {
             break;
         case 'weather':
             handleWeather($http, $config, $cache);
+            break;
+        case 'strecke':
+            handleStrecke($http, $config, $cache);
+            break;
+        case 'sehenswert':
+            handleSehenswert($http, $config, $cache);
+            break;
+        case 'begegnungen':
+            handleBegegnungen($http, $config, $cache);
+            break;
+        case 'reichweite':
+            handleReichweite($http, $config, $cache);
+            break;
+        case 'zeitraffer':
+            handleZeitraffer($http, $config, $cache);
+            break;
+        case 'autofahrt':
+            handleAutofahrt($http, $config, $cache);
             break;
         case 'departures':
             handleDepartures($http, $config, $cache);
