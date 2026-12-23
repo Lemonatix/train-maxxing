@@ -32,6 +32,11 @@
   erreichbare Bahnhöfe in 1 bis 6 Stunden. Ein Tipp setzt das Ziel.
 - **Zeitraffer** auf der Live-Karte: der Fernverkehr eines Tages in
   anderthalb Minuten.
+- **Aufzug-Meldungen nur vom eigenen Ein- und Ausstieg**: Bei Stuttgart – München stand
+  unter „Wichtig für deine Reise“ ein Aufzug in Hagen, weil der ICE vorher dort
+  hielt. Die DB schreibt den Ort nur in den Text, deshalb wird er jetzt dort
+  gelesen. Störungen weiter vorn bleiben stehen, sie machen den Zug auch hier
+  spät. Ein Aufzug gilt außerdem nicht mehr als Verspätungsgrund.
 - **Datum tippen nur mit Ziffern**: erst Tag, dann Monat, dann Jahr, die Punkte
   kommen von selbst. Buchstaben und Tage oder Monate, die es nicht gibt, nimmt
   das Feld nicht an. Auch die Uhrzeit nimmt keine Buchstaben mehr.
