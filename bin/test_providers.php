@@ -2132,7 +2132,7 @@ pruefe('GTFS-RT Deutschland: Zug der Karte -> Fahrten (genau, nur Start, nichts)
      GermanyGtfsRt::candidates($deF, '2|#ZB#S 7#FT#1532#TO#8089184#TT#1642#', 'S7')[0], GermanyGtfsRt::norm('RE 1')],
     [true, ['re9'], [], 'RE1']);
 // Auf dem Server liegt der Fahrplan als Datei. Als Ganzes entpackt belegte er
-// 64 MB, die weit herausgezoomte Karte bekam dafür Fehler 500.
+// 64 MB, mit dem Stream über 100.
 $deRoh = json_encode(['built' => 1, 'k' => $deK + ['A/B"C|0800|0900' => [['x1', 0, 3]]]], JSON_UNESCAPED_UNICODE);
 $deP = GermanyGtfsRt::pick($deRoh, ['S7|1531' => true, 'A/B"C|0800' => true, 'S7|9999' => true]);
 pruefe('GTFS-RT Deutschland: nur die gesuchten Züge aus der Datei, alle Kennungen',
