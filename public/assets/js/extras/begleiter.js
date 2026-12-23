@@ -24,8 +24,8 @@ import { fahrweg, kursBei } from '../live/glide.js';
 import { naechsterSchritt, spanne } from './assistent.js';
 import { PFEIL, fensterSvg, schildOrt, schrittSvg, zugSvg } from './bilder.js';
 import {
-  ausschnitt, begegnungen, duenner, felder, gegenzugSeite, hoeheBei, kodiere, metresBetween, sehenswertes, soWeit, tempoLautPlan,
-  tunnelAuf, zeitBei,
+  ausschnitt, begegnungen, duenner, felder, gegenzugSeite, gleisHoehen, hoeheBei, kodiere, metresBetween, sehenswertes, soWeit, tempoLautPlan,
+  tunnelAuf, tunnelImProfil, zeitBei,
 } from './strecke.js';
 
 const SEITEN = [['jetzt', 'Jetzt'], ['fenster', 'Fenster'], ['tacho', 'Tacho'], ['gegen', 'Gegenzug']];
@@ -129,6 +129,41 @@ function lage(now = Date.now()) {
 /** Tunnel des Abschnitts auf der eigenen Linie, sobald sie geladen sind. */
 const tunnelVon = (l) => (l.d.strecke?.tunnels ? (l.d.tunnel ??= tunnelAuf(l.weg.mass, l.d.strecke.tunnels)) : []);
 
+/**
+ * Das Höhenprofil: das Gleis als Linie, gefahren in Rot. Im Tunnel ist sie
+ * gestrichelt, und der Berg steht darüber.
+ */
+function profilSvg({ mass }, s, gelaende, gleis, tunnel) {
+  const BREITE = 244;
+  const N = 120;
+  const L = mass.laenge;
+  const hoch = (x) => hoeheBei(gleis, L, x);
+  const tief = Math.min(...gleis);
+  const spann = Math.max(60, Math.max(...gleis) - tief);
+  const sicht = tunnelImProfil(tunnel, (L / BREITE) * 4);
+  const drueber = (x) => (sicht.some((t) => x > t.von && x < t.bis) ? Math.max(0, hoeheBei(gelaende, L, x) - hoch(x)) : 0);
+  const stellen = Array.from({ length: N + 1 }, (_, i) => (L * i) / N);
+  // Hohe Berge über tiefen Tunneln (Gotthard) werden gestaucht, sonst bliebe vom Gleis nur ein Strich am Boden.
+  const gipfel = Math.max(0, ...stellen.map((x) => hoch(x) + drueber(x) - tief - spann));
+  const oben = Math.min(gipfel, spann * 0.8);
+  const stauch = gipfel > oben ? oben / gipfel : 1;
+  const y = (m) => 68 - (m / (spann + oben)) * 60;
+  const punkt = (x, m) => `${((x / L) * BREITE).toFixed(1)} ${y(m).toFixed(1)}`;
+  const linie = (von, bis) => { const n = Math.max(2, Math.ceil(((bis - von) / L) * N));
+    return `M${Array.from({ length: n + 1 }, (_, i) => von + ((bis - von) * i) / n).map((x) => punkt(x, hoch(x) - tief)).join(' L')}`; };
+  const berg = sicht.map((t) => { const n = Math.max(4, Math.ceil(((t.bis - t.von) / L) * N));
+    const xs = Array.from({ length: n + 1 }, (_, i) => t.von + ((t.bis - t.von) * i) / n);
+    return `<path d="M${xs.map((x) => punkt(x, hoch(x) - tief + drueber(x) * stauch)).join(' L')} L${xs.reverse().map((x) => punkt(x, hoch(x) - tief)).join(' L')}Z" fill="var(--text-muted)" fill-opacity="0.45"/>`; }).join('');
+  // Offene Strecke und Tunnel im Wechsel, am Zug geteilt in gefahren und kommend.
+  const grenzen = [0, ...sicht.flatMap((t) => [t.von, t.bis]), L];
+  const teile = grenzen.slice(1).map((bis, i) => ({ von: grenzen[i], bis, drin: i % 2 === 1 })).filter((t) => t.bis > t.von);
+  const strich = (von, bis, drin, da) => (bis - von < 1 ? '' : `<path d="${linie(von, bis)}" fill="none" stroke="var(${da ? '--accent' : '--text-muted'})" stroke-width="${da ? 3 : 2}" stroke-linejoin="round"${drin ? ' stroke-dasharray="2.4 2.4"' : ' stroke-linecap="round"'}/>`);
+  const [px, py] = punkt(s, hoch(s) - tief).split(' ');
+  return { sicht: sicht.length, svg: `<svg viewBox="0 0 ${BREITE} 84" aria-hidden="true"><path d="${linie(0, L)} V84 H0Z" fill="var(--surface-raise)"/>${berg}`
+    + teile.map((t) => strich(Math.max(t.von, s), t.bis, t.drin, false) + strich(t.von, Math.min(t.bis, s), t.drin, true)).join('')
+    + `<circle cx="${px}" cy="${py}" r="6" fill="var(--accent)" stroke="#fff" stroke-width="2.4"/></svg>` };
+}
+
 function ladeStrecke(l) {
   const { d } = l;
   if (!(d.linie?.length > 1) || d.streckeLaedt || Date.now() < (d.streckeAb || 0)) return;
@@ -141,6 +176,7 @@ function ladeStrecke(l) {
   Promise.all(offen.map((k) => api.route(l180, k === 'heights' ? 'hoehen' : 'tunnel').then((r) => {
     if (d.linie !== linie || !r[k]) return;
     d.strecke = { ...d.strecke, [k]: r[k] };
+    d.gleis = null;
     if (k === 'tunnels') { d.tunnel = null; d.liste = null; }
     zeichne();
   }).catch(() => {}))).finally(() => {
@@ -521,25 +557,22 @@ function seiteTacho(now, l) {
   const tunnel = tunnelVon(l);
   const h = l.d.strecke?.heights;
   if (h?.length) {
+    const gleis = (l.d.gleis ??= gleisHoehen(h, mass.laenge, tunnel));
     const karte = el('div', 'begl__karte');
     const kopf = el('div', 'begl__zeile');
-    kopf.append(el('small', null, 'Höhe über dem Meer'), el('small', null, `jetzt ${Math.round(hoeheBei(h, mass.laenge, l.s, tunnel))} m`));
-    const N = 120;
-    const pkt = Array.from({ length: N + 1 }, (_, i) => hoeheBei(h, mass.laenge, (mass.laenge * i) / N, tunnel));
-    const [tief, hoch] = [Math.min(...pkt), Math.max(...pkt)];
-    const spann = Math.max(60, hoch - tief);
-    const xy = (s) => [(s / mass.laenge) * 244, 66 - ((hoeheBei(h, mass.laenge, s, tunnel) - tief) / spann) * 52];
-    const pfad = (von, bis) => { const n = Math.max(2, Math.ceil(((bis - von) / mass.laenge) * N));
-      return `M${Array.from({ length: n + 1 }, (_, i) => xy(von + ((bis - von) * i) / n).map((v) => v.toFixed(1)).join(' ')).join(' L')}`; };
-    const [px, py] = xy(l.s);
-    karte.append(kopf, bild('begl__hoehe', `<svg viewBox="0 0 244 84" aria-hidden="true"><path d="${pfad(0, mass.laenge)} V84 H0Z" fill="var(--surface-raise)"/>`
-      + `<path d="${pfad(0, mass.laenge)}" fill="none" stroke="var(--border-strong)" stroke-width="2"/>`
-      + (l.s > 100 ? `<path d="${pfad(0, l.s)}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>` : '')
-      + tunnel.map((t) => `<path d="${pfad(t.von, t.bis)}" stroke="var(--surface)" stroke-width="8" fill="none"/><path d="${pfad(t.von, t.bis)}" stroke="var(--text-dim)" stroke-width="2" stroke-dasharray="4 4" fill="none"/>`).join('')
-      + `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="var(--accent)" stroke="#fff" stroke-width="2.4"/></svg>`));
+    kopf.append(el('small', null, 'Höhe über dem Meer'), el('small', null, `jetzt ${Math.round(hoeheBei(gleis, mass.laenge, l.s))} m`));
+    const p = profilSvg(l.weg, l.s, h, gleis, tunnel);
+    karte.append(kopf, bild('begl__hoehe', p.svg));
     const enden = el('div', 'begl__zeile');
     enden.append(el('small', null, l.entry.leg.from?.name || ''), el('small', null, l.entry.leg.to?.name || ''));
     karte.append(enden);
+    if (tunnel.length) {
+      const km = tunnel.reduce((n, t) => n + t.bis - t.von, 0) / 1000;
+      karte.append(el('small', `begl__tunnel${p.sicht ? ' is-strich' : ''}`,
+        `${tunnel.length === 1 ? 'Ein Tunnel' : `${tunnel.length} Tunnel`}, ${tunnel.length === 1 ? '' : 'zusammen '}${km.toFixed(km < 10 ? 1 : 0).replace('.', ',')} km`));
+    } else if (!l.d.strecke.tunnels) {
+      karte.append(el('small', 'begl__tunnel', l.d.streckeLaedt ? 'Tunnel werden geladen …' : 'Tunnel sind gerade nicht abrufbar.'));
+    }
     out.push(karte);
   } else if (l.d.streckeLaedt) out.push(el('p', 'begl__hin', 'Höhenprofil wird geladen …'));
 
