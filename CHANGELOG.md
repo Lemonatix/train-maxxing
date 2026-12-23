@@ -2,6 +2,8 @@
 
 ## Nächste Version
 
+- **Am Computer** ist links und rechts wieder etwas Platz, auch auf einem
+  Laptop.
 - **Eigene Adresse**: train-maxxing.de. Die alte Adresse bleibt für die App
   bis 1.7.3 erreichbar.
 - **Wagen-Tipp**: Am Streckenverlauf und im Begleiter steht, welcher Wagen
