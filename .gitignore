@@ -23,5 +23,8 @@ public/api/data/delfi/
 # Britische Tarife: erzeugt von bin/import_gb_fares.php, groß, wird direkt hochgeladen
 public/api/data/gb_fares/
 
+# Impressum mit Anschrift: Vorlage in deploy/impressum-vorlage.html, nur auf den Server
+public/impressum.html
+
 # Passwortdatei für den Testzugang (deploy/v2-test) - nie ins Repository
 .htpasswd
