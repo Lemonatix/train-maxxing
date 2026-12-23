@@ -16,10 +16,11 @@ import { missChance, transferWalkMin } from '../prefetch.js';
 import { gleisWort } from '../render/platform.js';
 import { hatReihung } from '../render/sequence.js';
 import { el } from '../render/util.js';
-import { loadSequence } from '../app/fallback.js';
+import { renderTransferPlan } from '../render/transfers.js';
+import { loadPlatforms, loadSequence } from '../app/fallback.js';
 import { live } from '../app/state.js';
 import { LiveTracker } from '../live.js';
-import { fahrweg } from '../live/glide.js';
+import { fahrweg, kursBei } from '../live/glide.js';
 import { naechsterSchritt, spanne } from './assistent.js';
 import { PFEIL, fensterSvg, schrittSvg, zugSvg } from './bilder.js';
 import {
@@ -187,6 +188,9 @@ function seiteJetzt(now) {
 
   const entry = live.legs[s.index];
   if (s.art === 'gleis') {
+    // Angekommen: ab hier zählt der Weg im Bahnhof.
+    const umstieg = umstiegKarte(s.index);
+    if (umstieg) out.push(umstieg);
     const plan = wagenKarte(entry);
     if (plan) out.push(plan);
     const felder2 = [wert('Abfahrt in', spanne(Math.max(0, s.bis - now)))];
@@ -216,6 +220,32 @@ function seiteJetzt(now) {
     out.push(el('h4', null, 'Danach'), ul);
   }
   return out;
+}
+
+/** Der Lageplan je Umstieg, damit Zoom und Ebene beim Zeichnen bleiben. */
+let umstiegPlan = null;
+/** Schon vor der Ankunft geholt: im Bahnhof ist das Netz oft schlecht. */
+let planGeholt = '';
+
+function planFuer(i) {
+  const [a, b] = [live.legs[i - 1]?.leg, live.legs[i]?.leg];
+  if (!a || !b) return null;
+  const key = [i, b.from?.id, a.to?.platformReal || a.to?.platform, b.from?.platformReal || b.from?.platform].join('|');
+  // Eine Kopie: aufgeklappt sein soll er hier, nicht auch im Reisen-Tab.
+  const baue = () => { const leg = { ...b, _xferOpen: true }; return renderTransferPlan({ legs: [a, leg] }, leg, { loadPlatforms }); };
+  return { key, baue };
+}
+
+/** Dieselbe Umstiegskarte wie im Streckenverlauf (render/transfers.js). */
+function umstiegKarte(i) {
+  const p = planFuer(i);
+  if (!p) return null;
+  const da = umstiegPlan;
+  // Kam die Antwort, während eine andere Seite offen war, fehlt die Karte:
+  // sie baut sich nur, wenn sie zu sehen ist.
+  const leer = da?.box && !da.box.isConnected && da.box.querySelector('.xfer__map') && !da.box.querySelector('.map__viewport');
+  if (da?.key !== p.key || da.reise !== live.journey || leer) umstiegPlan = { key: p.key, reise: live.journey, box: p.baue() };
+  return umstiegPlan.box;
 }
 
 /** Wo der eigene Wagen hält - oder, ohne Wagennummer, der ganze Zug. */
@@ -258,6 +288,14 @@ function radarKarte(now) {
   if (!(now > an - RADAR_AB_MS && now < ab)) return null;
   const ort = [b.leg.from?.lat, b.leg.from?.lon];
   if (!ort.every(Number.isFinite)) return null;
+  const p = planFuer(i + 1);
+  if (now < an && p && planGeholt !== p.key) { planGeholt = p.key; p.baue(); }
+  // Nach der Ankunft zeigt der Lageplan den Weg, das Radar hat ausgedient.
+  if (now >= an) {
+    const box = el('div', 'begl__radar');
+    box.append(...umstiegZeiten(a, b, an, ab, now));
+    return box;
+  }
 
   const ich = ein ? live.glidePosition() : { lat: ort[0], lon: ort[1] };
   const zug = anschlussZug(b, now);
@@ -271,21 +309,54 @@ function radarKarte(now) {
   };
   const pfeil = (p, kurs, farbe) => {
     const [x, y] = px(p);
-    return `<path d="${PFEIL}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${Math.round(kurs || 0)})" fill="${farbe}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>`;
+    return `<path d="${PFEIL}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${Math.round(kurs || 0)}) scale(.85)" fill="${farbe}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>`;
   };
+  // Die Richtung über gut sechs Bildpunkte: über ein paar hundert Meter
+  // gemessen drehte jede Zacke der Linie den Pfeil, auch ganz herum.
+  const strecke = Math.max(400, (weit / 104) * 6);
   const peil = (p, q) => (Math.atan2((q[1] - p[1]) * kx, q[0] - p[0]) * 180) / Math.PI;
   let svg = '<svg viewBox="0 0 276 244" aria-hidden="true">';
   for (const r of [34, 68, 104]) svg += `<circle cx="138" cy="122" r="${r}" fill="none" stroke="var(--text)" stroke-opacity=".1"/>`;
   svg += linie(b.leg.geometry, 'var(--text-muted)', 'stroke-opacity=".6"') + linie(zug?.linie, 'var(--purple)') + linie(a.leg.geometry, 'var(--accent)');
   svg += '<circle cx="138" cy="122" r="7" fill="var(--surface)" stroke="var(--text)" stroke-width="3"/>';
-  if (zug?.ort && metresBetween(zug.ort, ort) > weit * 0.06) svg += pfeil(zug.ort, peil(zug.ort, zug.ziel || ort), 'var(--purple)');
-  if (ein && ich) svg += pfeil([ich.lat, ich.lon], typeof ich.kurs === 'function' ? ich.kurs(400) : peil([ich.lat, ich.lon], ort), 'var(--accent)');
+  if (zug?.ort && metresBetween(zug.ort, ort) > weit * 0.06) svg += pfeil(zug.ort, zug.kurs(strecke) ?? peil(zug.ort, ort), 'var(--purple)');
+  if (ein && ich) svg += pfeil([ich.lat, ich.lon], typeof ich.kurs === 'function' ? ich.kurs(strecke) : peil([ich.lat, ich.lon], ort), 'var(--accent)');
+  svg += ortsname(b.leg.from?.name || '', [a.leg.geometry, zug?.linie, b.leg.geometry].map((l) => (l || []).map(px)), [ein && ich && [ich.lat, ich.lon], zug?.ort].filter(Boolean).map(px));
   const box = el('div', 'begl__radar');
   const karte = bild('begl__karte begl__karte--bild', `${svg}</svg>`);
   const namen = el('p', 'begl__legende');
   namen.append(el('span', 'is-ich', `du, ${trainLabel(a.leg)}`), el('span', 'is-er', `Anschluss, ${trainLabel(b.leg)}${zug?.text ? ` ${zug.text}` : ''}`));
   karte.append(namen);
+  box.append(el('h4', null, `Umstieg in ${b.leg.from?.name || ''}`), karte, ...umstiegZeiten(a, b, an, ab, now));
+  return box;
+}
 
+/**
+ * Der Name am Umsteigebahnhof, auf der Seite, auf der am wenigsten Linie
+ * und kein Zug liegt.
+ */
+export function ortsname(name, linien, zuege) {
+  if (!name) return '';
+  const breit = name.length * 7.6;
+  const punkte = [];
+  for (const l of linien) for (let i = 1; i < l.length; i++) {
+    const [p, q] = [l[i - 1], l[i]];
+    const n = Math.min(200, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 4));
+    for (let k = 0; k <= n; k++) punkte.push([p[0] + ((q[0] - p[0]) * k) / (n || 1), p[1] + ((q[1] - p[1]) * k) / (n || 1)]);
+  }
+  let best = [Infinity, null];
+  for (const [x, y, anker] of [[151, 127, 'start'], [125, 127, 'end'], [150, 108, 'start'], [150, 146, 'start'], [126, 108, 'end'], [126, 146, 'end']]) {
+    const [x0, x1] = anker === 'start' ? [x, x + breit] : [x - breit, x];
+    const drin = ([a, b], r) => a > x0 - r && a < x1 + r && b > y - 13 - r && b < y + 4 + r;
+    const stoert = punkte.filter((p) => drin(p, 2)).length + zuege.filter((p) => drin(p, 11)).length * 100;
+    if (stoert < best[0]) best = [stoert, [x, y, anker]];
+  }
+  const [x, y, anker] = best[1];
+  return `<text x="${x}" y="${y}" text-anchor="${anker}" class="begl__ort">${name.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</text>`;
+}
+
+/** An, ab und wie viel Luft dazwischen ist. */
+function umstiegZeiten(a, b, an, ab, now) {
   const luft = Math.floor((ab - Math.max(an, now)) / 60_000);
   const weg = transferWalkMin(b.leg);
   const ton = luft < 0 ? 'schlecht' : luft < weg ? 'schlecht' : luft < weg + 3 ? 'knapp' : 'gut';
@@ -298,9 +369,7 @@ function radarKarte(now) {
   zeiten.append(oben, puffer);
   const echt = LiveTracker.legTime(a, 'arrival')?.live && LiveTracker.legTime(b, 'departure')?.live;
   const satz = { gut: 'Das klappt.', knapp: 'Das wird knapp.', schlecht: luft < 0 ? 'Der Anschluss ist so nicht zu schaffen.' : 'Sehr eng, beeil dich.' }[ton];
-  box.append(el('h4', null, `Umstieg in ${b.leg.from?.name || ''}`), karte, zeiten,
-    el('p', `begl__satz is-${ton}`, `${satz}${echt ? '' : ' Gerechnet mit dem Fahrplan, Echtzeit fehlt.'}`));
-  return box;
+  return [zeiten, el('p', `begl__satz is-${ton}`, `${satz}${echt ? '' : ' Gerechnet mit dem Fahrplan, Echtzeit fehlt.'}`)];
 }
 
 /** Der Anschlusszug vor seiner Ankunft am Umstieg, aus seinem Zuglauf gerechnet. */
@@ -333,7 +402,7 @@ function anschlussZug(b, now) {
     const f = bei[j] > bei[j - 1] ? Math.max(0, Math.min(1, (x - bei[j - 1]) / (bei[j] - bei[j - 1]))) : 0;
     return [line[j - 1][0] + (line[j][0] - line[j - 1][0]) * f, line[j - 1][1] + (line[j][1] - line[j - 1][1]) * f]; };
   const rest = weg.mass.laenge - s;
-  return { linie: weg.mass.line, ort: wo(s), ziel: wo(Math.min(weg.mass.laenge, s + 400)),
+  return { linie: weg.mass.line, ort: wo(s), kurs: (m) => kursBei(weg.mass, s, m),
     text: rest < 200 ? 'steht schon da' : `noch ${Math.max(1, Math.round(rest / 1000))} km weg` };
 }
 
@@ -557,7 +626,7 @@ function zeichne() {
   teile.forEach((neu, i) => {
     const alt = inhalt.children[i];
     if (!alt) inhalt.append(neu);
-    else if (alt.outerHTML !== neu.outerHTML) alt.replaceWith(neu);
+    else if (alt !== neu && alt.outerHTML !== neu.outerHTML) alt.replaceWith(neu);
   });
   while (inhalt.children.length > teile.length) inhalt.lastElementChild.remove();
   gpsKnopf.hidden = !['tacho', 'gegen'].includes(seite) || live.gps;
