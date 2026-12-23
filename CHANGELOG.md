@@ -2,6 +2,16 @@
 
 ## Nächste Version
 
+## 2.0 (Dezember 2026)
+
+Neues Aussehen, neue Adresse und der Reisebegleiter. Im Browser gilt alles
+sofort auf train-maxxing.de, in der App erst mit diesem Update: Bis 1.7.3
+bringt sie ihre eigene Oberfläche mit und fragt die alte Adresse. Ab 2.0 kann
+sie neue Oberflächen selbst nachladen, ohne neue APK.
+
+- **Neues Aussehen**: dunkel als Standard, Rot als Hauptfarbe, eigenes
+  Symbol. Die Reiter liegen am Handy unten, am Computer steht die Karte neben
+  den Verbindungen. Hell gibt es weiterhin über das Symbol oben.
 - **Eigene Adresse**: train-maxxing.de. Die alte Adresse bleibt für die App
   bis 1.7.3 erreichbar.
 - **Wagen-Tipp**: Am Streckenverlauf und im Begleiter steht, welcher Wagen
