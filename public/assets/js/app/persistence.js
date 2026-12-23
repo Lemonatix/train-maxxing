@@ -7,6 +7,7 @@
 import { api } from '../api.js';
 import { TRAIN_MODELS } from '../data/trains.js';
 import { $, OUTBOUND_KEY, STORAGE_KEY, TRACK_KEY, live, state } from './state.js';
+import { logbuch } from '../extras/logbuch.js';
 import { rerankSoon } from './search.js';
 import { currentTab, showTab } from './tabs.js';
 
@@ -223,6 +224,8 @@ export function restoreTracked() {
   // mit, siehe refresh() in live.js.
   const arrived = Math.max(Date.parse(journey.arrival || '') || 0, Date.parse(journey.arrivalReal || '') || 0);
   if (arrived > 0 && Date.now() > arrived + 15 * 60_000) {
+    // Verfolgt und inzwischen angekommen: für den Rückblick festhalten.
+    logbuch.note(journey);
     saveTracked(null);
     return;
   }
