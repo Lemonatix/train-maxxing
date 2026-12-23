@@ -1932,5 +1932,36 @@ console.log('\nLogbuch, Rückblick, Abholen, Simulator, Reichweite, Zeitraffer')
 }
 
 // ---------------------------------------------------------------------
+console.log('\nMeldungen - nur was den eigenen Abschnitt betrifft');
+{
+  const { betrifftAbschnitt, istGrund } = await import('../public/assets/js/live/util.js');
+  const { tripAlerts } = await import('../public/assets/js/live/alerts.js');
+  const lauf = ['Hamburg-Harburg', 'Hamburg Hbf', 'Uelzen', 'Hagen Hbf', 'Frankfurt(Main)Hbf', 'Stuttgart Hbf', 'München-Pasing', 'München Hbf Gl.5-10', 'München Ost', 'Innsbruck Hbf']
+    .map((name, i) => ({ name, id: String(i) }));
+  const da = (text, von = 5, bis = 7) => betrifftAbschnitt({ text, from: null, to: null }, lauf, von, bis);
+  const hagen = 'Hagen Hbf: Der Aufzug in Hagen Hbf zu den Gleisen 7-10 wird bis vsl. Mitte Februar modernisiert.';
+  pruefe('Aufzug an fremden Halten: weg', [hagen,
+    'Aufzug in Uelzen Gl. 102 / 103 aufgrund von Umbauarbeiten vsl. bis Ende März 2027 außer Betrieb.',
+    'Technische Störung des Personenlift in Innsbruck Hbf - Bahnsteig 4/5',
+    'Uelzen: Sehr geehrte Reisende, bitte achten Sie beim Aussteigen auf den Abstand zwischen Zug und Bahnsteig.',
+    'München Ost: Aufzug außer Betrieb.'].map((t) => da(t)), [false, false, false, false, false]);
+  pruefe('Aufzug am eigenen Halt oder ohne bekannten Ort: bleibt', ['Stuttgart Hbf: Aufzug außer Betrieb.',
+    'München Hauptbahnhof: Rolltreppe defekt.', 'Aufzug in München außer Betrieb', 'Aufzug in Köln Hbf defekt', 'Hublift im Zug defekt'].map((t) => da(t)),
+    [true, true, true, true, true]);
+  pruefe('Störung an einem früheren Halt bleibt stehen', ['Polizeieinsatz in Hagen Hbf', 'Notarzteinsatz am Bahnsteig in Uelzen'].map((t) => da(t)), [true, true]);
+  pruefe('Aufzug unterwegs: man bleibt sitzen, die Tafel zeigt ihn', [false, true].map((alle) =>
+    betrifftAbschnitt('Aufzug in Uelzen außer Betrieb', lauf, 1, 4, alle)), [false, true]);
+  pruefe('Namen: Harburg ist nicht Hamburg, Klammern sind egal',
+    [da('Hamburg-Harburg: Aufzug defekt', 1, 4), da('Aufzug in Frankfurt (Main) Hbf defekt', 1, 4), da('Hamburg Hbf: Aufzug defekt', 1, 4)], [false, true, true]);
+  pruefe('Geltungsbereich und unbekannter Abschnitt', [betrifftAbschnitt({ text: 'x', from: 0, to: 2 }, lauf, 5, 7), betrifftAbschnitt({ text: 'x', from: 4, to: 6 }, lauf, 5, 7), da(hagen, -1, -1)], [false, true, true]);
+  pruefe('Aufzug ist kein Verspätungsgrund', ['Aufzug in Uelzen aufgrund von Umbauarbeiten außer Betrieb', 'Bauarbeiten'].map(istGrund), [false, true]);
+  const spaeter = new Date(Date.now() + 7_200_000).toISOString();
+  const abschnitt = { mode: 'train', category: 'ICE', line: '1077', name: 'ICE 1077', jid: 'x', from: { id: '5', name: 'Stuttgart Hbf' }, to: { id: '7', name: 'München Hbf' }, departure: spaeter, arrival: spaeter };
+  pruefe('Wichtig für deine Reise: ohne den Aufzug in Hagen',
+    tripAlerts({ legs: [abschnitt] }, [{ stops: lauf, messages: [{ text: 'Vorfahrt eines anderen Zuges', from: null, to: null }, { text: hagen, from: null, to: null }] }]).map((h) => h.text),
+    ['ICE 1077: Vorfahrt eines anderen Zuges']);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
