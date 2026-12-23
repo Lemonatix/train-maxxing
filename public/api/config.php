@@ -206,6 +206,15 @@ $config = [
             'user_agent' => 'train-maxxing (+https://github.com/)',
         ],
 
+        // --- Autofahrt zum Bahnhof (OSRM, Profil Auto), für den Abholmodus. ---
+        //
+        // Derselbe Betreiber wie bei den Fußwegen. Kennt keine Verkehrslage.
+        'car' => [
+            'enabled'    => true,
+            'endpoint'   => 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+            'user_agent' => 'train-maxxing (+https://github.com/)',
+        ],
+
         // --- strecken.info (DB InfraGO): große Baustellen in Deutschland. ---
         //
         // Das Verzeichnis hinter strecken.info. Liefert Totalsperrungen im
