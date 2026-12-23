@@ -180,7 +180,8 @@ function sidePanel(seite, entry, card, { gross = false } = {}) {
   const zeit = (plan, real) => {
     const s = el('span', 'side-map__time');
     if (real && formatTime(real) !== formatTime(plan)) {
-      s.append(el('s', null, formatTime(plan)), el('b', 'is-late', formatTime(real)));
+      // Wie in der Verbindung: oben, was gilt, darunter klein der Fahrplan.
+      s.append(el('b', Date.parse(real) < Date.parse(plan) ? 'is-early' : 'is-late', formatTime(real)), el('s', null, formatTime(plan)));
     } else s.append(el('b', null, formatTime(plan)));
     return s;
   };
