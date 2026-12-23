@@ -89,7 +89,7 @@ function handleSehenswert(Http $http, array $config, Cache $cache): void
     $orte  = [];
     $fehlt = [];
     foreach ($felder as $f => $_) {
-        $da = $cache->get('sehenswert4:' . $f, 60 * 86400);
+        $da = $cache->get('sehenswert6:' . $f, 60 * 86400);
         if ($da === null) {
             $fehlt[] = $f;
         } else {
@@ -110,7 +110,7 @@ function handleSehenswert(Http $http, array $config, Cache $cache): void
                 continue;
             }
             $da = Extras::parseSights($res['json']);
-            $cache->set('sehenswert4:' . $f, $da);
+            $cache->set('sehenswert6:' . $f, $da);
             $orte[] = $da;
         }
     }
