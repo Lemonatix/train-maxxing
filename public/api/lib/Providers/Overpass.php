@@ -137,6 +137,12 @@ final class Overpass
         return null;
     }
 
+    /** Eine fertige Abfrage, für andere Zwecke als den Umstiegsplan (Tunnel, siehe Extras.php). */
+    public function query(string $query): ?array
+    {
+        return $this->ask($query);
+    }
+
     /**
      * Die Instanzen in der Reihenfolge, in der es sich lohnt: die zuletzt
      * erfolgreiche zuerst, dann die übrigen wie konfiguriert, die gerade
