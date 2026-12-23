@@ -82,6 +82,11 @@ Ab jetzt fragt der Browser nach Benutzername und Passwort.
 
 ## 6. Cronjob einrichten
 
+**Seit dem 23.12.2026 zeigt `https://train-maxxing.de/` auf denselben Ordner.**
+Ruft der Cronjob eine Adresse auf, gehört dort jetzt `https://train-maxxing.de/api/…`
+hinein, bevor die Subdomain `v2.` gelöscht wird. Ein Cronjob mit Dateipfad
+(`php …/push_worker.php`) bleibt, wie er ist.
+
 Einmal pro Minute. Er verschickt die Mitteilungen bei gesperrtem Bildschirm,
 misst die Verspätung von gestern und heute (das DB-Archiv hinkt einen Tag
 nach) und lernt die Baureihen. Ohne ihn fehlen genau diese drei Dinge.
@@ -111,6 +116,12 @@ Hauptseite. Mehrfach aufrufen schadet nicht: Vorhandene Messwerte bleiben, es
 kommen nur fehlende Tage dazu.
 
 ## 8. Wenn v2 später die Hauptseite wird
+
+**Erledigt über die eigene Domain** (23.12.2026): `train-maxxing.de` zeigt auf
+`/train-maxxing-v2/public/`, umgezogen werden muss nichts. Der alte Ordner
+`/train-maxxing/` und sein Cronjob bleiben, solange jemand die App bis 1.7.3
+nutzt: Sie holt ihre Daten dort. Der Rest dieses Abschnitts gilt nur, falls
+der Ordner doch einmal getauscht wird.
 
 Die alte Seite vorher als Ganzes umbenennen, nicht löschen. In den neuen
 Hauptordner gehören aus der alten: `public/api/config.local.php`,
