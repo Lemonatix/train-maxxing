@@ -553,7 +553,9 @@ function recordRunDelay(array $config, array $t): void
         $grund = null;
         foreach ((array) ($t['messages'] ?? []) as $m) {
             $text = trim((string) (is_array($m) ? ($m['text'] ?? '') : $m));
-            if ($text !== '' && preg_match('/verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|defekt|technisch|ausfall eines|zugfolge|warten auf/iu', $text)) {
+            // Ein Aufzug ist kein Grund, auch nicht "aufgrund von Umbauarbeiten".
+            if ($text !== '' && !preg_match('/aufzug|aufzüge|fahrstuhl|personenlift|\blifte?s?\b|rolltreppe|fahrtreppe/iu', $text)
+                && preg_match('/verspät|störung|reparatur|bauarbeit|personal|bereitstellung|polizei|notarzt|unwetter|signal|weiche|stellwerk|vorausfahrend|verzögerung|defekt|technisch|ausfall eines|zugfolge|warten auf/iu', $text)) {
                 $grund = $text;
                 break;
             }
