@@ -1828,8 +1828,15 @@ console.log('\nBegleiter - Rechnen entlang der Strecke');
     { name: 'Kurzes Stück', a: [48.8, 9], b: [48.8005, 9], len: 56 },
   ]);
   pruefe('Tunnelstücke werden eins, Fremdes fällt weg', tunnel.map((t) => [t.name, Math.round((t.bis - t.von) / 100)]), [['Langer Tunnel', 33]]);
-  pruefe('Höhe im Tunnel: von Portal zu Portal', st.hoeheBei([100, 100, 900, 100, 100], 4000, 2000, [{ von: 1000, bis: 3000 }]), 100);
-  pruefe('Höhe ohne Tunnel: das Gelände', st.hoeheBei([100, 100, 900, 100, 100], 4000, 2000), 900);
+  pruefe('kurze S-Bahn-Röhre neben dem Bahnhof fällt weg, der eigene Tunnel bleibt', st.tunnelAuf(weg.mass, [
+    { name: '', a: [48.9, 9.0008], b: [48.904, 9.0013], len: 445 },
+    { name: 'Eigener', a: [48.6, 9.0003], b: [48.604, 9.0002], len: 445 },
+  ]).map((t) => t.name), ['Eigener']);
+  pruefe('Höhe zwischen zwei Werten', st.hoeheBei([100, 200, 900], 4000, 1000), 150);
+  pruefe('Gleis im Tunnel: gerade von einer Seite zur anderen', st.gleisHoehen([100, 100, 100, 900, 800, 200, 200, 200], 7000, [{ von: 2500, bis: 4500 }]).map(Math.round), [100, 100, 108, 133, 167, 192, 200, 200]);
+  pruefe('Gleis: ein einzelner Ausreißer ist kein Berg', st.gleisHoehen([100, 100, 900, 100, 100], 40_000), [100, 100, 100, 100, 100]);
+  pruefe('Gleis: ohne Werte außerhalb bleibt das Gelände', st.gleisHoehen([100, 300, 100], 2000, [{ von: 0, bis: 2000 }]), [100, 300, 100]);
+  pruefe('Profil: kurze Tunnel fehlen, nahe werden eins', st.tunnelImProfil([{ von: 0, bis: 300 }, { von: 10_000, bis: 14_000 }, { von: 14_400, bis: 23_000 }], 3000), [{ von: 10_000, bis: 23_000 }]);
   pruefe('Felder von einem Grad', st.felder(weg.mass, 40_000, 60_000), ['48,9', '48,8']);
 
   const sek = (n) => min(n) / 1000;
