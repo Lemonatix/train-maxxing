@@ -112,6 +112,5 @@ export function fensterSvg(kind, seite, zeit = tageszeit()) {
     + `<path d="M0 124 Q40 106 84 116 T170 108 T276 118 V190 H0Z" fill="${hinten}" opacity=".45"/>`
     + `<g transform="translate(${x} 140)" fill="${hinten}">${UMRISS[kind] || ''}</g>`
     + `<path d="M0 142 Q70 130 140 139 T276 136 V190 H0Z" fill="${vorn}"/>`
-    + `<path d="M0 162 Q90 150 276 158 V190 H0Z" fill="#000" opacity=".22"/><path d="${felder.join(' ')}" stroke="#fff" stroke-opacity=".07" stroke-width="3"/>`
-    + `<path d="M34 0 L8 66" stroke="#fff" stroke-opacity=".13" stroke-width="9"/></svg>`;
+    + `<path d="M0 162 Q90 150 276 158 V190 H0Z" fill="#000" opacity=".22"/><path d="${felder.join(' ')}" stroke="#fff" stroke-opacity=".07" stroke-width="3"/></svg>`;
 }
