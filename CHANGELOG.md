@@ -2,13 +2,6 @@
 
 ## Nächste Version
 
-- **Datenschutz und Impressum** ganz unten auf jeder Ansicht, der Datenschutz
-  aufklappbar und direkt unter `#datenschutz`.
-- **Schrift vom eigenen Server** statt von Google.
-- **Keine Ortung über die IP-Adresse mehr**: Lieferte der Browser keinen
-  Standort, fragte die Karte einen fremden Dienst nach der ungefähren Stadt.
-  Jetzt steht dort, warum es nicht geht.
-
 ## 2.0 (Dezember 2026)
 
 Neues Aussehen, neue Adresse und der Reisebegleiter. Im Browser gilt alles
@@ -172,6 +165,12 @@ sie neue Oberflächen selbst nachladen, ohne neue APK.
 - Gemerkte Reisen zeigen dieselben Kilometer wie die Trefferliste statt einer
   Schätzung („ca. 270 km“ statt 331 km): die Länge der Züge wird beim Merken
   festgehalten, ältere Reisen bekommen sie einmal nachgeladen.
+- **Datenschutz und Impressum** ganz unten auf jeder Ansicht, der Datenschutz
+  aufklappbar und direkt unter `#datenschutz`.
+- **Schrift vom eigenen Server** statt von Google.
+- **Keine Ortung über die IP-Adresse mehr**: Lieferte der Browser keinen
+  Standort, fragte die Karte einen fremden Dienst nach der ungefähren Stadt.
+  Jetzt steht dort, warum es nicht geht.
 
 ## 1.7.3 (Dezember 2026)
 
