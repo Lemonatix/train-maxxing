@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v168';
+const VERSION = 'train-maxxing-v169';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -195,7 +195,10 @@ self.addEventListener('fetch', (event) => {
 async function networkFirst(req, cacheName, isApi) {
   const cache = await caches.open(cacheName);
   try {
-    const res = await fetch(req);
+    // Die Oberfläche immer beim Server nachfragen (304, wenn nichts neu ist):
+    // Schickt er kein Cache-Control mit, mischt der Browser sonst nach einem
+    // Update alte und neue Module, und die App startet gar nicht.
+    const res = await (isApi ? fetch(req) : fetch(req, { cache: 'no-cache' }));
     if (res.ok) {
       cache.put(req, res.clone()).then(() => (isApi ? trim(cache) : null)).catch(() => {});
     }
