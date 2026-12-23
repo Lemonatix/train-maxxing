@@ -14,6 +14,10 @@
   sich unter „Später angekommen?“ eintragen.
 - **Preisalarm** an gemerkten Reisen: Wunschpreis eintragen, und es kommt eine
   Benachrichtigung, sobald die DB diese Verbindung dafür anbietet.
+- **Stern an der verfolgten Fahrt**: Im Reisen-Tab lässt sie sich auch nach dem
+  Start der Verfolgung noch merken.
+- **Live-Karte weit herausgezoomt**: kein Serverfehler mehr. Der deutsche
+  Fahrplan belegte dabei zu viel Speicher.
 - **Verfolgte Fahrt auf allen Geräten**: Mit demselben Sync-Code läuft die
   Live-Verfolgung überall mit. Die zuletzt gestartete gilt, und Beenden wirkt
   auf allen Geräten. Offene Geräte gleichen jetzt jede Minute ab.
