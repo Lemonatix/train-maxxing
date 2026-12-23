@@ -65,7 +65,8 @@ export function lineMeters(pts) {
   return m;
 }
 
-function slim(journey) {
+/** Eine Verbindung auf das Nötige gekürzt, zum Speichern und Abgleichen. */
+export function slimJourney(journey) {
   const j = pick(journey, JOURNEY_KEYS);
   j.legs = (journey.legs || []).map((l) => {
     const leg = pick(l, LEG_KEYS);
@@ -234,7 +235,7 @@ export const trips = {
     list.push({
       key: k,
       savedAt: new Date().toISOString(),
-      journey: slim(journey),
+      journey: slimJourney(journey),
       // Was zur Suche gehörte - für "Neu suchen" und die Abo-Preise.
       from: ctx.from ? pick(ctx.from, LOC_KEYS) : null,
       to: ctx.to ? pick(ctx.to, LOC_KEYS) : null,
