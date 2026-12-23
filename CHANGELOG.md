@@ -2,6 +2,28 @@
 
 ## Nächste Version
 
+- **Reisebegleiter am Rand**: Ein kleiner Knopf in jedem Tab, solange eine
+  Fahrt verfolgt wird. Er sagt schon zugeklappt, was als Nächstes kommt, und
+  klappt seitlich auf:
+  - *Jetzt*: sitzen bleiben, aussteigen, zu Gleis 12, samt Ersatz bei
+    geplatztem Anschluss. Beim Umsteigen zeigt der Anschluss-Radar, wo der
+    nächste Zug gerade ist und wie viel Luft bleibt. Mit eingetragener
+    Wagennummer steht der Abschnitt dabei.
+  - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts.
+  - *Tacho*: Tempo aus dem GPS, Höhenprofil, Tunnel.
+  - *Gegenzug*: welcher Zug einem wann entgegenkommt.
+- **Abholmodus**: Beim Teilen „Holt mich ab“ wählen. Wer den Link öffnet, trägt
+  ein, von wo er kommt, und sieht, wann er losfahren muss. Die Zeit wandert
+  mit der Verspätung.
+- **Rückblick und Sammlung** im Reisen-Tab: Karte, Kilometer, Länder und
+  Verspätung eines Jahres, als Bild zum Teilen, dazu die gefahrenen
+  Baureihen. Läuft im Abgleich mit und bleibt, wenn Reisen verschwinden.
+- **„Was, wenn der Zug später kommt?“** an jedem Umstieg: Regler für die
+  Verspätung, mit nächster Verbindung und neuer Ankunft.
+- **„Wie weit komme ich?“** in der Suche, solange kein Ziel gewählt ist:
+  erreichbare Bahnhöfe in 1 bis 6 Stunden. Ein Tipp setzt das Ziel.
+- **Zeitraffer** auf der Live-Karte: der Fernverkehr eines Tages in
+  anderthalb Minuten.
 - **Datum tippen nur mit Ziffern**: erst Tag, dann Monat, dann Jahr, die Punkte
   kommen von selbst. Buchstaben und Tage oder Monate, die es nicht gibt, nimmt
   das Feld nicht an. Auch die Uhrzeit nimmt keine Buchstaben mehr.
