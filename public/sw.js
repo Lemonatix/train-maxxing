@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v162';
+const VERSION = 'train-maxxing-v163';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -58,7 +58,9 @@ const SHELL_FILES = [
   'assets/js/extras/begleiter.js',
   'assets/js/extras/bilder.js',
   'assets/js/extras/fenster.js',
+  'assets/js/extras/geldzurueck.js',
   'assets/js/extras/logbuch.js',
+  'assets/js/extras/preisalarm.js',
   'assets/js/extras/reichweite.js',
   'assets/js/extras/rueckblick.js',
   'assets/js/extras/simulator.js',
@@ -80,6 +82,7 @@ const SHELL_FILES = [
   'assets/js/live/notify.js',
   'assets/js/live/options.js',
   'assets/js/live/position.js',
+  'assets/js/live/pushAnmeldung.js',
   'assets/js/live/sources.js',
   'assets/js/live/util.js',
   'assets/js/live/view.js',
@@ -106,12 +109,14 @@ const SHELL_FILES = [
   'assets/js/render/trainInfo.js',
   'assets/js/render/transfers.js',
   'assets/js/render/util.js',
+  'assets/js/render/wagenTipp.js',
   'assets/js/render/walk.js',
   'assets/js/render/weather.js',
   'assets/js/scoring.js',
   'assets/js/trips.js',
   'assets/js/tracked.js',
   'assets/js/tripsView.js',
+  'assets/js/site.js',
   'assets/js/sync.js',
   'assets/js/syncView.js',
   'assets/js/qr.js',
