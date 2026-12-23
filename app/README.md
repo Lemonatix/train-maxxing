@@ -3,7 +3,8 @@
 Dieselbe Oberfläche wie die Website (`../public/`), als echte Android-App mit
 eigenem Symbol, Startbild und Vollbild ohne Browserleiste. HTML, CSS und JS
 stecken in der App; nur die Daten kommen von der Website
-(`https://mika-riesterer.de/train-maxxing/public/api/`). Gebaut mit
+(`https://train-maxxing.de/api/`, bis 1.7.3 die alte Adresse
+`https://mika-riesterer.de/train-maxxing/public/api/`). Gebaut mit
 [Capacitor](https://capacitorjs.com/) 8.
 
 Fürs iPhone gibt es keine App - dort bleibt die Web-App über „Teilen → Zum
