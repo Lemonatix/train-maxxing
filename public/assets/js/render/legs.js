@@ -14,6 +14,7 @@ import { exitSideBadge, platformPill } from './platform.js';
 import { renderWeather } from './weather.js';
 import { renderFallback, renderTransferPlan, renderTransferWarning, transferOk } from './transfers.js';
 import { modeOf } from './walk.js';
+import { renderWagenTipp } from './wagenTipp.js';
 import { appendLegTime, renderStops } from './stops.js';
 import { modelSource, renderTrainInfo } from './trainInfo.js';
 import { renderSimulator } from '../extras/simulator.js';
@@ -196,6 +197,10 @@ export function renderLegs(journey, entry, state, actions) {
       }
       row.append(box);
     }
+
+    // In welchem Wagen man beim Aussteigen an der Treppe steht.
+    const tipp = renderWagenTipp(journey, leg, state);
+    if (tipp) row.append(tipp);
 
     if (leg.dTicket) {
       row.append(el('div', 'leg__stops-count', leg.dTicket));
