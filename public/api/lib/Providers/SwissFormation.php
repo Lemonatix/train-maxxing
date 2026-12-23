@@ -25,9 +25,11 @@ final class SwissFormation
 
     /**
      * Eisenbahnunternehmen, der Reihe nach. Die Zugnummer allein reicht dem
-     * Dienst nicht; fast alles Fernverkehrsmäßige fährt die SBB.
+     * Dienst nicht; fast alles Fernverkehrsmäßige fährt die SBB. Die übrigen
+     * (nachgemessen am 23.12.2026: diese Kürzel nimmt der Dienst an) werden
+     * nur und dann gemeinsam gefragt, wenn die SBB den Zug nicht kennt.
      */
-    private const EVUS = ['SBBP', 'BLSP', 'SOB'];
+    private const EVUS = ['SBBP', 'BLSP', 'SOB', 'THURBO', 'RhB', 'ZB', 'TPF', 'MBC', 'TRN'];
 
     /**
      * Baureihen aus der Bauart-Klammer ("B7(501)"), und aus der Wagenart der
@@ -73,24 +75,40 @@ final class SwissFormation
     }
 
     /**
-     * Die vollständige Formation eines Zuges, oder null. Probiert die
-     * Unternehmen der Reihe nach.
+     * Die vollständige Formation eines Zuges, oder null.
+     *
+     * ZUGNUMMERN SIND NICHT EINDEUTIG: SBB und RhB vergeben dieselben. Ist
+     * $uic gegeben, zählt nur ein Zug, der dort hält.
      */
-    public function full(string $num, string $date): ?array
+    public function full(string $num, string $date, string $uic = ''): ?array
     {
-        foreach (self::EVUS as $evu) {
-            $res = $this->http->getJson($this->url($evu, $num, $date), $this->headers());
-            if ($res['ok'] && is_array($res['json']['formations'] ?? null)) {
-                return $res['json'];
+        $passt = static fn(array $res): bool => $res['ok'] && is_array($res['json']['formations'] ?? null)
+            && ($uic === '' || self::atStop($res['json'], $uic) !== null);
+        $erste = $this->url(self::EVUS[0], $num, $date);
+        $res = $this->http->getJson($erste, $this->headers());
+        if ($passt($res)) {
+            return $res['json'];
+        }
+        // "No realtime formation data found" ist kein Fehler des Dienstes,
+        // sondern die Antwort "kenne ich nicht" - check.php soll daraus
+        // keine Störung machen.
+        if ($res['status'] === 400) {
+            Health::retract($erste);
+        }
+        $urls = [];
+        foreach (array_slice(self::EVUS, 1) as $evu) {
+            $urls[$evu] = $this->url($evu, $num, $date);
+        }
+        $treffer = null;
+        foreach ($this->http->getJsonAll($urls, $this->headers()) as $evu => $res) {
+            if (!$res['ok'] && $res['status'] === 400) {
+                Health::retract($urls[$evu]);
             }
-            // "No realtime formation data found" ist kein Fehler des Dienstes,
-            // sondern die Antwort "kenne ich nicht" - check.php soll daraus
-            // keine Störung machen.
-            if ($res['status'] === 400) {
-                Health::retract($this->url($evu, $num, $date));
+            if ($treffer === null && $passt($res)) {
+                $treffer = $res['json'];
             }
         }
-        return null;
+        return $treffer;
     }
 
     /**
