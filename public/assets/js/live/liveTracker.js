@@ -96,7 +96,8 @@ export class LiveTracker {
       || (this.journey.id != null && this.journey.id === journey.id);
   }
 
-  start(journey) {
+  /** @param {{still?: boolean}} [opts] still: nicht zum Live-Fenster scrollen */
+  start(journey, { still = false } = {}) {
     if (this.isTracking(journey)) { this.stop(); return; }
 
     this.stopGps();
@@ -142,12 +143,16 @@ export class LiveTracker {
     // ERST NACH onChange(), und erst im nächsten Frame: onChange baut die
     // Trefferliste neu auf und ändert dabei die Seitenhöhe. Mitten in einer
     // laufenden Scrollanimation landet man sonst irgendwo.
-    requestAnimationFrame(() => {
+    if (!still) requestAnimationFrame(() => {
       this.panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
   }
 
-  stop() {
+  /**
+   * @param {{nurHier?: boolean}} [opts] nurHier: nur nach Fahrplan vorbei,
+   *   ohne frische Echtzeit - gilt nicht für die anderen Geräte (tracked.js)
+   */
+  stop({ nurHier = false } = {}) {
     this.stopTimer();
     this.stopGps();
     this.disablePush();
@@ -161,7 +166,7 @@ export class LiveTracker {
     this.panel.classList.remove('has-map');
     this.panel.replaceChildren();
     this.onChange?.();
-    this.onJourneyChange?.(null);
+    this.onJourneyChange?.(null, { nurHier });
   }
 
   startTimer() {
@@ -212,7 +217,7 @@ export class LiveTracker {
   async refresh() {
     if (!this.journey || this.loading) return;
     // Angekommen und ein paar Minuten vorbei: die Verfolgung hat sich erledigt.
-    if (this.isOver()) { this.stop(); return; }
+    if (this.isOver()) { this.stop({ nurHier: this.updatedAt == null }); return; }
     this.gefragtAm = Date.now();
     this.checkPushTakt();
 
