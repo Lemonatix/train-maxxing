@@ -8,6 +8,27 @@
    ist, wandern die Regeln nach style.css und die alten fallen weg.
    ========================================================================== */
 
+/* ---------- 0. Schrift ------------------------------------------------- */
+
+/* Inter vom eigenen Server statt von Google: Sonst erfährt Google die
+   IP-Adresse jedes Besuchers (LG München I, 3 O 17493/20). Eine Datei für alle
+   Schriftstärken, Lizenz in assets/fonts/LICENSE-Inter.txt. */
+@font-face {
+  font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('../fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('../fonts/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ---------- 1. Grundwerte ---------------------------------------------- */
 
 :root {
@@ -1331,3 +1352,24 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
    fährt auf derselben Länge, sonst schaut die rote Linie vorn heraus. */
 .live__ride-train { left: calc(4px + var(--ride) * (100% - 54px)); top: 0.5px; }
 .live__ride-ends > :last-child { text-align: right; }
+
+/* ---------- Datenschutz und Impressum, ganz unten ----------------------- */
+
+.rechtliches { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 1.4rem; margin-top: 0.4rem; }
+.rechtliches > details[open] { flex: 1 1 100%; }
+.rechtliches summary, .rechtliches__link {
+  display: inline-flex; align-items: center; min-height: 44px; cursor: pointer;
+  font-size: 0.82rem; font-weight: 600; color: var(--text-dim); text-decoration: none;
+}
+.rechtliches summary { list-style: none; gap: 0.5rem; }
+.rechtliches summary::-webkit-details-marker { display: none; }
+.rechtliches summary::after {
+  content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px); transition: transform var(--transition);
+}
+.rechtliches details[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.rechtliches summary:hover, .rechtliches__link:hover { color: var(--text); text-decoration: underline; }
+.rechtliches__text { max-width: 44rem; padding: 0.2rem 0 1rem; font-size: 0.84rem; line-height: 1.6; color: var(--text-dim); }
+.rechtliches__text h3 { margin: 1rem 0 0.2rem; font-size: 0.86rem; font-weight: 700; color: var(--text); }
+.rechtliches__text p { margin: 0 0 0.5rem; }
+.rechtliches__text a { color: var(--accent); }
