@@ -3732,6 +3732,7 @@ details.live__msg .live__msg-text {
   font-size: 0.66rem;
   color: var(--green);
 }
+.live__option-note.is-plan { color: var(--text-muted); }
 
 .leg__fallback--pending,
 .leg__fallback--none { color: var(--text-muted); font-style: italic; }
