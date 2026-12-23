@@ -1835,6 +1835,33 @@ mit der kleinsten Entfernungssumme zu beiden Enden, nicht der nächstgelegene
 Halt allein: zwischen zwei Halten kann der vor einem liegende näher sein als der
 hinter einem. Die Position verlässt den Browser nicht.
 
+### Begleiter, Rückblick, Reichweite, Zeitraffer
+
+Liegt in `public/assets/js/extras/` und `public/api/lib/Handlers/Extras.php`,
+alles ohne zusätzlichen Schlüssel.
+
+| Aktion | Quelle | wofür |
+|---|---|---|
+| `strecke` | Open-Meteo (Copernicus), OpenStreetMap über Overpass | Höhenprofil und Tunnel |
+| `sehenswert` | Wikidata, in Feldern von einem Grad, 60 Tage zwischengespeichert | was am Fenster vorbeizieht |
+| `begegnungen` | ÖBB HAFAS (JourneyGeoPos) | Gegenzüge |
+| `reichweite` | ÖBB HAFAS (LocGeoReach) | „Wie weit komme ich?“ |
+| `zeitraffer` | ÖBB HAFAS (JourneyGeoPos), eine Stunde je Aufruf | der Tag im Film |
+| `autofahrt` | OSRM (`providers.car` in `config.php`) | Abholmodus |
+
+Was man wissen muss:
+
+- **Ob man etwas wirklich sieht**, ist nur nach Entfernung und Höhe geschätzt.
+  Häuser, Bäume und Lärmschutzwände kennt die App nicht.
+- **Gegenzüge** kommen aus Fahrplan und gemeldeter Verspätung, auf etwa eine
+  halbe Minute genau. Güterzüge fehlen.
+- **Die Fahrzeit mit dem Auto** kennt keinen Stau; dafür sind 5 Minuten
+  Reserve eingerechnet. Der Startort bleibt im Browser gespeichert, seine
+  Lage geht für die Berechnung über den eigenen Server an OSRM.
+- **Der Rückblick** zählt verfolgte Fahrten nach der Ankunft und gemerkte
+  Reisen, sobald sie vorbei sind (`logbuch.js`). Früheres fehlt. Bei zwei
+  Reisen zur selben Zeit gilt die verfolgte.
+
 ### Ergebnisliste und Umstiege
 
 Angezeigt werden **sechs Verbindungen**; der Knopf darunter klappt erst die
