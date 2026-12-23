@@ -1054,6 +1054,11 @@ function handleSequence(Http $http, array $config, Cache $cache): void
         ok(['sequence' => swissFormation($sf, $cache, $num, $tag, $eva)]);
     }
 
+    // Niederlande und Belgien: nur der laufende Tag.
+    if (str_starts_with($eva, '84') || str_starts_with($eva, '88')) {
+        ok(['sequence' => beneluxSequence($http, $config, $cache, $eva, $num, $time)]);
+    }
+
     $wr = $config['providers']['wagenreihung'] ?? [];
     if (($wr['enabled'] ?? false) !== true || !str_starts_with($eva, '80')
         || !in_array($cat, ['ICE', 'IC', 'EC', 'ECE'], true)) {
@@ -1077,6 +1082,119 @@ function handleSequence(Http $http, array $config, Cache $cache): void
     }
     // `failed`: die DB war nicht erreichbar - etwas anderes als "gibt es nicht".
     ok(['sequence' => $seq] + ($cs->failed ? ['failed' => true] : []));
+}
+
+/**
+ * WAGEN-TIPP: in welchem Wagen man beim Aussteigen an der Treppe steht.
+ *
+ * eva, cat, num, time  Bahnhof, Zug und Planankunft am AUSSTIEG
+ * track                Ankunftsgleis laut Fahrplan
+ * to                   Abfahrtsgleis des Anschlusses (nur beim Umstieg)
+ * stepfree=1           Weg ohne Treppen
+ * klasse               1 oder 2
+ * prevEva, prevTime    der Halt davor, mit Abfahrt: am Endbahnhof gibt die DB
+ *                      keine Reihung heraus, dann gilt die von dort
+ * prev                 dessen Lage "Breite,Länge"
+ *
+ * Antwort: {tip: null | {exact, target, exits, platform, source}} - siehe
+ * WagenTipp::tip(). `reason` sagt, woran es lag.
+ */
+function handleWagenTipp(Http $http, array $config, Cache $cache): void
+{
+    $g = static fn(string $k): string => trim((string) ($_GET[$k] ?? ''));
+    $eva = $g('eva');
+    $cat = strtoupper($g('cat'));
+    $num = $g('num');
+    $time = $g('time');
+    if (!preg_match('/^\d{7}$/', $eva) || !preg_match('/^[A-Z]{1,5}$/', $cat) || !preg_match('/^\d{1,6}$/', $num) || strtotime($time) === false) {
+        fail('Parameter "eva", "cat", "num" und "time" sind erforderlich.', 400);
+    }
+    $klasse = $g('klasse') === '1' ? 1 : 2;
+    $nein = static fn(string $grund) => ok(['tip' => null, 'reason' => $grund]);
+    $dir = API_DIR . '/data';
+
+    // Niederlande: der Dienst nennt Treppen und Aufzüge gleich mit.
+    if (str_starts_with($eva, '84')) {
+        $seq = beneluxSequence($http, $config, $cache, $eva, $num, $time);
+        if ($seq === null || $seq['exits'] === []) {
+            $nein('keine Abgänge');
+        }
+        $steig = ['m' => $seq['length'], 'x' => $seq['exits']];
+        $tip = WagenTipp::tip($seq['vehicles'], $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], null, $klasse, $seq['front']);
+        ok(['tip' => $tip === null ? null : $tip + ['platform' => $seq['platform'], 'source' => 'ns']]);
+    }
+
+    $lese = static function (string $e, string $t) use ($http, $config, $cache, $cat, $num): ?array {
+        if (str_starts_with($e, '85')) {
+            $sf = new SwissFormation($http, $config['providers']['swiss'] ?? []);
+            $tag = (new DateTimeImmutable($t))->setTimezone(new DateTimeZone('Europe/Zurich'))->format('Y-m-d');
+            return $sf->isConfigured() && $tag === (new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich')))->format('Y-m-d')
+                ? swissFormation($sf, $cache, $num, $tag, $e) : null;
+        }
+        $wr = $config['providers']['wagenreihung'] ?? [];
+        return ($wr['enabled'] ?? false) === true && str_starts_with($e, '80') && in_array($cat, ['ICE', 'IC', 'EC', 'ECE'], true)
+            ? (new CoachSequence($http, $wr, $cache))->sequence($e, $num, $cat, $t) : null;
+    };
+
+    $seq = $lese($eva, $time);
+    $gleis = WagenTipp::track((string) ($seq['platform'] ?? '')) ?: WagenTipp::track($g('track'));
+    $steig = WagenTipp::platform($dir, $eva, $gleis);
+    if ($steig === null) {
+        $nein('Bahnsteig nicht erfasst');
+    }
+    $wagen = $seq['vehicles'] ?? [];
+    if ($wagen !== []) {
+        $meter = WagenTipp::meter($dir, $eva, $gleis, $steig, (float) $seq['length'], $seq['sectors'] ?? []);
+    } else {
+        // Endbahnhof (oder ein Halt, den die DB nicht kennt): der Halt davor.
+        $prevEva = $g('prevEva');
+        if (!preg_match('/^\d{7}$/', $prevEva) || strtotime($g('prevTime')) === false) {
+            $nein('keine Wagenreihung');
+        }
+        $vor = $lese($prevEva, $g('prevTime'));
+        $vorGleis = WagenTipp::track((string) ($vor['platform'] ?? ''));
+        $vorSteig = $vor === null ? null : WagenTipp::platform($dir, $prevEva, $vorGleis);
+        $vorMeter = $vorSteig === null ? null : WagenTipp::meter($dir, $prevEva, $vorGleis, $vorSteig, (float) $vor['length'], $vor['sectors'] ?? []);
+        $hin = $vorSteig === null ? null : WagenTipp::heading($vorSteig, $steig['a'], true);
+        $her = $vorSteig === null ? null : WagenTipp::heading($steig, $vorSteig['a'], false);
+        if ($vorMeter === null || $hin === null || $her === null) {
+            $nein('Fahrtrichtung am Halt davor unklar');
+        }
+        $t = WagenTipp::atTerminus($vor['vehicles'], $hin * $vorMeter['r'] > 0, $steig, $her > 0);
+        $wagen = $t['vehicles'];
+        $meter = ['r' => 1, 'v' => 0.0, 'exact' => $t['exact']];
+    }
+    if ($meter === null) {
+        $nein('Zählrichtung unbekannt');
+    }
+
+    // Beim Umstieg: der Fuß der Treppe auf dem gezeichneten Weg.
+    $ziel = null;
+    if ($g('to') !== '') {
+        $weg = stationWalk($eva, $gleis, WagenTipp::track($g('to')), false, false, $g('stepfree') === '1');
+        $fuss = $weg['points'][0] ?? null;
+        if ($fuss !== null) {
+            $ziel = WagenTipp::project($steig, (float) $fuss[0], (float) $fuss[1]);
+        }
+    }
+    $tip = WagenTipp::tip($wagen, $steig, $meter, $ziel, $klasse);
+    ok(['tip' => $tip === null ? null : $tip + ['platform' => $gleis, 'source' => $seq['source'] ?? 'db']]);
+}
+
+/** Wagenreihung in den Niederlanden (NS, Schlüssel nötig) und in Belgien (iRail). Nur heute. */
+function beneluxSequence(Http $http, array $config, Cache $cache, string $eva, string $num, string $time): ?array
+{
+    $zone = new DateTimeZone('Europe/Amsterdam');
+    if ((new DateTimeImmutable($time))->setTimezone($zone)->format('Y-m-d') !== (new DateTimeImmutable('now', $zone))->format('Y-m-d')) {
+        return null;
+    }
+    if (str_starts_with($eva, '84')) {
+        $ns = new NetherlandsNs($http, $config['providers']['ns'] ?? [], $cache);
+        return $ns->isConfigured() ? $ns->sequence($num, $eva) : null;
+    }
+    $be = new BelgiumIrail($http, $config['providers']['belgium'] ?? [], $cache);
+    $zahl = static fn(string $k): ?float => is_numeric($_GET[$k] ?? null) ? (float) $_GET[$k] : null;
+    return $be->isEnabled() ? $be->sequence($num, $zahl('lat'), $zahl('lon')) : null;
 }
 
 /**
@@ -1198,10 +1316,19 @@ function swissFormation(SwissFormation $sf, Cache $cache, string $num, string $t
 {
     $key = 'sf:' . $tag . ':' . $num;
     $full = $cache->get($key, 1800);
+    if ($full && ($seq = SwissFormation::atStop($full, $uic)) !== null) {
+        return $seq;
+    }
+    // Unter dieser Nummer fährt auch ein Zug einer anderen Bahn: der, der hier
+    // hält, bekommt einen eigenen Eintrag.
+    if ($full) {
+        $key .= ':' . $uic;
+        $full = $cache->get($key, 1800);
+    }
     // Ohne Ergebnis nur zwei Minuten merken: ein Aussetzer sah sonst eine
     // halbe Stunde lang aus wie "keine Wagenreihung".
     if (!$full && $cache->get('leer:' . $key, 120) === null) {
-        $full = $sf->full($num, $tag) ?? [];
+        $full = $sf->full($num, $tag, $uic) ?? [];
         $full === [] ? $cache->set('leer:' . $key, 1) : $cache->set($key, $full);
     }
     return !$full ? null : SwissFormation::atStop($full, $uic);
