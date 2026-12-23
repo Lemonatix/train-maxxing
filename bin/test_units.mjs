@@ -2025,6 +2025,12 @@ console.log('\nWagen-Tipp, Geld zurück, Preisalarm');
   pruefe('Kein Alarm: geschätzter Preis, kurz vor der Abfahrt', [alarmReise({ ...gemerkt, journey: { ...reise, price: { amount: 50, estimated: true } } }, frueh), alarmReise(gemerkt, jetzt)], [null, null]);
   pruefe('Vorschlag liegt unter dem Preis', [59.9, 17.9, 1].map(vorschlag), [52, 15, 1]);
 
+  const { wagenListe } = await import('../public/assets/js/extras/begleiter.js');
+  pruefe('Dein Wagen: nur Wagen des Zuges, ohne Lok und abgesperrte, nach Nummer', wagenListe({ vehicles: [
+    { n: '14', first: true }, { n: '10', second: true, dining: true }, { n: '9', first: true, second: true }, { n: '01', second: true }, { n: '99', loco: true }, { n: '3', second: true, closed: true }, { n: '', second: true, classUnknown: true }] })
+    .map((w) => w.text), ['1 · 2. Klasse', '9 · 1./2. Klasse', '10 · 2. Klasse · Bistro', '14 · 1. Klasse']);
+  pruefe('Dein Wagen: ohne Reihung keine Liste', wagenListe(null), []);
+
   // Eine Datei, die im Service Worker fehlt, fehlt offline - und reißt die ganze App mit.
   const { readFileSync, readdirSync } = await import('node:fs');
   const wurzel = new URL('../public/', import.meta.url);
