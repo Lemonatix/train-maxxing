@@ -2,6 +2,9 @@
 
 ## Nächste Version
 
+- **Eigene Adresse**: train-maxxing.de. Wer sie ohne https öffnet, landet
+  automatisch auf der sicheren Fassung. Die alte Adresse bleibt für die
+  App bis 1.7.3 erreichbar.
 - **Wagen-Tipp**: Am Streckenverlauf und im Begleiter steht, welcher Wagen
   beim Aussteigen an der Treppe hält. Beim Umsteigen ist es die Treppe zum
   nächsten Gleis, vor dem Einsteigen steht dabei, in welchem Abschnitt dieser
