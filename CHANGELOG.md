@@ -2,6 +2,13 @@
 
 ## Nächste Version
 
+- **Datenschutz und Impressum** ganz unten auf jeder Ansicht, der Datenschutz
+  aufklappbar und direkt unter `#datenschutz`.
+- **Schrift vom eigenen Server** statt von Google.
+- **Keine Ortung über die IP-Adresse mehr**: Lieferte der Browser keinen
+  Standort, fragte die Karte einen fremden Dienst nach der ungefähren Stadt.
+  Jetzt steht dort, warum es nicht geht.
+
 ## 2.0 (Dezember 2026)
 
 Neues Aussehen, neue Adresse und der Reisebegleiter. Im Browser gilt alles
