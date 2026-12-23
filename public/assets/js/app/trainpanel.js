@@ -573,7 +573,10 @@ function zeigeLage(panel, t) {
   head.insertBefore(badge, head.querySelector('.train-panel__close'));
 }
 
-/** Die Halte mit Ankunft und Abfahrt, gezeigt wie in der Verfolgung (renderStops). */
+/**
+ * Die Halte mit ihrer Ankunft, am Start mit der Abfahrt: wer sich nur einen
+ * Zug ansieht, will wissen, wann er wo ist. An UND ab steht in der Verfolgung.
+ */
 function halteListe(t) {
   const list = document.createElement('ol');
   list.className = 'train-panel__stops';
@@ -590,11 +593,10 @@ function halteListe(t) {
 
     const zeiten = document.createElement('span');
     zeiten.className = 'live__stop-times';
-    const zeilen = [
-      i > 0 ? stopTimeLine('an', s.arrival, s.arrivalReal) : null,
-      i < stops.length - 1 || stops.length === 1 ? stopTimeLine('ab', s.departure, s.departureReal) : null,
-    ].filter(Boolean);
-    if (zeilen.length) zeiten.append(...zeilen); else zeiten.textContent = '--:--';
+    // Fehlt die Ankunft (reiner Einstieg), bleibt die Abfahrt.
+    const zeile = (i > 0 ? stopTimeLine('an', s.arrival, s.arrivalReal) : null)
+      ?? stopTimeLine('ab', s.departure, s.departureReal);
+    if (zeile) zeiten.append(zeile); else zeiten.textContent = '--:--';
 
     const name = document.createElement('span');
     name.className = 'train-panel__name';
