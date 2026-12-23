@@ -9,7 +9,8 @@ import { api } from '../api.js';
 import { siteUrl } from '../site.js';
 import { trainLabel } from '../map.js';
 import { gleisWort } from '../render/platform.js';
-import { DELAY_STEP_MIN, b64uBytes, fmtTime, nativePermission, nativePush, nativeToken, writeNotifyPref } from './util.js';
+import { DELAY_STEP_MIN, fmtTime, nativePush, nativeToken, writeNotifyPref } from './util.js';
+import { pushAnmelden, pushErlaubnis } from './pushAnmeldung.js';
 import { LiveTracker } from './liveTracker.js';
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
@@ -90,35 +91,9 @@ ${url.href}`);
    */
   async enablePush(confirm = false) {
     if (!LiveTracker.canPush() || !this.journey) return false;
-    if (nativePush()) {
-      try {
-        const token = await nativeToken();
-        const res = await api.pushSubscribe({ subscription: { endpoint: 'fcm:' + token }, journey: this.journey, confirm, lead: notifyLead() });
-        this.push = { on: true, running: Boolean(res.running) };
-        return true;
-      } catch (err) {
-        console.warn('[push]', err);
-        this.push = { on: false, running: false };
-        return false;
-      }
-    }
     try {
-      const { key, running } = await api.pushKey();
-      const reg = await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise((_, nein) => setTimeout(() => nein(new Error('kein Service Worker')), 6000)),
-      ]);
-      let sub = await reg.pushManager.getSubscription();
-      // Mit einem anderen Serverschlüssel angemeldet (neu erzeugt): neu anmelden.
-      const alt = sub?.options?.applicationServerKey;
-      if (sub && alt && btoa(String.fromCharCode(...new Uint8Array(alt))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== key) {
-        await sub.unsubscribe();
-        sub = null;
-      }
-      if (!sub) {
-        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
-      }
-      const res = await api.pushSubscribe({ subscription: sub.toJSON(), journey: this.journey, confirm, lead: notifyLead() });
+      const { subscription, running } = await pushAnmelden();
+      const res = await api.pushSubscribe({ subscription, journey: this.journey, confirm, lead: notifyLead() });
       this.push = { on: true, running: Boolean(res.running ?? running) };
       return true;
     } catch (err) {
@@ -179,11 +154,7 @@ ${url.href}`);
       this.render();
       return;
     }
-    let perm = nativePush() ? await nativePermission() : Notification.permission;
-    if (perm === 'default') {
-      try { perm = await Notification.requestPermission(); } catch { perm = 'denied'; }
-    }
-    if (perm !== 'granted') {
+    if (await pushErlaubnis() !== 'granted') {
       this.error = 'Benachrichtigungen sind für diese Seite blockiert — freigeben lässt es sich in den Seiteneinstellungen des Browsers.';
       this.render();
       return;
