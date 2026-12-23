@@ -24,7 +24,8 @@
     oder fällt der Zug aus, stehen die Alternativen gleich darunter und
     lassen sich dort übernehmen. Beim Umsteigen zeigt der Anschluss-Radar, wo der
     nächste Zug gerade ist und wie viel Luft bleibt. Mit eingetragener
-    Wagennummer steht der Abschnitt dabei.
+    Wagennummer steht der Abschnitt dabei. Ist die Wagenreihung bekannt, wählt
+    man den Wagen aus der Liste, für jeden Zug der Reise einzeln.
     Nach der Ankunft erscheint dort die Umstiegskarte mit dem Weg zum Gleis.
   - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts,
     dazu die Brücken, über die man selbst fährt (Filstalbrücke). Der Name
