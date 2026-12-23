@@ -101,6 +101,16 @@ input[type="range"]:is(.reich__regler, .sim__regler)::-moz-range-progress { back
 .begl__abs span { flex: 1; text-align: center; font-size: 0.8rem; font-weight: 650; padding: 0.3rem 0; border-radius: 7px; background: var(--surface-raise); color: var(--text-muted); }
 .begl__abs .is-an { background: var(--accent); color: var(--accent-text); }
 
+/* Name am Bild, mit Strich und Punkt auf der Spitze. Weiß bei jeder Tageszeit. */
+.begl__schild { position: absolute; transform: translateX(-50%); margin-bottom: var(--stiel); --stiel: 26px; width: max-content; max-width: 64%; padding: 0.35rem 0.8rem; border-radius: 16px; background: #fff; color: #14181f; font-size: 0.88rem; font-weight: 700; line-height: 1.2; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.begl__schild::before { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: var(--stiel); margin-left: -1px; background: #fff; }
+.begl__schild::after { content: ""; position: absolute; left: 50%; top: calc(100% + var(--stiel) - 4px); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; }
+@media (max-width: 420px) { .begl__schild { --stiel: 13px; } }
+
+.begl .live__option { padding: 0.7rem 0.85rem; border-radius: 16px; font-size: 0.88rem; }
+.begl .live__option-note { font-size: 0.78rem; }
+.begl .live__option-times { font-size: 1rem; font-weight: 650; }
+
 .begl__radar { display: grid; gap: 0.7rem; }
 .begl .xfer { margin: 0; border-radius: 18px; }
 [data-theme="dark"] .begl .xfer { background: #1a1e26; }
@@ -116,7 +126,7 @@ input[type="range"]:is(.reich__regler, .sim__regler)::-moz-range-progress { back
 .begl__satz.is-knapp { color: var(--amber); }
 .begl__satz.is-schlecht { color: var(--rose); }
 
-.begl__bild { border-radius: 22px; overflow: hidden; }
+.begl__bild { position: relative; border-radius: 22px; overflow: hidden; }
 .begl__gross { padding: 0 0.3rem; }
 .begl .begl__gross small { font-size: 0.92rem; font-weight: 650; color: var(--accent); }
 .begl__gross b { display: block; font-size: 1.85rem; font-weight: 750; letter-spacing: -0.035em; line-height: 1.12; overflow-wrap: anywhere; }
