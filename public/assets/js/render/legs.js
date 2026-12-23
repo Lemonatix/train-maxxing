@@ -16,6 +16,7 @@ import { renderFallback, renderTransferPlan, renderTransferWarning, transferOk }
 import { modeOf } from './walk.js';
 import { appendLegTime, renderStops } from './stops.js';
 import { modelSource, renderTrainInfo } from './trainInfo.js';
+import { renderSimulator } from '../extras/simulator.js';
 
 /**
  * Streckenverlauf einer Verbindung außerhalb der Trefferliste, etwa in der
@@ -120,6 +121,8 @@ export function renderLegs(journey, entry, state, actions) {
     if (leg.transferMin != null) {
       const plan = renderTransferPlan(journey, leg, actions);
       if (plan) umstieg.append(plan);
+      const sim = renderSimulator(journey, leg);
+      if (sim) umstieg.append(sim);
     }
 
     if (umstieg.childElementCount) wrap.append(umstieg);
