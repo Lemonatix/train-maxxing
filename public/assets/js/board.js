@@ -20,6 +20,7 @@ import { places } from './favorites.js';
 import { trainLabel } from './map.js';
 import { gleisNr, gleisWort, modeOf } from './render.js';
 import { typeOf } from './data/trains.js';
+import { betrifftAbschnitt } from './live/util.js';
 
 const BOARD_KEY = 'train-maxxing:board';
 const REFRESH_MS = 60_000;
@@ -427,7 +428,9 @@ export function initBoard(root) {
     }
     const frag = document.createDocumentFragment();
     // Eine Meldung reicht hier - sie ist gekürzt, die Tafel soll Tafel bleiben.
-    const m = (t?.messages || []).map((x) => (typeof x === 'string' ? x : x?.text)).find(Boolean);
+    // Und zwar eine, die ab hier (bzw. bis hier) gilt.
+    const [von, bis] = at < 0 ? [-1, -1] : s.arrivals ? [0, at] : [at, stops.length - 1];
+    const m = (t?.messages || []).filter((x) => betrifftAbschnitt(x, stops, von, bis, true)).map((x) => (typeof x === 'string' ? x : x?.text)).find(Boolean);
     if (m) frag.append(el('p', 'dep__remark', m));
     frag.append(ol);
     return frag;
