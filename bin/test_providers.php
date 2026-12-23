@@ -2131,6 +2131,24 @@ pruefe('GTFS-RT Deutschland: Zug der Karte -> Fahrten (genau, nur Start, nichts)
      array_column(GermanyGtfsRt::candidates($deF, '2|#ZB#RE 9#FT#1605#TO#8010255#TT#1725#', 'RE9')[0], 0),
      GermanyGtfsRt::candidates($deF, '2|#ZB#S 7#FT#1532#TO#8089184#TT#1642#', 'S7')[0], GermanyGtfsRt::norm('RE 1')],
     [true, ['re9'], [], 'RE1']);
+// Auf dem Server liegt der Fahrplan als Datei. Als Ganzes entpackt belegte er
+// 64 MB, die weit herausgezoomte Karte bekam dafür Fehler 500.
+$deRoh = json_encode(['built' => 1, 'k' => $deK + ['A/B"C|0800|0900' => [['x1', 0, 3]]]], JSON_UNESCAPED_UNICODE);
+$deP = GermanyGtfsRt::pick($deRoh, ['S7|1531' => true, 'A/B"C|0800' => true, 'S7|9999' => true]);
+pruefe('GTFS-RT Deutschland: nur die gesuchten Züge aus der Datei, alle Kennungen',
+    [$deP, array_keys(GermanyGtfsRt::tripIds($deRoh))],
+    [['k' => ['S7|1531|1642' => $deK['S7|1531|1642'], 'A/B"C|0800|0900' => [['x1', 0, 3]]],
+      's' => ['S7|1531' => ['S7|1531|1642'], 'A/B"C|0800' => ['A/B"C|0800|0900']]],
+     ['vo93', 'vo94', 'ring1', 'ring2', 're9', 'x1']]);
+$deGross = [];
+for ($i = 0; $i < 60000; $i++) { $deGross[sprintf('L%d|%04d|%04d', $i % 900, $i % 2400, ($i + 60) % 2400)][] = ['t' . $i, 0, 9]; }
+$deGross = json_encode(['built' => 1, 'k' => $deGross]);
+memory_reset_peak_usage();
+$deVor = memory_get_usage();
+$deP = GermanyGtfsRt::pick($deGross, ['L5|0005' => true]);
+pruefe('GTFS-RT Deutschland: der große Fahrplan bleibt klein im Speicher',
+    [count($deP['k']) > 0, memory_get_peak_usage() - $deVor < 4_000_000], [true, true]);
+unset($deGross, $deP);
 
 // ---------------------------------------------------------------------
 echo "\nGeteilte DB-Verbindung (vbid)\n";
