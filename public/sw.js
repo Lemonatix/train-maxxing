@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v151';
+const VERSION = 'train-maxxing-v152';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -36,6 +36,7 @@ const SHELL_FILES = [
   'manifest.webmanifest',
   'assets/css/style.css',
   'assets/css/v2.css',
+  'assets/css/extras.css',
   'assets/js/app.js',
   'assets/js/app/state.js',
   'assets/js/app/tabs.js',
@@ -52,6 +53,17 @@ const SHELL_FILES = [
   'assets/js/app/trainpanel.js',
   'assets/js/app/selection.js',
   'assets/js/app/share.js',
+  'assets/js/extras/abholen.js',
+  'assets/js/extras/assistent.js',
+  'assets/js/extras/begleiter.js',
+  'assets/js/extras/bilder.js',
+  'assets/js/extras/fenster.js',
+  'assets/js/extras/logbuch.js',
+  'assets/js/extras/reichweite.js',
+  'assets/js/extras/rueckblick.js',
+  'assets/js/extras/simulator.js',
+  'assets/js/extras/strecke.js',
+  'assets/js/extras/zeitraffer.js',
   'assets/js/api.js',
   'assets/js/autocomplete.js',
   'assets/js/board.js',
@@ -123,6 +135,8 @@ const CACHED_ACTIONS = new Set([
   'shared',
   // Fußwege ändern sich nicht - der von vorhin taugt auch offline.
   'walkroute',
+  // Der Begleiter soll auch im Tunnel wissen, was kommt.
+  'strecke', 'sehenswert',
 ]);
 
 self.addEventListener('install', (event) => {
