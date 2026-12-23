@@ -23,10 +23,8 @@
   <meta property="og:image" content="https://train-maxxing.de/assets/icons/icon-512.png">
 
   <!-- Schrift (v2.0): Inter, mit gleich breiten Ziffern für Zeiten und
-       Preise. Eigenständig, nicht mehr die der Website. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+       Preise. Vom eigenen Server (@font-face in v2.css), nicht von Google. -->
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 
   <!-- Tab-Icon: das eigene Symbol von train-maxxing (Zugfront auf Schienen),
        dasselbe wie in der Android-App. Erzeugt von app/scripts/make-icons.sh
@@ -554,6 +552,68 @@
       Kennzeichnung „Echtpreis“ sind Schätzungen und nicht verbindlich —
       maßgeblich ist immer der Ticketshop.
     </p>
+    <div class="rechtliches">
+      <!-- Auch direkt über #datenschutz erreichbar (tabs.js). Ändert sich, was
+           gespeichert oder weitergegeben wird, diesen Text mitändern. -->
+      <details id="datenschutz">
+        <summary>Datenschutz</summary>
+        <div class="rechtliches__text">
+          <p><strong>Kurz gesagt:</strong> kein Konto, keine Werbung, keine Cookies, kein
+            Tracking. Reisen, Favoriten und Einstellungen liegen in deinem
+            Browser oder in der App.</p>
+
+          <h3>Verantwortlich</h3>
+          <p>Name und Kontakt stehen im
+            <a href="https://train-maxxing.de/impressum.html" target="_blank" rel="noopener">Impressum</a>.</p>
+
+          <h3>Beim Aufruf der Seite</h3>
+          <p>Die Seite liegt bei IONOS (IONOS SE, Montabaur). Der Server verarbeitet dabei deine
+            IP-Adresse, den Zeitpunkt und die aufgerufene Adresse und kann sie in
+            Protokollen speichern. Gegen Überlastung zählt die Seite die Anfragen je
+            IP-Adresse und Minute; abgelegt wird dafür nur eine Prüfsumme mit der Anzahl,
+            nicht die Adresse selbst.</p>
+
+          <h3>Suche und Abfahrten</h3>
+          <p>Was du suchst, fragt unser Server bei den Auskünften der Bahnen und bei offenen
+            Datenquellen ab, etwa ÖBB, DB und SBB. Deine IP-Adresse geben wir dabei nicht
+            weiter. Antworten werden zwischengespeichert, ohne Bezug zu dir.</p>
+
+          <h3>Karten</h3>
+          <p>Sobald eine Karte zu sehen ist, lädt dein Browser die Kartenbilder direkt von
+            OpenStreetMap (OpenStreetMap Foundation, Großbritannien). Dort kommen dabei deine
+            IP-Adresse und der Ausschnitt an, den du ansiehst.</p>
+
+          <h3>Standort</h3>
+          <p>Nur, wenn du ihn freigibst. Für „Standort“ in der Suche und beim Abholen gehen die
+            Koordinaten an unseren Server und an die Auskunft, die Haltestellen und Wege dazu
+            sucht. Beim Mitfahren (GPS) bleibt deine Position auf dem Gerät.</p>
+
+          <h3>Mitteilungen und Preisalarm</h3>
+          <p>Schaltest du sie ein, speichert der Server die Zustelladresse deines Browsers oder der
+            App und die Reise dazu. Zugestellt wird über den Dienst des Herstellers (Google,
+            Apple, Mozilla oder Microsoft). Mitteilungen zu einer Fahrt werden kurz nach der
+            Ankunft gelöscht, spätestens nach drei Tagen, ein Preisalarm nach der Abfahrt oder
+            wenn du ihn entfernst.</p>
+
+          <h3>Abgleich und Teilen</h3>
+          <p>Mit einem Sync-Code liegen deine Reisen, Favoriten und Einstellungen verschlüsselt auf
+            dem Server; lesen kann sie nur, wer den Code hat. Ohne Änderung werden sie nach 180
+            Tagen gelöscht. Eine geteilte Fahrt kann jeder mit dem Link öffnen, höchstens drei Tage
+            lang.</p>
+
+          <h3>Rechtsgrundlage und deine Rechte</h3>
+          <p>Betrieb und Schutz der Seite sowie die Karten beruhen auf unserem berechtigten Interesse
+            (Art. 6 Abs. 1 lit. f DSGVO), Suche, Abgleich und Teilen darauf, dass du sie nutzen
+            möchtest (lit. b), Standort und Mitteilungen auf deiner Einwilligung (lit. a), die du im
+            Browser jederzeit zurücknehmen kannst. Du hast das Recht auf Auskunft, Berichtigung,
+            Löschung, Einschränkung und Übertragung deiner Daten, kannst der Verarbeitung
+            widersprechen und dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+
+          <p>Stand: 23. Dezember 2026</p>
+        </div>
+      </details>
+      <a class="rechtliches__link" href="https://train-maxxing.de/impressum.html" target="_blank" rel="noopener">Impressum</a>
+    </div>
   </footer>
 
 </div>
