@@ -3,7 +3,7 @@
   "private": true,
   "description": "train-maxxing als Android-App - dieselbe Oberfläche wie public/, die Daten von der Website.",
   "trainMaxxing": {
-    "site": "https://mika-riesterer.de/train-maxxing/public/",
+    "site": "https://train-maxxing.de/",
     "files": "https://mika-riesterer.de/downloads/files/"
   },
   "scripts": {
