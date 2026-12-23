@@ -52,14 +52,7 @@ export const optionsMethods = {
       box.append(el('p', 'live__risk-note', 'Suche frühere Wege …'));
     } else if (c?.options?.length) {
       box.append(el('p', 'live__risk-note', 'Früher ans Ziel:'));
-      const list = el('div', 'live__options');
-      for (const { opt, anchor } of c.options) {
-        const wo = anchor.stop
-          ? `in ${anchor.station.name} aussteigen`
-          : anchor.cut > 0 && anchor.stay ? `umsteigen in ${anchor.station.name}` : `ab ${anchor.station.name}`;
-        list.append(this.renderOption(opt, () => this.switchToChoice(opt, anchor), wo));
-      }
-      box.append(list);
+      box.append(this.renderChoice());
     }
     if (r.share) {
       box.append(el('p', 'live__rights-text',
@@ -83,6 +76,18 @@ export const optionsMethods = {
       box.append(p);
     }
     return box;
+  },
+
+  /** Die früheren Wege als Vorschläge - hier und im Begleiter. */
+  renderChoice() {
+    const list = el('div', 'live__options');
+    for (const { opt, anchor } of this.choice?.options || []) {
+      const wo = anchor.stop
+        ? `in ${anchor.station.name} aussteigen`
+        : anchor.cut > 0 && anchor.stay ? `umsteigen in ${anchor.station.name}` : `ab ${anchor.station.name}`;
+      list.append(this.renderOption(opt, () => this.switchToChoice(opt, anchor), wo));
+    }
+    return list;
   },
 
   /** Überschrift zur Gefahr - im Panel und in der Benachrichtigung dieselbe. */
@@ -248,10 +253,17 @@ export const optionsMethods = {
     return treffer !== null;
   },
 
+  /** Die Alternativen, die noch nicht abgefahren sind. */
+  openOptions(now = Date.now()) {
+    return (this.options || []).filter((o) => !(Date.parse(o.departureReal || o.departure || '') < now - 60_000));
+  },
+
   /** Alternativen ab dem gefährdeten Umsteigebahnhof holen. */
   async loadOptions() {
     if (!this.risk) { this.options = []; this.optionsFor = null; return; }
-    if (this.optionsFor === this.risk.key || this.optionsLoading) return;
+    if (this.optionsLoading) return;
+    // Sind alle Vorschläge abgefahren, braucht es neue.
+    if (this.optionsFor === this.risk.key && (!this.options.length || this.openOptions().length)) return;
 
     // Fängt der Takt auf, braucht es keine neue Route.
     if (await this.loadTakt()) {
@@ -267,7 +279,7 @@ export const optionsMethods = {
     if (!dest || !from) return;
 
     // Ab der tatsächlichen Ankunft suchen, plus eine Minute zum Aussteigen.
-    const at = new Date(this.risk.arrivalAt + 60_000);
+    const at = new Date(Math.max(this.risk.arrivalAt + 60_000, Date.now()));
     const p = (n) => String(n).padStart(2, '0');
     const ctx = this.context();
 
@@ -275,6 +287,9 @@ export const optionsMethods = {
     const time = `${p(at.getHours())}:${p(at.getMinutes())}`;
     const bedroht = this.legs[this.risk.legIndex]?.leg;
 
+    // Zu diesem Risiko gehört die Antwort, auch wenn es sich inzwischen ändert.
+    const { key } = this.risk;
+    let fehler = false;
     this.optionsLoading = true;
     try {
       const neu = api.nextConnection({
@@ -288,7 +303,7 @@ export const optionsMethods = {
         // Den Zug, den man gerade verpasst, nicht noch einmal anbieten.
         exclude: bedroht?.trainNumber || '',
         limit: 3,
-      }).then((res) => res.connections || []).catch(() => []);
+      }).then((res) => res.connections || []).catch(() => { fehler = true; return []; });
 
       // Fällt der Zug AUS, zusätzlich die Brücke über die MVG: in München
       // kennt nur sie die U-Bahn, und genau die ist bei einer gesperrten
@@ -313,9 +328,13 @@ export const optionsMethods = {
       const [b, n] = await Promise.all([bruecke, neu]);
       // Höchstens zwei Brücken — siehe loadReplacements() in app.js.
       this.options = mergeAlternatives([...b.slice(0, 2), ...n], 4);
-      this.optionsFor = this.risk.key;
+      // Kam nichts, weil das Netz weg war, fragt das nächste Auffrischen neu.
+      // Vorher blieb es für den Rest der Fahrt bei "keine gefunden".
+      this.optionsFailed = fehler && this.options.length === 0;
+      this.optionsFor = this.optionsFailed ? null : key;
     } catch {
       this.options = [];
+      this.optionsFailed = true;
     } finally {
       this.optionsLoading = false;
     }
@@ -524,8 +543,9 @@ export const optionsMethods = {
       return box;
     }
     if (this.options.length === 0) {
-      box.append(el('p', 'live__risk-note',
-        'Keine spätere Verbindung gefunden — im Zug nach einer Umleitung fragen.'));
+      box.append(el('p', 'live__risk-note', this.optionsFailed
+        ? 'Die Alternativen sind gerade nicht abrufbar, der nächste Versuch folgt gleich.'
+        : 'Keine spätere Verbindung gefunden — im Zug nach einer Umleitung fragen.'));
       return box;
     }
 
@@ -554,9 +574,10 @@ export const optionsMethods = {
     const btn = el('button', 'live__option');
     btn.type = 'button';
 
-    const times = el('span', 'live__option-times',
-      `${fmtTime(opt.departure)} → ${fmtTime(opt.arrival)}`);
-    btn.append(times);
+    // Die ERWARTETEN Zeiten: ein Zug, der planmäßig um 15:08 fährt und erst
+    // um 15:45 kommt, ist einer um 15:45. Die Planzeit steht an der Tafel.
+    const [ab, an] = [opt.departureReal || opt.departure, opt.arrivalReal || opt.arrival];
+    btn.append(el('span', 'live__option-times', `${fmtTime(ab)} → ${fmtTime(an)}`));
 
     const meta = [];
     // Aus den Abschnitten beschriften, mit derselben Regel wie überall sonst.
@@ -567,13 +588,16 @@ export const optionsMethods = {
       meta.push(opt.changes === 0 ? 'direkt' : `${opt.changes} Umstieg${opt.changes > 1 ? 'e' : ''}`);
     }
     btn.append(el('span', 'live__option-meta', meta.join(' · ')));
+    if (fmtTime(ab) !== fmtTime(opt.departure)) {
+      btn.append(el('span', 'live__option-note is-plan', `planmäßig ${fmtTime(opt.departure)}`));
+    }
     // Nur das Stück um den Ausfall ist neu, danach geht es wie geplant weiter.
     if (opt.bridged) btn.append(el('span', 'live__option-note', 'weiter wie geplant'));
     if (wo) btn.append(el('span', 'live__option-note', wo));
 
     // Wie viel später als ursprünglich geplant — die Zahl, die zählt.
     const lost = Math.round(
-      (Date.parse(opt.arrival || '') - Date.parse(this.journey.arrival || '')) / 60000
+      (Date.parse(an || '') - Date.parse(this.journey.arrival || '')) / 60000
     );
     if (Number.isFinite(lost) && lost > 0) {
       btn.append(el('span', 'live__option-lost', `+${lost} min`));
