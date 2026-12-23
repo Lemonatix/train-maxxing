@@ -24,7 +24,8 @@ export function spanne(ms) {
  * @param {object} stand
  *   zuege: [{label, ab, an, abLive, anLive, von, nach, gleisAb, gleisAbPlan, gleisAn, gleisWort, seite, wegMin, chance, faelltAus}]
  *   fussweg: {min, nach} | null     Weg zum ersten Bahnhof
- *   problem: {status, index, ersatz: {label, ab, gleis} | null} | null
+ *   problem: {status, index, ersatz: {label, ab, gleis} | null,
+ *     suche: 'laeuft' | 'fehler' | 'auswahl' | null} | null   auswahl: darunter stehen Vorschläge
  *   beendet: boolean
  * @returns {{art, ton, klein, gross, text, index, bis, danach: Array<{t, text}>}|null}
  */
@@ -51,15 +52,21 @@ export function naechsterSchritt(stand, now = Date.now()) {
   const zug = z[k];
   const imZug = now >= zug.ab;
 
-  // Ein geplatzter Anschluss geht allem vor, sobald er der nächste ist.
+  // Ein geplatzter Anschluss geht allem vor, sobald er der nächste ist. Auch
+  // nach seiner Abfahrt: in diesem Zug sitzt man ja gerade nicht.
   const p = stand.problem;
-  if (p && (p.status === 'cancelled' || p.status === 'missed') && p.index >= k && p.index <= k + 1 && !(p.index === k && imZug)) {
+  if (p && (p.status === 'cancelled' || p.status === 'missed') && p.index >= k && p.index <= k + 1) {
     const e = p.ersatz;
+    const ohne = {
+      laeuft: ['Suche Ersatz', 'Einen Moment …'],
+      fehler: ['Neu planen', 'Die Alternativen sind gerade nicht abrufbar, der nächste Versuch folgt gleich.'],
+      auswahl: ['Neu planen', 'Such dir unten eine Verbindung aus.'],
+    }[p.suche] || ['Neu planen', 'Keine spätere Verbindung gefunden. Frag im Zug oder am Bahnhof nach.'];
     return {
       art: 'warnung', ton: 'schlecht',
       klein: p.status === 'cancelled' ? `${z[p.index].label} fällt aus` : `${z[p.index].label} ist weg`,
-      gross: e ? `Nimm ${e.label}` : 'Neu planen',
-      text: e ? `Ab ${z[p.index].von} um ${uhr(e.ab)}${e.gleis ? `, Gleis ${e.gleis}` : ''}` : 'Im Reisen-Tab stehen die Alternativen.',
+      gross: e ? `Nimm ${e.label}` : ohne[0],
+      text: e ? `Ab ${z[p.index].von} um ${uhr(e.ab)}${e.gleis ? `, Gleis ${e.gleis}` : ''}` : ohne[1],
       index: p.index, bis: e?.ab ?? null, danach,
     };
   }
