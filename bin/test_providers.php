@@ -26,6 +26,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $lib = __DIR__ . '/../public/api/lib';
+require_once __DIR__ . '/../public/api/lib/Extras.php';
 require $lib . '/Health.php';
 require $lib . '/Http.php';
 require $lib . '/Text.php';
@@ -2148,6 +2149,19 @@ $koblenz = [[47.61406, 8.22705], [47.60889, 8.23479], [47.60562, 8.23164], [47.6
     [47.6003, 8.22722], [47.60181, 8.22794], [47.6049, 8.23051], [47.60562, 8.23164], [47.60942, 8.24013], [47.61131, 8.24452]];
 pruefe('Kopfmachen in Koblenz (CH): Einfahrt bleibt', in_array([47.6003, 8.22722],
     OebbHafas::cleanLine($koblenz, [[47.61406, 8.22705], [47.600337, 8.227054], [47.609389, 8.24016]]), true), true);
+
+// ---------------------------------------------------------------------
+echo "\nBegleiter: Höhenpunkte, Tunnel, Sehenswertes\n";
+
+$linie = [[48.0, 9.0], [48.0, 9.1], [48.0, 9.4]];
+$probe = Extras::sample($linie, 5);
+pruefe('Höhenpunkte: gleichmäßig auf der Linie, mit Anfang und Ende',
+    [count($probe), $probe[0], array_map(static fn($p) => round($p[1], 2), $probe)], [5, [48.0, 9.0], [9.0, 9.1, 9.2, 9.3, 9.4]]);
+$tq = Extras::tunnelQuery($linie);
+pruefe('Tunnel: nur Hauptgleise, 350 m um die Linie',
+    [substr_count($tq, 'around:350'), str_contains($tq, '"usage"="main"'), str_contains($tq, '"usage"="branch"')], [2, true, true]);
+pruefe('Tunnel: ohne Linie im Element nichts', Extras::parseTunnels([['tags' => ['name' => 'X']]]), []);
+pruefe('Sehenswertes: leere Antwort', Extras::parseSights([]), []);
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
