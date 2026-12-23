@@ -682,6 +682,7 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 .side-map__time { display: inline-flex; flex-direction: column; line-height: 1.1; }
 .side-map__time b { font-weight: 750; }
 .side-map__time b.is-late { color: var(--amber); }
+.side-map__time b.is-early { color: var(--green); }
 .side-map__time s { font-size: 0.7rem; color: var(--text-muted); }
 .side-map__arrow { color: var(--text-muted); }
 .side-map__price { margin-left: auto; font-weight: 750; }
