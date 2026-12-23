@@ -11,8 +11,8 @@ import { rueckblickKarte } from './extras/rueckblick.js';
 import { trips, arrivalOf, isPast } from './trips.js';
 import { api } from './api.js';
 import { tripAlerts } from './live/alerts.js';
-import { LiveTracker, GRUND_RE } from './live.js';
-import { bleibtOffen } from './live/util.js';
+import { LiveTracker } from './live.js';
+import { bleibtOffen, istGrund } from './live/util.js';
 import { trainLabel, RouteMap } from './map.js';
 import { journeyToIcs, icsFileName, downloadIcs } from './ics.js';
 import { gleisWort, renderJourneyCard } from './render.js';
@@ -61,7 +61,7 @@ async function withBoardReasons(legs, runs) {
     const entry = { leg, data: run };
     if (!LiveTracker.isCancelled(entry) && (LiveTracker.liveDelay(entry) || 0) < 5) return;
     const text = (m) => (typeof m === 'string' ? m : m?.text) || '';
-    if ((run.messages || []).some((m) => GRUND_RE.test(text(m)))) return;
+    if ((run.messages || []).some((m) => istGrund(text(m)))) return;
     // Vorne: auf der Tafel steht der Grund, im Zuglauf oft nichts.
     runs[i] = LiveTracker.withReasons(run, await LiveTracker.boardReasons(leg));
   }));
