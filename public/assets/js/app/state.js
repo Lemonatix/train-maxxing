@@ -15,7 +15,7 @@ export const THEME_KEY = 'train-maxxing:theme';
  * Sie ist kurzlebig und groß - sie gehört nicht in denselben Eintrag wie
  * Abos und Reglerstellungen, die bei jeder Änderung neu geschrieben werden.
  */
-export const TRACK_KEY = 'train-maxxing:tracked';
+export { TRACK_KEY } from '../tracked.js';
 
 /**
  * Die gewählte Hinfahrt, getrennt von den Einstellungen abgelegt.
