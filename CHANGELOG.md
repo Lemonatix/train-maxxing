@@ -9,7 +9,8 @@
     geplatztem Anschluss. Beim Umsteigen zeigt der Anschluss-Radar, wo der
     nächste Zug gerade ist und wie viel Luft bleibt. Mit eingetragener
     Wagennummer steht der Abschnitt dabei.
-  - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts.
+  - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts,
+    dazu die Brücken, über die man selbst fährt (Filstalbrücke).
   - *Tacho*: Tempo aus dem GPS, Höhenprofil, Tunnel.
   - *Gegenzug*: welcher Zug einem wann entgegenkommt.
 - **Abholmodus**: Beim Teilen „Holt mich ab“ wählen. Wer den Link öffnet, trägt
