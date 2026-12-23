@@ -18,6 +18,11 @@
  *   - Positionen: /virtual-train-api/api/vehicle liefert alle Züge auf
  *     einmal (etwa 40 kB). Dreißig Sekunden im Cache, für alle Anfragen.
  *
+ *   - Wagenreihung: /virtual-train-api/v1/trein/<Nummer>/<Kürzel> nennt die
+ *     Zugteile, von vorn nach hinten, dazu an großen Bahnhöfen (Utrecht,
+ *     Schiphol, Eindhoven …) die Bahnsteigbuchstaben und wo am Zug Treppen
+ *     und Aufzüge liegen. Siehe parseSequence().
+ *
  * PREISE NICHT: Der Preis-Endpunkt (/v3/price) ist nur mit einem eigenen
  * Vertrag mit NS freigeschaltet.
  */
@@ -269,6 +274,131 @@ final class NetherlandsNs
         $pos = self::parsePositions($res['json'], time());
         $this->cache?->set('ns:positions', $pos);
         return $pos;
+    }
+
+    /**
+     * Die Wagenreihung an einem Halt, im Format von CoachSequence::mapSequence().
+     *
+     * @param string $uic Bahnhofsnummer aus HAFAS, z. B. 8400621
+     */
+    public function sequence(string $num, string $uic): ?array
+    {
+        $codes = $this->stationCodes();
+        $code = $codes[$uic][0] ?? null;
+        if ($code === null) {
+            return null;
+        }
+        $key = "ns:seq:$num:$code";
+        $hit = $this->cache?->get($key, 300);
+        if (is_array($hit)) {
+            return $hit ?: null;
+        }
+        $res = $this->http->getJson(self::BASE . '/virtual-train-api/v1/trein/' . rawurlencode($num) . '/' . rawurlencode($code)
+            . '?features=zitplaats,platformitems', $this->headers());
+        if (!$res['ok'] || !is_array($res['json'] ?? null)) {
+            return null;
+        }
+        $seq = self::parseSequence($res['json'], array_column($codes, 1, 0));
+        $this->cache?->set($key, $seq ?? []);
+        return $seq;
+    }
+
+    /**
+     * WIE HERUM DER ZUG STEHT (nachgemessen am 23.12.2026 an vier Zügen über
+     * ihren ganzen Lauf): die Zugteile kommen immer von vorn nach hinten. Die
+     * Zeichnung des Bahnsteigs dagegen hat eine feste Seite, `rijrichting`
+     * sagt, ob die Spitze links oder rechts steht. In Utrecht fahren IC 2856
+     * (LINKS, Buchstaben N bis F) und IC 3158 (RECHTS, D bis L) beide nach
+     * Nordwesten - die Spitze steht bei beiden bei den hohen Buchstaben.
+     *
+     * Wagennummern gibt es in den Niederlanden nicht, die Klasse je Wagen
+     * sagt der Dienst nicht (`classUnknown`).
+     *
+     * @param array<string,string> $namen Kürzel -> Bahnhofsname
+     */
+    public static function parseSequence(array $j, array $namen = []): ?array
+    {
+        $px = (float) ($j['lengteInPixels'] ?? 0);
+        $lang = (float) ($j['lengteInMeters'] ?? 0);
+        $teile = array_values(array_filter($j['materieeldelen'] ?? [], static fn($t) => ($t['bakken'] ?? []) !== [] && ($t['breedte'] ?? 0) > 0));
+        if ($px <= 0 || $lang <= 0 || $teile === []) {
+            return null;
+        }
+        $f = $lang / $px;
+        $rechts = ($j['rijrichting'] ?? '') === 'RECHTS';
+        $sektoren = [];
+        $abgaenge = [];
+        $arten = ['TRAP' => 'steps', 'ROLTRAP' => 'escalator', 'LIFT' => 'elevator'];
+        foreach ($j['perronVoorzieningen'] ?? [] as $p) {
+            $x = round((float) ($p['paddingLeft'] ?? 0) * $f, 1);
+            $art = (string) ($p['type'] ?? '');
+            if ($art === 'PERRONLETTER' && ($p['width'] ?? 0) > 0) {
+                $sektoren[] = ['name' => (string) ($p['description'] ?? ''), 'start' => $x, 'end' => round($x + (float) $p['width'] * $f, 1)];
+            } elseif (isset($arten[$art])) {
+                $abgaenge[] = [$x, $arten[$art]];
+            }
+        }
+        $wagen = [];
+        $zuege = [];
+        $m = 0.0;
+        foreach ($teile as $g => $t) {
+            $ziel = (string) ($t['eindbestemming'] ?? '');
+            $zuege[] = ['number' => (string) ($j['ritnummer'] ?? ''), 'category' => '', 'destination' => $namen[$ziel] ?? $ziel];
+            $hat = (array) ($t['faciliteiten'] ?? []);
+            $stueck = (float) $t['breedte'] * $f / count($t['bakken']);
+            foreach ($t['bakken'] as $_) {
+                [$a, $b] = $rechts ? [$lang - $m - $stueck, $lang - $m] : [$m, $m + $stueck];
+                $m += $stueck;
+                $mitte = ($a + $b) / 2;
+                $sektor = '';
+                foreach ($sektoren as $s) {
+                    if ($mitte >= $s['start'] && $mitte < $s['end']) {
+                        $sektor = $s['name'];
+                    }
+                }
+                $wagen[] = [
+                    'n' => '', 'first' => false, 'second' => true, 'classUnknown' => true, 'dining' => false, 'loco' => false,
+                    // Fahrrad und Rollstuhl nennt der Dienst je Zugteil, nicht je Wagen.
+                    'bike' => false, 'wheelchair' => false, 'closed' => false, 'sector' => $sektor,
+                    'start' => round($a, 1), 'end' => round($b, 1), 'group' => $g,
+                ];
+            }
+            $zuege[$g] += ['type' => (string) ($t['type'] ?? ''), 'bike' => in_array('FIETS', $hat, true), 'quiet' => in_array('STILTE', $hat, true)];
+        }
+        usort($wagen, static fn($x, $y) => $x['start'] <=> $y['start']);
+        $bauart = array_values(array_unique(array_filter(array_column($zuege, 'type'))));
+        return [
+            'platform' => isset($j['spoor']) ? (string) $j['spoor'] : null,
+            'length'   => $lang,
+            'sectors'  => $sektoren,
+            'vehicles' => $wagen,
+            'trains'   => $zuege,
+            'series'     => null,
+            'seriesName' => $bauart === [] ? null : implode(' + ', $bauart),
+            'front'      => $rechts ? 'high' : 'low',
+            'exits'      => $abgaenge,
+            'source'     => 'ns',
+        ];
+    }
+
+    /** UIC-Nummer -> [Kürzel, Name], dreißig Tage im Cache. @return array<string,array{0:string,1:string}> */
+    private function stationCodes(): array
+    {
+        $hit = $this->cache?->get('ns:codes', 30 * 86400);
+        if (is_array($hit) && $hit !== []) {
+            return $hit;
+        }
+        $res = $this->http->getJson(self::BASE . '/reisinformatie-api/api/v2/stations?countryCodes=nl', $this->headers());
+        $out = [];
+        foreach ($res['json']['payload'] ?? [] as $s) {
+            if (isset($s['UICCode'], $s['code'])) {
+                $out[(string) $s['UICCode']] = [(string) $s['code'], (string) ($s['namen']['lang'] ?? $s['code'])];
+            }
+        }
+        if ($out !== []) {
+            $this->cache?->set('ns:codes', $out);
+        }
+        return $out;
     }
 
     private static function iso(?string $t): ?string
