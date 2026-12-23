@@ -2,6 +2,9 @@
 
 ## Nächste Version
 
+- **Verfolgte Fahrt auf allen Geräten**: Mit demselben Sync-Code läuft die
+  Live-Verfolgung überall mit. Die zuletzt gestartete gilt, und Beenden wirkt
+  auf allen Geräten. Offene Geräte gleichen jetzt jede Minute ab.
 - **Reisebegleiter am Rand**: Ein kleiner Knopf in jedem Tab, solange eine
   Fahrt verfolgt wird. Er sagt schon zugeklappt, was als Nächstes kommt, und
   klappt seitlich auf:
