@@ -1963,5 +1963,68 @@ console.log('\nMeldungen - nur was den eigenen Abschnitt betrifft');
 }
 
 // ---------------------------------------------------------------------
+console.log('\nWagen-Tipp, Geld zurück, Preisalarm');
+{
+  const { tippFrage, tippSatz } = await import('../public/assets/js/render/wagenTipp.js');
+  const { hatReihung } = await import('../public/assets/js/render/sequence.js');
+  const jetzt = Date.parse('2026-12-23T12:00:00+01:00');
+  const ort = (id, name, platform) => ({ id, name, platform });
+  const fahrt = (o = {}) => ({ mode: 'train', category: 'ICE', trainNumber: '599', from: ort('8000191', 'Karlsruhe Hbf', '3'), to: ort('8000096', 'Stuttgart Hbf', '9'),
+    departure: '2026-12-23T13:00:00+01:00', arrival: '2026-12-23T14:00:00+01:00', stops: [], ...o });
+  const a = fahrt();
+  const b = fahrt({ trainNumber: '2063', category: 'IC', from: ort('8000096', 'Stuttgart Hbf', '5'), to: ort('8000261', 'München Hbf', '18'),
+    departure: '2026-12-23T14:20:00+01:00', arrival: '2026-12-23T16:30:00+01:00',
+    stops: [{ id: '8000096' }, { id: '8000170', departure: '2026-12-23T15:10:00+01:00' }, { id: '8000261' }] });
+  const j = { legs: [a, { mode: 'walk' }, b] };
+  pruefe('Frage beim Umstieg: Gleis des Anschlusses, Halt davor ist der Einstieg',
+    [tippFrage(j, a, 2, jetzt).to, tippFrage(j, a, 2, jetzt).track, tippFrage(j, a, 2, jetzt).prevEva], ['5', '9', '8000191']);
+  const ziel = tippFrage(j, b, 1, jetzt);
+  pruefe('… am Ziel: kein Anschluss, Halt davor aus dem Laufweg', [ziel.to ?? null, ziel.prevEva, ziel.klasse], [null, '8000170', 1]);
+  pruefe('Keine Frage: vorbei, übermorgen, Ausfall, S-Bahn in Deutschland', [
+    tippFrage(j, a, 2, jetzt + 3 * 3600_000), tippFrage(j, a, 2, jetzt - 48 * 3600_000), tippFrage(j, fahrt({ cancelled: true }), 2, jetzt),
+    tippFrage(j, fahrt({ category: 'S' }), 2, jetzt)], [null, null, null, null]);
+  pruefe('Reihung je Land', [['ICE', '8000191'], ['RE', '8000191'], ['RE', '8503000'], ['SPR', '8400621'], ['L', '8814001'], ['BUS', '8503000']]
+    .map(([category, id]) => hatReihung({ category, trainNumber: '12' }, id)), [true, false, true, true, true, false]);
+
+  const wagen = (n, o = {}) => ({ n, sector: 'B', m: 4, group: 0, place: 3, of: 12, ...o });
+  pruefe('Umstieg: ein Wagen, direkt an der Rolltreppe', tippSatz({ exact: true, target: { ...wagen('24'), kind: 'escalator' }, exits: [] }, true),
+    { titel: 'Wagen 24', text: 'hält für den Umstieg direkt an der Rolltreppe', wagen: '24' });
+  pruefe('Ungefähr und weiter weg', [tippSatz({ exact: false, target: { ...wagen('24', { m: 33 }), kind: 'steps' }, exits: [] }, true)].map((s) => `${s.titel} ${s.text}`),
+    ['Etwa Wagen 24 hält dem Umstieg am nächsten, 35 m vor der Treppe']);
+  pruefe('Alle Abgänge', tippSatz({ exact: true, target: null, exits: [{ ...wagen('22'), kinds: ['steps', 'elevator'] }, { ...wagen('27'), kinds: ['end'] }] }).titel,
+    'Wagen 22 (Treppe, Aufzug) · 27 (Ausgang am Bahnsteigende)');
+  pruefe('Ohne Nummern: gezählt von vorn', tippSatz({ exact: true, fromFront: true, target: null, exits: [{ ...wagen(''), kinds: ['steps'] }] }).titel, 'Wagen von vorn 3. (Treppe)');
+  pruefe('Weder Nummer noch Richtung: kein Satz', [tippSatz({ exact: true, fromFront: false, target: null, exits: [{ ...wagen(''), kinds: ['steps'] }] }), tippSatz(null)], [null, null]);
+
+  const { anspruch, antragText, fallVon, frist, geldSignature, mergeGeld } = await import('../public/assets/js/extras/geldzurueck.js');
+  const reise = { departure: a.departure, arrival: b.arrival, legs: [a, { mode: 'walk' }, b], price: { amount: 59.9, currency: 'EUR', estimated: false } };
+  const an = (min) => Date.parse(b.arrival) + min * 60_000;
+  pruefe('Entschädigung: 59, 60, 119, 120 min', [59, 60, 119, 120].map((m) => anspruch(fallVon(reise, an(m)))).map((x) => [x.share, x.betrag]), [[0, null], [25, 14.98], [25, 14.98], [50, 29.95]]);
+  pruefe('Unter 4 € wird nichts ausgezahlt', anspruch({ ...fallVon(reise, an(70)), preis: 12 }).zuWenig, true);
+  pruefe('Geschätzter Preis und Abo-Fahrt: kein Betrag', [{ amount: 50, estimated: true }, { amount: 0, covered: true }].map((price) => fallVon({ ...reise, price }, an(70)).preis), [null, null]);
+  pruefe('Frist: zwölf Monate', new Date(frist(an(0))).getFullYear(), 2027);
+  pruefe('Angaben für den Antrag', ['Von: Karlsruhe Hbf', 'Verspätung am Ziel: 70 Minuten', 'Züge: ICE 599, IC 2063', 'Umstieg in: Stuttgart Hbf', 'Fahrpreis: 59,90 €']
+    .map((z) => antragText(fallVon(reise, an(70))).split('\n').includes(z)), [true, true, true, true, true]);
+  const zwei = mergeGeld({ items: [{ k: 'x', plan: 1, an: 2, stand: 'offen', at: 5 }] }, { items: [{ k: 'x', plan: 1, an: 2, stand: 'beantragt', at: 9 }, { k: 'y', plan: 0, an: 2, stand: 'offen', at: 1 }] });
+  pruefe('Abgleich: die letzte Änderung gilt', [zwei.items.map((x) => x.k + x.stand), geldSignature(zwei) === geldSignature({ items: [...zwei.items].reverse() })], [['yoffen', 'xbeantragt'], true]);
+
+  const { alarmReise, vorschlag } = await import('../public/assets/js/extras/preisalarm.js');
+  const gemerkt = { key: 'k', journey: reise, travelClass: 2, discounts: ['bahncard25_2'] };
+  const frueh = jetzt - 5 * 86400_000;
+  pruefe('Preisalarm: von der ersten Abfahrt zur letzten Ankunft', [alarmReise(gemerkt, frueh)].map((x) => [x.from, x.to, x.dep, x.arr, x.class]),
+    [['8000191', '8000261', a.departure, b.arrival, 2]]);
+  pruefe('Kein Alarm: geschätzter Preis, kurz vor der Abfahrt', [alarmReise({ ...gemerkt, journey: { ...reise, price: { amount: 50, estimated: true } } }, frueh), alarmReise(gemerkt, jetzt)], [null, null]);
+  pruefe('Vorschlag liegt unter dem Preis', [59.9, 17.9, 1].map(vorschlag), [52, 15, 1]);
+
+  // Eine Datei, die im Service Worker fehlt, fehlt offline - und reißt die ganze App mit.
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const wurzel = new URL('../public/', import.meta.url);
+  const sw = readFileSync(new URL('sw.js', wurzel), 'utf8');
+  const fehlt = readdirSync(new URL('assets/js/', wurzel), { recursive: true }).map((f) => `assets/js/${String(f).replaceAll('\\', '/')}`)
+    .filter((f) => f.endsWith('.js') && !sw.includes(`'${f}'`));
+  pruefe('Service Worker kennt jedes Skript', fehlt, []);
+}
+
+// ---------------------------------------------------------------------
 console.log(`\n${gesamt - fehlgeschlagen} von ${gesamt} bestanden.`);
 process.exit(fehlgeschlagen === 0 ? 0 : 1);
