@@ -75,6 +75,8 @@
   Wer die Karte selbst verschiebt, wird erst nach acht Sekunden zurückgeholt.
 - **Linie der Live-Verfolgung ohne graue Punkte**: An den Nähten zwischen
   zwei Halten lagen zwei halb durchsichtige Stücke übereinander.
+- **Zugfenster der Live-Karte**: An den Halten steht nur noch die Ankunft, am
+  Start die Abfahrt. An und ab zeigt weiter die Live-Verfolgung.
 - **Verfolgter Zug auf der Karte**: ein roter Pfeil mit weißem Rand, der in
   Fahrtrichtung zeigt - auch bei geschätzter Position, herausgezoomt kleiner. Am Bahnhof wartend
   ist er ein Punkt und wird mit der Abfahrt zum Pfeil.
