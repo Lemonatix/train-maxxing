@@ -20,7 +20,7 @@ export const IN_APP = Boolean(app?.site);
 
 /**
  * Die öffentliche Adresse der Seite, mit Schrägstrich am Ende - z. B.
- * "https://mika-riesterer.de/train-maxxing/public/". Im Browser der Ordner von
+ * "https://train-maxxing.de/". Im Browser der Ordner von
  * index.html.
  */
 export const SITE = IN_APP
