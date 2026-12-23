@@ -2,6 +2,18 @@
 
 ## Nächste Version
 
+- **Wagen-Tipp**: Am Streckenverlauf und im Begleiter steht, welcher Wagen
+  beim Aussteigen an der Treppe hält. Beim Umsteigen ist es die Treppe zum
+  nächsten Gleis, vor dem Einsteigen steht dabei, in welchem Abschnitt dieser
+  Wagen wartet. Wo die Lage nur geschätzt ist, steht „Etwa“ davor.
+- **Wagenreihung in den Niederlanden und Belgien**, in der Schweiz auch für
+  S-Bahn, RB und weitere Bahnen (BLS, SOB, Thurbo, RhB, Zentralbahn).
+- **Geld zurück**: Ab 60 Minuten Verspätung am Ziel steht im Reisen-Tab, wie
+  viel es gibt (25 %, ab zwei Stunden 50 %), mit allen Angaben für den Antrag
+  zum Kopieren und der Frist. Kennt die App die echte Ankunft nicht, lässt sie
+  sich unter „Später angekommen?“ eintragen.
+- **Preisalarm** an gemerkten Reisen: Wunschpreis eintragen, und es kommt eine
+  Benachrichtigung, sobald die DB diese Verbindung dafür anbietet.
 - **Verfolgte Fahrt auf allen Geräten**: Mit demselben Sync-Code läuft die
   Live-Verfolgung überall mit. Die zuletzt gestartete gilt, und Beenden wirkt
   auf allen Geräten. Offene Geräte gleichen jetzt jede Minute ab.
