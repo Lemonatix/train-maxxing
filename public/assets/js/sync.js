@@ -38,6 +38,7 @@ import { places, mergeFavorites, favoritesSignature } from './favorites.js';
 import { commutes, mergeCommutes, commutesSignature } from './commutes.js';
 import { mergeTracked, tracked, trackedSignature } from './tracked.js';
 import { logbuch, logbuchSignature, mergeLogbuch } from './extras/logbuch.js';
+import { geldSignature, geldZurueck, mergeGeld } from './extras/geldzurueck.js';
 
 const KEY = 'train-maxxing:sync';
 /** Ohne I, L, O, U: nichts, was man beim Abtippen verwechselt. */
@@ -132,6 +133,7 @@ export async function encryptState(key, state) {
     ...(state.commutes ? { commutes: state.commutes } : {}),
     ...(state.prefs ? { prefs: state.prefs } : {}),
     ...(state.logbuch?.items?.length || Object.keys(state.logbuch?.removed || {}).length ? { logbuch: state.logbuch } : {}),
+    ...(state.geld?.items?.length ? { geld: state.geld } : {}),
     ...(state.tracked?.active || Object.keys(state.tracked?.stopped || {}).length ? { tracked: state.tracked } : {}),
   }));
   let format = 0;
@@ -178,6 +180,7 @@ export async function decryptState(key, data) {
       items: Array.isArray(v.logbuch?.items) ? v.logbuch.items : [],
       removed: obj(v.logbuch?.removed) || {},
     },
+    geld: { items: Array.isArray(v.geld?.items) ? v.geld.items : [] },
     tracked: { active: obj(v.tracked?.active), stopped: obj(v.tracked?.stopped) || {} },
   };
 }
@@ -300,7 +303,7 @@ function snapshotAll() {
   const t = trips.snapshot();
   return {
     trips: t.trips, removed: t.removed, favorites: places.snapshot(), commutes: commutes.snapshot(),
-    prefs: prefsSource?.snapshot() ?? null, logbuch: logbuch.snapshot(),
+    prefs: prefsSource?.snapshot() ?? null, logbuch: logbuch.snapshot(), geld: geldZurueck.snapshot(),
     tracked: tracked.snapshot(),
   };
 }
@@ -315,6 +318,7 @@ export function mergeAll(lokal, fern) {
     commutes: mergeCommutes(lokal.commutes, fern.commutes),
     prefs: mergePrefs(lokal.prefs, fern.prefs),
     logbuch: mergeLogbuch(lokal.logbuch, fern.logbuch),
+    geld: mergeGeld(lokal.geld, fern.geld),
     tracked: mergeTracked(lokal.tracked, fern.tracked),
   };
 }
@@ -322,7 +326,7 @@ export function mergeAll(lokal, fern) {
 export function signatureAll(st) {
   return JSON.stringify([
     tripsSignature(st), favoritesSignature(st.favorites), commutesSignature(st.commutes), prefsSignature(st.prefs),
-    logbuchSignature(st.logbuch), trackedSignature(st.tracked),
+    logbuchSignature(st.logbuch), geldSignature(st.geld), trackedSignature(st.tracked),
   ]);
 }
 
@@ -332,6 +336,7 @@ function adoptAll(merged, lokal) {
   if (favoritesSignature(merged.favorites) !== favoritesSignature(lokal.favorites)) places.adopt(merged.favorites);
   if (commutesSignature(merged.commutes) !== commutesSignature(lokal.commutes)) commutes.adopt(merged.commutes);
   if (logbuchSignature(merged.logbuch) !== logbuchSignature(lokal.logbuch)) logbuch.adopt(merged.logbuch);
+  if (geldSignature(merged.geld) !== geldSignature(lokal.geld)) geldZurueck.adopt(merged.geld);
   if (trackedSignature(merged.tracked) !== trackedSignature(lokal.tracked)) tracked.adopt(merged.tracked);
   if (prefsSource && merged.prefs && prefsSignature(merged.prefs) !== prefsSignature(lokal.prefs)) {
     prefsSource.adopt(merged.prefs);
@@ -512,6 +517,7 @@ export const sync = {
     places.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     commutes.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     logbuch.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
+    geldZurueck.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     tracked.onChange(() => { if (!adopting) schedule(DEBOUNCE_MS); });
     // Liegen Laptop und Handy offen nebeneinander, meldet sich sonst keiner.
     // Nicht bei offenem Fenster: dort tippt man gerade Code oder Gerätename.
