@@ -149,6 +149,8 @@ input[type="range"]:is(.reich__regler, .sim__regler)::-moz-range-progress { back
 .begl__skala { font-size: 10.5px; fill: var(--text-muted); }
 .begl__hoehe { margin: 0.4rem 0 0.2rem; }
 .begl__hoehe svg { overflow: visible; }
+.begl__tunnel { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.45rem; }
+.begl__tunnel.is-strich::before { content: ''; width: 20px; border-top: 2px dashed var(--text-muted); }
 
 .begl__treffen { position: relative; height: 138px; }
 .begl__treffen > svg { height: 100%; }
