@@ -788,6 +788,137 @@ final class OebbHafas
     }
 
     /**
+     * Züge eines Ausschnitts mit all ihren Halten und Zeiten.
+     *
+     * Für den Zeitraffer und die Zug-Begegnungen: aus den Halten lässt sich
+     * die Stelle eines Zuges für JEDEN Zeitpunkt rechnen, nicht nur für den
+     * der Abfrage. Bahnhöfe stehen einmal in `stations`, die Halte verweisen
+     * darauf - ausgeschrieben wäre die Antwort viermal so groß.
+     *
+     * @return array{ok:bool,error:?string,data:array{stations?:array,trains?:array}}
+     *         Halt: [Bahnhof, Ankunft, Abfahrt] in Unixzeit, erwartet wo bekannt
+     */
+    public function trainsWithStops(float $south, float $west, float $north, float $east, int $at, int $max, int $productMask): array
+    {
+        $zeit = (new DateTimeImmutable('@' . $at))->setTimezone(new DateTimeZone('Europe/Vienna'));
+        $res = $this->call('JourneyGeoPos', [
+            'maxJny'       => $max,
+            'onlyRT'       => false,
+            'date'         => $zeit->format('Ymd'),
+            'time'         => $zeit->format('His'),
+            'rect'         => [
+                'llCrd' => ['x' => (int) round($west * 1000000), 'y' => (int) round($south * 1000000)],
+                'urCrd' => ['x' => (int) round($east * 1000000), 'y' => (int) round($north * 1000000)],
+            ],
+            'perSize'      => 35000,
+            'perStep'      => 35000,
+            'ageOfReport'  => true,
+            'trainPosMode' => 'CALC',
+            'jnyFltrL'     => [['type' => 'PROD', 'mode' => 'INC', 'value' => (string) $productMask]],
+        ]);
+        if (!$res['ok']) {
+            return $res;
+        }
+        $body   = $res['data']['res'] ?? [];
+        $common = $body['common'] ?? [];
+        $locL   = $common['locL'] ?? [];
+        $nr     = [];
+        $stations = [];
+        $trains = [];
+        foreach ($body['jnyL'] ?? [] as $jny) {
+            $datum = (string) ($jny['date'] ?? $zeit->format('Ymd'));
+            $halte = [];
+            $spaet = null;
+            foreach ($jny['stopL'] ?? [] as $st) {
+                $x = $st['locX'] ?? -1;
+                if (!isset($locL[$x]['crd']['x'])) {
+                    continue;
+                }
+                $unix = function (string $art) use ($st, $datum, &$spaet): ?int {
+                    $soll = $this->hafasTime($datum, $st[$art . 'TimeS'] ?? null, $st[$art . 'TZOffset'] ?? null);
+                    $ist  = $this->hafasTime($datum, $st[$art . 'TimeR'] ?? null, $st[$art . 'TZOffset'] ?? null);
+                    if ($soll !== null && $ist !== null) {
+                        $spaet = $this->diffMinutes($soll, $ist);
+                    }
+                    $t = $ist ?? $soll;
+                    return $t === null ? null : (strtotime($t) ?: null);
+                };
+                $an = $unix('a');
+                $ab = $unix('d');
+                if ($an === null && $ab === null) {
+                    continue;
+                }
+                if (!isset($nr[$x])) {
+                    $nr[$x] = count($stations);
+                    $stations[] = [(string) ($locL[$x]['name'] ?? ''),
+                        round($locL[$x]['crd']['y'] / 1000000, 4), round($locL[$x]['crd']['x'] / 1000000, 4)];
+                }
+                $halte[] = [$nr[$x], $an ?? $ab, $ab ?? $an];
+            }
+            if (count($halte) < 2) {
+                continue;
+            }
+            $prod = $common['prodL'][$jny['prodX'] ?? -1] ?? [];
+            $ctx  = $prod['prodCtx'] ?? [];
+            $name = self::productName($prod, $common['opL'] ?? []);
+            $trains[] = [
+                'category'    => trim((string) ($ctx['catOut'] ?? '')),
+                'line'        => self::lineName($ctx, $name, (string) ($jny['jid'] ?? '')),
+                'trainNumber' => self::trainNumber($ctx, $name),
+                'name'        => $name,
+                'direction'   => trim((string) ($jny['dirTxt'] ?? '')),
+                'delay'       => $spaet,
+                'stops'       => $halte,
+            ];
+        }
+        return ['ok' => true, 'error' => null, 'data' => ['stations' => $stations, 'trains' => $trains]];
+    }
+
+    /**
+     * Welche Bahnhöfe man ab einer Abfahrtszeit in `$maxMin` Minuten
+     * erreicht (LocGeoReach). Nur Halte, an denen Züge fahren - die
+     * Bushaltestellen dazwischen wären neun von zehn.
+     *
+     * @return array{ok:bool,error:?string,data:array<int,array{0:string,1:string,2:float,3:float,4:int,5:int}>}
+     *         Kennung, Name, Breite, Länge, Minuten, Rang (3 = ICE und IC halten)
+     */
+    public function reachable(string $station, string $date, string $time, int $maxMin, int $maxChanges): array
+    {
+        $bahn = Products::bitmask(['highspeed', 'longdistance', 'night', 'regional', 'suburban']);
+        $res = $this->call('LocGeoReach', [
+            'loc'      => ['lid' => 'A=1@L=' . $station . '@'],
+            'maxDur'   => $maxMin,
+            'maxChg'   => $maxChanges,
+            'date'     => str_replace('-', '', $date),
+            'time'     => str_replace(':', '', $time) . '00',
+            'period'   => 120,
+            'jnyFltrL' => [['type' => 'PROD', 'mode' => 'INC', 'value' => (string) ($bahn | 4096)]],
+        ]);
+        if (!$res['ok']) {
+            return $res;
+        }
+        $body = $res['data']['res'] ?? [];
+        $locL = $body['common']['locL'] ?? [];
+        $out  = [];
+        foreach ($body['posL'] ?? [] as $p) {
+            $l = $locL[$p['locX'] ?? -1] ?? null;
+            if ($l === null || !isset($l['crd']['x'], $l['extId']) || (((int) ($l['pCls'] ?? 0)) & ($bahn | 4096)) === 0) {
+                continue;
+            }
+            $id = ltrim((string) $l['extId'], '0');
+            $dauer = (int) ($p['dur'] ?? 0);
+            if (isset($out[$id]) && $out[$id][4] <= $dauer) {
+                continue;
+            }
+            $out[$id] = [$id, (string) ($l['name'] ?? ''), round($l['crd']['y'] / 1000000, 4), round($l['crd']['x'] / 1000000, 4), $dauer,
+                // Fernbahnhöfe zuerst beschriften: Bits für ICE und IC.
+                (((int) ($l['pCls'] ?? 0)) & 1 ? 2 : 0) + (((int) ($l['pCls'] ?? 0)) & 4 ? 1 : 0)];
+        }
+        usort($out, static fn(array $a, array $b): int => $a[4] <=> $b[4]);
+        return ['ok' => true, 'error' => null, 'data' => array_values($out)];
+    }
+
+    /**
      * Wie spät ein Zug der Positionsabfrage gerade ist: am Halt, den er als
      * nächstes erreicht (`ani.tLocX`), sonst am letzten mit Ist-Zeit. null,
      * wenn HAFAS für ihn keine Echtzeit hat - dann ist die Position aus dem
