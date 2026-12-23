@@ -41,15 +41,20 @@ export function sectorRange(liste, alle) {
 /**
  * Gilt für diesen Abschnitt überhaupt eine Wagenreihung?
  *
- * Deutschland: Fernverkehr über die DB. Schweiz: auch IR und RE, über den
- * Train Formation Service (braucht einen Schlüssel auf dem Server). Die
- * Bahnhofsnummer sagt, welches Netz - 80 ist Deutschland, 85 die Schweiz.
+ * Deutschland: Fernverkehr über die DB. Schweiz: alle Züge, über den Train
+ * Formation Service. Niederlande: alle Züge der NS (beide brauchen einen
+ * Schlüssel auf dem Server). Belgien: iRail. Die Bahnhofsnummer sagt,
+ * welches Netz - 80 ist Deutschland, 85 die Schweiz, 84 und 88 die anderen.
  */
+const REIHUNG_IN = {
+  80: /^(ICE|IC|EC|ECE)$/,
+  84: /^(ICE|IC|ICD|EC|ECE|SPR|ST|RE|RS|S|EST|HSL|NJ)$/,
+  85: /^(ICE|IC|ICN|EC|ECE|IR|IRE|RE|RB|R|S|SN|PE|TER)$/,
+  88: /^(IC|EC|ICE|ICT|L|P|S)$/,
+};
 export function hatReihung(leg, eva) {
   const gattung = String(leg?.category || '').trim().toUpperCase();
-  return Boolean(leg?.trainNumber) && (
-    (String(eva).startsWith('80') && /^(ICE|IC|EC|ECE)$/.test(gattung))
-    || (String(eva).startsWith('85') && /^(ICE|IC|ICN|EC|ECE|IR|IRE|RE)$/.test(gattung)));
+  return /^\d{1,6}$/.test(String(leg?.trainNumber || '')) && Boolean(REIHUNG_IN[String(eva).slice(0, 2)]?.test(gattung));
 }
 
 /** Hat dieser Abschnitt eine Wagenreihung, die sich abfragen lässt? */
@@ -72,6 +77,7 @@ export async function sequenceInto(body, leg, actions) {
     cat: String(leg.category).trim().toUpperCase(),
     num: String(leg.trainNumber),
     time: leg.departure,
+    ...(String(leg.from.id).startsWith('88') && leg.from.lat != null ? { lat: leg.from.lat, lon: leg.from.lon } : {}),
   }).catch(() => null);
 
   const seq = res?.sequence;
@@ -123,6 +129,8 @@ export async function sequenceInto(body, leg, actions) {
 export function travelDirection(leg, seq) {
   // Kopfbahnhof: Meter 0 (links) ist der Prellbock, der Zug fährt nach rechts.
   if (seq?.awayFromZero) return 'rechts';
+  // Niederlande: der Dienst nennt die Spitze des Zuges.
+  if (seq?.front) return seq.front === 'high' ? 'rechts' : 'links';
   const g = seq?.sectorGeo;
   if (!g?.first || !g?.last || !leg?.from) return null;
   const kx = Math.cos((g.first[0] * Math.PI) / 180);
@@ -144,11 +152,13 @@ export function travelDirection(leg, seq) {
 
 /** Herkunftszeile unter einer Reihung - eine Quelle oder beide. */
 export function sequenceSource(...seqs) {
-  const quellen = new Set(seqs.filter(Boolean).map((s) => (s.source === 'sbb' ? 'sbb' : 'db')));
+  const quellen = new Set(seqs.filter(Boolean).map((s) => s.source || 'db'));
   const mitTriebkopf = seqs.filter(Boolean).some((s) => (s.vehicles || []).some((v) => v.loco));
   const quelle = [
     quellen.has('db') ? 'DB (deutscher Fernverkehr)' : null,
     quellen.has('sbb') ? 'SBB (Train Formation Service; Wagen maßstäblich zueinander, nicht zum Bahnsteig)' : null,
+    quellen.has('ns') ? 'NS (Niederlande; Wagennummern gibt es dort nicht)' : null,
+    quellen.has('irail') ? 'iRail (Belgien; ohne Lage am Bahnsteig)' : null,
   ].filter(Boolean).join(' und ');
   // Die Nase nur erklären, wenn überhaupt eine zu sehen ist. Die Reihung
   // ist am Bahnsteig ausgerichtet: links steht Meter 0. Das ist meist
@@ -183,7 +193,7 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
     const sek = [...(seq.sectors || [])].sort((a, b) => a.start - b.start);
     const ziel = richtung === 'rechts' ? sek[sek.length - 1]?.name : sek[0]?.name;
     const pfeil = el('p', `wagen__dir is-${richtung}`,
-      richtung === 'rechts' ? `Fahrtrichtung → Sektor ${ziel}` : `← Fahrtrichtung Sektor ${ziel}`);
+      richtung === 'rechts' ? `Fahrtrichtung →${ziel ? ` Sektor ${ziel}` : ''}` : `← Fahrtrichtung${ziel ? ` Sektor ${ziel}` : ''}`);
     box.append(pfeil);
   }
 
@@ -239,11 +249,11 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
     // Die Wagennummer steht unter dem Wagen (v2.0), nicht darin - im Wagen
     // ist Platz für Bistro- und Fahrradzeichen.
     const c = el('span', cls.join(' '), '');
-    if (!v.loco && v.n != null) c.dataset.n = v.n;
+    if (!v.loco && v.n) c.dataset.n = v.n;
     c.style.left = pct(v.start);
     c.style.width = breite(v.start, v.end);
     c.title = v.loco ? 'Triebkopf / Lok'
-      : [`Wagen ${v.n}`, v.first && v.second ? '1./2. Klasse' : v.first ? '1. Klasse' : '2. Klasse',
+      : [v.n ? `Wagen ${v.n}` : 'Wagen', v.classUnknown ? null : v.first && v.second ? '1./2. Klasse' : v.first ? '1. Klasse' : '2. Klasse',
         v.dining ? 'Bordrestaurant' : null, v.bike ? 'Fahrradstellplätze' : null,
         v.wheelchair ? 'Rollstuhlplatz' : null, v.closed ? 'geschlossen' : null,
         v.sector ? `Sektor ${(v.sectors?.length ? v.sectors : [v.sector]).join('/')}` : null].filter(Boolean).join(' · ');
@@ -268,7 +278,10 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
   if (ziele.length > 1) {
     const je = seq.trains.map((t, gi) => {
       const r = sek((v) => v.group === gi);
-      return r ? `${t.destination} Sektor ${r}` : null;
+      if (r) return `${t.destination} Sektor ${r}`;
+      // Niederlande ohne Bahnsteigbuchstaben: die Zugteile stehen von vorn nach hinten.
+      const ort = seq.front ? (gi === 0 ? 'vorderer Teil' : gi === seq.trains.length - 1 ? 'hinterer Teil' : 'mittlerer Teil') : null;
+      return ort && t.destination ? `${ort} nach ${t.destination}` : null;
     }).filter(Boolean);
     box.append(el('p', 'wagen__split', `Zug wird geteilt — ${je.join(', ')}. Im richtigen Teil einsteigen.`));
   }
