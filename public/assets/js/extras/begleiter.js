@@ -316,21 +316,81 @@ function umstiegKarte(i) {
   return umstiegPlan.box;
 }
 
+const ohneNull = (n) => String(n ?? '').trim().replace(/^0+/, '');
+
+/** Die Wagenreihung am Einstieg. Fehlt sie noch, wird sie geholt, kurz vor der Abfahrt öfter. */
+function reihungVon(entry) {
+  const { leg } = entry;
+  const now = Date.now();
+  if (!entry.reihung && now > (entry.reihungAb || 0)) {
+    entry.reihungAb = now + (zeitVon(entry, 'departure') - now > 3600_000 ? 900_000 : 120_000);
+    loadSequence({ eva: String(leg.from.id), cat: String(leg.category).trim().toUpperCase(), num: String(leg.trainNumber), time: leg.departure })
+      .then((r) => { entry.reihung = r?.sequence || null; zeichne(); }).catch(() => {});
+  }
+  return entry.reihung;
+}
+
+/** Je Zug ein eigener Wagen: im ICE 514 die 5, im Anschluss die 24. */
+let meineWagen = {};
+const zugVon = ({ leg }) => `${leg.category || ''}${leg.trainNumber || ''}|${String(leg.departure || '').slice(0, 10)}`;
+const wagenIn = (entry) => meineWagen[zugVon(entry)] || '';
+
+/** Die Wagen zum Auswählen, nach Nummer: [{ n, text }]. Ohne Loks und abgesperrte Wagen. */
+export function wagenListe(seq) {
+  const je = new Map();
+  for (const v of seq?.vehicles || []) {
+    const n = ohneNull(v.n);
+    if (!n || v.loco || v.closed || je.has(n)) continue;
+    const klasse = v.classUnknown ? '' : v.first && v.second ? '1./2. Klasse' : v.first ? '1. Klasse' : v.second ? '2. Klasse' : '';
+    je.set(n, { n, text: [n, klasse, v.dining ? 'Bistro' : ''].filter(Boolean).join(' · ') });
+  }
+  return [...je.values()].sort((a, b) => a.n - b.n);
+}
+
+/**
+ * "Dein Wagen" für den nächsten Zug, in den man steigt. Ist seine Reihung
+ * bekannt, stehen nur seine Wagen zur Wahl, sonst ein Feld zum Eintippen.
+ */
+function wagenWahl(now) {
+  const entry = seite === 'jetzt' ? live.legs.find((e) => zeitVon(e, 'departure') > now && hatReihung(e.leg, e.leg.from?.id)) : null;
+  const seq = entry && reihungVon(entry);
+  const liste = wagenListe(seq);
+  // Reihung da, aber ohne Nummern (Niederlande): dann gibt es nichts zu wählen.
+  wagenZeile.hidden = !entry || Boolean(seq && !liste.length);
+  if (wagenZeile.hidden) return;
+  const zug = zugVon(entry);
+  const nr = wagenIn(entry);
+  // Nur bei Änderungen neu bauen: sonst klappt die offene Auswahl jede Sekunde zu.
+  const stand = [zug, liste.map((w) => w.text).join()].join();
+  if (wagenZeile.dataset.stand === stand) return;
+  wagenZeile.dataset.stand = stand;
+  const setze = (wert) => { meineWagen = { ...meineWagen, [zug]: wert }; merke(sessionStorage, WAGEN_KEY, meineWagen); zeichne(); };
+  let feld;
+  if (liste.length) {
+    feld = el('select');
+    feld.append(new Option('wählen', ''));
+    // Reserviert, aber der Zug fährt heute anders: nicht stillschweigend vergessen.
+    if (nr && !liste.some((w) => w.n === ohneNull(nr))) feld.append(new Option(`${nr} (nicht im Zug)`, nr));
+    for (const w of liste) feld.append(new Option(w.text, w.n));
+    feld.value = liste.some((w) => w.n === ohneNull(nr)) ? ohneNull(nr) : nr;
+    feld.addEventListener('change', () => setze(feld.value));
+  } else {
+    feld = el('input');
+    Object.assign(feld, { type: 'text', inputMode: 'numeric', maxLength: 3, placeholder: 'z. B. 24', value: nr });
+    feld.addEventListener('input', () => { feld.value = feld.value.replace(/\D/g, ''); setze(feld.value); });
+  }
+  wagenZeile.replaceChildren(el('span', null, `Dein Wagen im ${trainLabel(entry.leg)}`), feld);
+}
+
 /** Wo der eigene Wagen hält - oder, ohne Wagennummer, der ganze Zug. */
 function wagenKarte(entry) {
   const { leg } = entry;
   if (!hatReihung(leg, leg.from?.id)) return null;
-  const now = Date.now();
-  if (!entry.reihung && now > (entry.reihungAb || 0)) {
-    entry.reihungAb = now + 120_000;
-    loadSequence({ eva: String(leg.from.id), cat: String(leg.category).trim().toUpperCase(), num: String(leg.trainNumber), time: leg.departure })
-      .then((r) => { entry.reihung = r?.sequence || null; zeichne(); }).catch(() => {});
-  }
-  const seq = entry.reihung;
+  const seq = reihungVon(entry);
   const wagen = (seq?.vehicles || []).filter((v) => !v.loco && v.sector);
   if (!wagen.length || !seq.sectors?.length) return null;
-  const nr = String(wagenFeld.value || '').trim();
-  const meiner = nr ? wagen.find((v) => String(v.n ?? '').replace(/^0+/, '') === nr.replace(/^0+/, '')) : null;
+  const nr = wagenIn(entry);
+  const meiner = nr ? wagen.find((v) => ohneNull(v.n) === ohneNull(nr)) : null;
   const an = new Set((meiner ? [meiner] : wagen).map((v) => v.sector));
   const box = el('div', 'begl__karte');
   const kopf = el('div', 'begl__zeile');
@@ -354,10 +414,10 @@ function tippKarte(entry, einsteigen) {
   const s = tippSatz(tip, Boolean(p.to));
   if (!s) return null;
   const box = el('div', 'begl__karte begl__tipp');
-  const nr = String(wagenFeld.value || '').trim().replace(/^0+/, '');
+  const nr = wagenIn(entry);
   const hier = einsteigen && s.wagen ? (entry.reihung?.vehicles || []).find((v) => v.n === s.wagen)?.sector : '';
   box.append(el('small', null, `Zum Aussteigen in ${entry.leg.to?.name || ''}`), el('strong', null, s.titel),
-    el('p', null, nr && s.wagen === nr ? 'Du sitzt schon richtig.' : `${s.text}${hier ? `. Hier steht er in Abschnitt ${hier}` : ''}.`));
+    el('p', null, nr && ohneNull(s.wagen) === ohneNull(nr) ? 'Du sitzt schon richtig.' : `${s.text}${hier ? `. Hier steht er in Abschnitt ${hier}` : ''}.`));
   return box;
 }
 
@@ -701,8 +761,7 @@ const vorhang = el('div', 'begl-vorhang');
 const inhalt = el('div', 'begl__inhalt');
 const reiter = el('div', 'begl__reiter');
 const gpsKnopf = el('button', 'btn begl__gps', 'GPS einschalten');
-const wagenZeile = el('label', 'begl__wagen', 'Dein Wagen');
-const wagenFeld = el('input');
+const wagenZeile = el('label', 'begl__wagen');
 
 function zeichne() {
   if (!live?.journey) return;
@@ -720,7 +779,7 @@ function zeichne() {
   });
   while (inhalt.children.length > teile.length) inhalt.lastElementChild.remove();
   gpsKnopf.hidden = !['tacho', 'gegen'].includes(seite) || live.gps;
-  wagenZeile.hidden = !(seite === 'jetzt' && live.legs.some((e) => hatReihung(e.leg, e.leg.from?.id) && zeitVon(e, 'departure') > now));
+  wagenWahl(now);
 }
 
 /** Auf dem Knopf steht das Wichtigste schon im zugeklappten Zustand. */
@@ -827,19 +886,9 @@ export function setupBegleiter() {
   kopf.append(reiter, zu);
   gpsKnopf.type = 'button';
   gpsKnopf.addEventListener('click', () => { gpsGefragt = true; live.startGps(); live.render(); zeichne(); });
-  wagenFeld.type = 'text';
-  wagenFeld.inputMode = 'numeric';
-  wagenFeld.maxLength = 3;
-  wagenFeld.placeholder = 'z. B. 24';
   // Der Wagen gehört zur Reservierung dieses Tages.
-  const w = lies(sessionStorage, WAGEN_KEY, '');
-  wagenFeld.value = typeof w === 'string' ? w : '';
-  wagenFeld.addEventListener('input', () => {
-    wagenFeld.value = wagenFeld.value.replace(/\D/g, '');
-    merke(sessionStorage, WAGEN_KEY, wagenFeld.value);
-    zeichne();
-  });
-  wagenZeile.append(wagenFeld);
+  const w = lies(sessionStorage, WAGEN_KEY, {});
+  meineWagen = w && typeof w === 'object' && !Array.isArray(w) ? w : {};
   fenster.append(kopf, inhalt, gpsKnopf, wagenZeile);
   vorhang.addEventListener('click', () => setzeOffen(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && offen) setzeOffen(false); });
