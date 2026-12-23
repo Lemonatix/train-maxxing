@@ -1955,11 +1955,20 @@ console.log('\nMeldungen - nur was den eigenen Abschnitt betrifft');
     [da('Hamburg-Harburg: Aufzug defekt', 1, 4), da('Aufzug in Frankfurt (Main) Hbf defekt', 1, 4), da('Hamburg Hbf: Aufzug defekt', 1, 4)], [false, true, true]);
   pruefe('Geltungsbereich und unbekannter Abschnitt', [betrifftAbschnitt({ text: 'x', from: 0, to: 2 }, lauf, 5, 7), betrifftAbschnitt({ text: 'x', from: 4, to: 6 }, lauf, 5, 7), da(hagen, -1, -1)], [false, true, true]);
   pruefe('Aufzug ist kein Verspätungsgrund', ['Aufzug in Uelzen aufgrund von Umbauarbeiten außer Betrieb', 'Bauarbeiten'].map(istGrund), [false, true]);
+  // Alle Gründe, die der Server kennt. Der Ersatzbus ist keiner, er bleibt eine eigene Meldung.
+  const gruende = [...(await import('node:fs')).readFileSync(new URL('../public/api/lib/Providers/DbApi.php', import.meta.url), 'utf8').matchAll(/\b\d+ => '([^']+)'/g)].map((m) => m[1]);
+  pruefe('Jeder Grund der DB wird erkannt, auch die behördliche Maßnahme', [gruende.length > 40, ['Behördliche Maßnahme', ...gruende].filter((t) => !istGrund(t))],
+    [true, ['Ersatzverkehr mit Bus ist eingerichtet']]);
   const spaeter = new Date(Date.now() + 7_200_000).toISOString();
   const abschnitt = { mode: 'train', category: 'ICE', line: '1077', name: 'ICE 1077', jid: 'x', from: { id: '5', name: 'Stuttgart Hbf' }, to: { id: '7', name: 'München Hbf' }, departure: spaeter, arrival: spaeter };
   pruefe('Wichtig für deine Reise: ohne den Aufzug in Hagen',
     tripAlerts({ legs: [abschnitt] }, [{ stops: lauf, messages: [{ text: 'Vorfahrt eines anderen Zuges', from: null, to: null }, { text: hagen, from: null, to: null }] }]).map((h) => h.text),
     ['ICE 1077: Vorfahrt eines anderen Zuges']);
+  const spaeterZug = { hasRealtime: true, delay: 14, stops: lauf.map((h) => ({ ...h, departure: spaeter, arrival: spaeter, delay: 14,
+    departureReal: new Date(Date.parse(spaeter) + 14 * 60_000).toISOString(), arrivalReal: new Date(Date.parse(spaeter) + 14 * 60_000).toISOString() })),
+  messages: [{ text: 'Behördliche Maßnahme', from: null, to: null }, { text: 'Aufzug in Uelzen Gl. 102 / 103 aufgrund von Umbauarbeiten vsl. bis Ende März 2027 außer Betrieb.', from: null, to: null }] };
+  pruefe('Verspätung und Grund stehen in einer Zeile, der Aufzug in Uelzen fehlt',
+    tripAlerts({ legs: [abschnitt] }, [spaeterZug]).map((h) => [h.level, h.text]), [[2, 'ICE 1077: +14 min – Behördliche Maßnahme']]);
 }
 
 // ---------------------------------------------------------------------
