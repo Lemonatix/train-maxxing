@@ -1,4 +1,4 @@
-# train-maxxing
+# train-maxxing-v2.0
 
 Vergleicht Zugverbindungen durch **Schweiz, Deutschland und Österreich** — nicht nur
 nach Preis und Dauer, sondern auch danach, in welchem Zug du sitzt. Mit Abo-Auswahl
