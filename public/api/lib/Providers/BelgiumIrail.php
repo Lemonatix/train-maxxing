@@ -382,6 +382,111 @@ final class BelgiumIrail
         return $delay;
     }
 
+    /**
+     * Die Wagenreihung eines belgischen Zuges, im Format von
+     * CoachSequence::mapSequence(). iRail nennt jeden Wagen mit Bauart,
+     * Plätzen und Länge, aber nicht, wo er am Bahnsteig hält: Abschnitte
+     * fehlen deshalb. Oft wechselt die Reihung unterwegs (der Zug wendet oder
+     * wird geteilt), dann braucht es den Ort des Halts ($lat/$lon).
+     */
+    public function sequence(string $num, ?float $lat = null, ?float $lon = null): ?array
+    {
+        $key = "irail:seq:$num";
+        $teile = $this->cache?->get($key, 600);
+        if (!is_array($teile)) {
+            $res = $this->http->getJson(self::BASE . '/composition/?' . http_build_query([
+                'id' => $num, 'format' => 'json', 'lang' => 'de',
+            ]), $this->headers());
+            if (!$res['ok'] || !is_array($res['json'] ?? null)) {
+                return null;
+            }
+            $teile = self::parseComposition($res['json']);
+            $this->cache?->set($key, $teile);
+        }
+        if (count($teile) < 2 || $lat === null || $lon === null) {
+            // Mehrere Reihungen und kein Ort: lieber keine als die falsche.
+            return count($teile) === 1 ? $teile[0]['seq'] : null;
+        }
+        // Welches Stück der Halt trifft, sagt der Zuglauf: das letzte, das an
+        // ihm oder vorher beginnt.
+        $halte = $this->cache?->get("irail:halte:$num", 600);
+        if (!is_array($halte)) {
+            $res = $this->http->getJson(self::BASE . '/vehicle/?' . http_build_query(['id' => $num, 'format' => 'json', 'lang' => 'de']), $this->headers());
+            $lauf = $res['ok'] && is_array($res['json'] ?? null) ? self::parseVehicle($res['json'], time()) : null;
+            $halte = array_map(static fn($h) => [$h['lat'] ?? null, $h['lon'] ?? null], $lauf['stops'] ?? []);
+            $this->cache?->set("irail:halte:$num", $halte);
+        }
+        return self::segmentAt($teile, $halte, $lat, $lon);
+    }
+
+    /**
+     * @param list<array{from:?array, seq:array}> $teile
+     * @param list<array{0:?float,1:?float}> $halte der Zuglauf
+     */
+    public static function segmentAt(array $teile, array $halte, float $lat, float $lon): ?array
+    {
+        $stelle = static function (float $la, float $lo) use ($halte): ?int {
+            foreach ($halte as $i => $h) {
+                if ($h[0] !== null && $h[1] !== null && self::meters((float) $h[0], (float) $h[1], $la, $lo) < 1500) {
+                    return $i;
+                }
+            }
+            return null;
+        };
+        $hier = $stelle($lat, $lon);
+        $seq = null;
+        foreach ($teile as $t) {
+            $ab = $t['from'] === null ? null : $stelle($t['from'][0], $t['from'][1]);
+            if ($hier !== null && $ab !== null && $ab <= $hier) {
+                $seq = $t['seq'];
+            }
+        }
+        return $seq;
+    }
+
+    /** @return list<array{from:?array{0:float,1:float}, seq:array}> */
+    public static function parseComposition(array $j): array
+    {
+        $out = [];
+        foreach ($j['composition']['segments']['segment'] ?? [] as $s) {
+            $wagen = [];
+            $m = 0.0;
+            $arten = [];
+            foreach ($s['composition']['units']['unit'] ?? [] as $u) {
+                $erste = (int) ($u['seatsFirstClass'] ?? 0) > 0;
+                $zweite = (int) ($u['seatsSecondClass'] ?? 0) > 0;
+                $lang = (float) ($u['lengthInMeter'] ?? 0) ?: 26.0;
+                $typ = (string) ($u['materialType']['parent_type'] ?? '');
+                // Ohne einen Platz: Lok (HLE 18, HLE 27).
+                $lok = !$erste && !$zweite;
+                if (!$lok && $typ !== '') {
+                    $arten[$typ] = ($arten[$typ] ?? 0) + 1;
+                }
+                $wagen[] = [
+                    'n' => '', 'first' => $erste, 'second' => $zweite, 'dining' => false, 'loco' => $lok,
+                    'bike' => (string) ($u['hasBikeSection'] ?? '0') === '1', 'wheelchair' => (string) ($u['hasPrmSection'] ?? '0') === '1',
+                    'closed' => false, 'sector' => '', 'start' => $m, 'end' => $m + $lang, 'group' => 0,
+                ];
+                $m += $lang;
+            }
+            if ($wagen === []) {
+                continue;
+            }
+            arsort($arten);
+            $o = $s['origin'] ?? [];
+            $out[] = [
+                'from' => isset($o['locationY'], $o['locationX']) ? [(float) $o['locationY'], (float) $o['locationX']] : null,
+                'seq'  => [
+                    'platform' => null, 'length' => $m, 'sectors' => [], 'vehicles' => $wagen,
+                    'trains' => [['number' => '', 'category' => '', 'destination' => (string) ($s['destination']['name'] ?? '')]],
+                    'series' => null, 'seriesName' => $arten === [] ? null : (string) array_key_first($arten),
+                    'source' => 'irail',
+                ],
+            ];
+        }
+        return $out;
+    }
+
     /** "BE.NMBS.008814001" -> "8814001" */
     private static function uic(string $id): string
     {
