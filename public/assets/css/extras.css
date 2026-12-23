@@ -1,0 +1,255 @@
+/* Begleiter, Abholmodus, Rückblick, Simulator, Reichweite, Zeitraffer (v2.0).
+   Farben und Rundungen kommen aus v2.css. */
+
+/* ---------- Bausteine ---------------------------------------------------- */
+
+.begl__karte { background: var(--surface-inset); border-radius: 18px; padding: 0.8rem 0.95rem; }
+.begl__karte--bild { padding: 0; overflow: hidden; }
+.begl__karte svg, .begl__bild svg, .begl__tacho svg { display: block; width: 100%; }
+.begl__zeile { display: flex; justify-content: space-between; align-items: center; gap: 0.7rem; }
+.begl__zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.begl__wert small, .begl__wert strong { display: block; }
+.begl small, .begl__karte small, .rueck__klein, .begl__drei small { font-size: 0.8rem; color: var(--text-dim); line-height: 1.35; }
+.begl__wert strong, .begl__zeile > strong { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; overflow-wrap: anywhere; }
+.begl__wert.is-rechts { text-align: right; }
+.is-gut > strong { color: var(--green); }
+.is-knapp > strong, .begl__drei .is-knapp b { color: var(--amber); }
+.is-schlecht > strong { color: var(--rose); }
+.is-akzent > strong { color: var(--accent); }
+.begl__hin { margin: 0; font-size: 0.86rem; color: var(--text-dim); line-height: 1.45; }
+.begl__quelle { margin: 0; font-size: 0.76rem; color: var(--text-muted); line-height: 1.4; }
+.begl__ort { font-size: 15px; font-weight: 600; fill: var(--text); paint-order: stroke; stroke: var(--surface-inset); stroke-width: 4px; }
+
+.begl__drei { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.begl__drei > div { background: var(--surface-inset); border-radius: 15px; padding: 0.65rem 0.4rem; text-align: center; }
+.begl__drei b { display: block; font-size: 1.25rem; letter-spacing: -0.03em; }
+
+/* Die große farbige Karte: immer nur eine Aussage. Weiß auf Farbe in hell und dunkel. */
+.begl__held { display: grid; justify-items: center; text-align: center; padding: 1.15rem 1rem; border-radius: 22px; color: #fff; background: #3c4657; transition: background var(--transition); }
+.begl__held.is-jetzt { background: #d23a50; }
+.begl__held.is-schlecht { background: #a8243a; }
+.begl__held.is-achtung { background: #96590a; }
+.begl__held.is-gut { background: #14794f; }
+.begl .begl__held small, .begl__held small { color: #fff; font-size: 0.86rem; }
+.begl__held b { font-size: 2.1rem; font-weight: 750; letter-spacing: -0.04em; line-height: 1.12; overflow-wrap: anywhere; }
+.begl__held.is-riesig b { font-size: 3.7rem; }
+.begl__held p { margin: 0.2rem 0 0; font-size: 0.86rem; line-height: 1.4; }
+.begl__zeichen svg { display: block; width: 58px; margin-bottom: 0.45rem; }
+
+.begl__liste { list-style: none; margin: 0; padding: 0 0.2rem; display: grid; gap: 0.45rem; font-size: 0.9rem; }
+.begl__liste li { display: flex; gap: 0.65rem; align-items: baseline; }
+.begl__liste li > span { min-width: 0; overflow-wrap: anywhere; }
+
+.begl__reiter { display: flex; flex: 1; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-inset); }
+.begl__reiter button { flex: 1 1 auto; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 0.86rem; font-weight: 600; padding: 0.45rem 0.5rem; cursor: pointer; }
+.begl__reiter .is-active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .begl__reiter .is-active { background: var(--surface-raise); }
+
+/* Regler: der gefüllte Teil über --voll. Schiene und Griff kommen aus style.css. */
+input[type="range"].reich__regler { --thumb: 22px; --slider-track: linear-gradient(90deg, var(--accent) var(--voll, 0%), var(--surface-raise) var(--voll, 0%)); display: block; height: 34px; }
+input[type="range"]:is(.reich__regler, .sim__regler)::-webkit-slider-thumb { border: 0; background: #fff; box-shadow: 0 1px 7px rgba(0, 0, 0, 0.45); }
+input[type="range"]:is(.reich__regler, .sim__regler)::-moz-range-thumb { border: 0; background: #fff; box-shadow: 0 1px 7px rgba(0, 0, 0, 0.45); }
+input[type="range"]:is(.reich__regler, .sim__regler)::-moz-range-progress { background: none; }
+
+/* ---------- Begleiter: Knopf am Rand, Fenster klappt seitlich aus -------- */
+
+.begl-knopf {
+  position: fixed; right: 0; top: calc(92px + env(safe-area-inset-top, 0px)); z-index: 65;
+  display: grid; justify-items: center; gap: 1px; min-width: 58px; padding: 0.5rem 0.45rem 0.55rem 0.55rem;
+  border: 0; border-radius: 20px 0 0 20px; color: #fff; background: #3c4657; font: inherit; font-size: 0.76rem; line-height: 1.2; cursor: pointer;
+  box-shadow: var(--shadow-lg); animation: begl-rein 420ms var(--ease-out) both; transition: background var(--transition), padding var(--transition);
+}
+.begl-knopf[hidden] { display: none; }
+.begl-knopf:hover { padding-right: 0.8rem; }
+.begl-knopf:active { transform: none; }
+.begl-knopf.is-jetzt { background: #d23a50; }
+.begl-knopf.is-schlecht { background: #a8243a; }
+.begl-knopf.is-achtung { background: #96590a; }
+.begl-knopf.is-gut { background: #14794f; }
+.begl-knopf b { font-size: 0.88rem; font-weight: 700; }
+.begl-knopf__bild svg { display: block; width: 32px; }
+/* Weiter unten auf der Seite nur das Zeichen, halb so breit. */
+.begl-knopf.is-schmal { min-width: 0; padding: 0.35rem 0.3rem; border-radius: 16px 0 0 16px; }
+.begl-knopf.is-schmal :is(b, span:not(.begl-knopf__bild)) { display: none; }
+.begl-knopf.is-schmal .begl-knopf__bild svg { width: 26px; }
+@keyframes begl-rein { from { transform: translateX(100%); } to { transform: none; } }
+
+.begl {
+  position: fixed; z-index: 72; top: 0; right: 0; bottom: 0; width: min(410px, calc(100vw - 26px));
+  display: flex; flex-direction: column; gap: 0.75rem; background: var(--surface-solid); border-radius: 28px 0 0 28px; box-shadow: var(--shadow-lg), 0 0 0 1px var(--border);
+  padding: calc(0.8rem + env(safe-area-inset-top, 0px)) 0.9rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(105%); visibility: hidden; transition: transform 420ms var(--ease-out), visibility 0s 420ms;
+}
+.begl.is-offen { transform: none; visibility: visible; transition: transform 420ms var(--ease-out); }
+[data-theme="dark"] .begl { background: #12151b; }
+[data-theme="dark"] .begl :is(.begl__karte, .begl__drei > div, .begl__reiter) { background: #1a1e26; }
+[data-theme="dark"] .begl .begl__ort { stroke: #1a1e26; }
+.begl__kopf { display: flex; align-items: center; gap: 0.5rem; }
+.begl__zu { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-inset); color: var(--text); cursor: pointer; }
+.begl__zu svg { width: 20px; }
+.begl__inhalt { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 0.7rem; }
+.begl__inhalt > * { flex: none; }
+.begl h4 { margin: 0.2rem 0.2rem -0.25rem; font-size: 0.82rem; font-weight: 600; color: var(--text-dim); }
+.begl__gps { width: 100%; }
+.begl__wagen { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0 0.2rem; font-size: 0.88rem; color: var(--text-dim); }
+.begl__wagen input { width: 6rem; text-align: center; }
+.begl__wagen[hidden], .begl__gps[hidden] { display: none; }
+.begl-vorhang { position: fixed; inset: 0; z-index: 71; background: rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 300ms; }
+@media (max-width: 900px) { .begl-vorhang.is-offen { opacity: 1; pointer-events: auto; } }
+
+.begl__abs { display: flex; gap: 4px; margin-top: 0.55rem; }
+.begl__abs span { flex: 1; text-align: center; font-size: 0.8rem; font-weight: 650; padding: 0.3rem 0; border-radius: 7px; background: var(--surface-raise); color: var(--text-muted); }
+.begl__abs .is-an { background: var(--accent); color: var(--accent-text); }
+
+.begl__radar { display: grid; gap: 0.7rem; }
+.begl__legende { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0; padding: 0 0.95rem 0.8rem; font-size: 0.82rem; font-weight: 600; }
+.begl__legende span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 0.4rem; border-radius: 50%; background: var(--accent); }
+.begl__legende .is-er::before { background: var(--purple); }
+.begl__puffer { position: relative; height: 27px; margin-top: 0.6rem; border-radius: 99px; background: var(--surface-raise); overflow: hidden; }
+.begl__puffer::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--luft); background: var(--green); opacity: 0.45; transition: width 600ms var(--ease); }
+.begl__puffer.is-knapp::before { background: var(--amber); }
+.begl__puffer.is-schlecht::before { background: var(--rose); }
+.begl__puffer span { position: relative; padding-left: 0.8rem; font-size: 0.82rem; font-weight: 650; line-height: 27px; }
+.begl__satz { margin: 0 0.2rem; font-size: 0.9rem; font-weight: 600; color: var(--green); }
+.begl__satz.is-knapp { color: var(--amber); }
+.begl__satz.is-schlecht { color: var(--rose); }
+
+.begl__bild { border-radius: 22px; overflow: hidden; }
+.begl__gross { padding: 0 0.3rem; }
+.begl .begl__gross small { font-size: 0.92rem; font-weight: 650; color: var(--accent); }
+.begl__gross b { display: block; font-size: 1.85rem; font-weight: 750; letter-spacing: -0.035em; line-height: 1.12; overflow-wrap: anywhere; }
+.begl__gross p { margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--text-dim); line-height: 1.4; }
+.begl__seiten { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.7rem; padding: 0 0.2rem; font-size: 0.86rem; line-height: 1.25; }
+.begl__seiten::before { content: ""; position: absolute; left: 50%; top: 4px; bottom: 0; width: 4px; margin-left: -2px; border-radius: 3px; background: var(--surface-raise); }
+.begl__seiten > span { font-size: 0.78rem; color: var(--text-muted); }
+.begl__seiten .l { grid-column: 1; text-align: right; }
+.begl__seiten .r { grid-column: 2; }
+.begl__seiten span.r { grid-row: 1; }
+.begl__seiten small { display: block; }
+.begl__seiten .m { grid-column: 1 / -1; justify-self: center; position: relative; padding: 0.22rem 0.8rem; border-radius: 99px; font-size: 0.78rem; background: var(--surface-raise); color: var(--text-dim); }
+
+.begl__tacho { margin: 0 1.6rem -0.9rem; }
+.begl__tacho path { transition: stroke-dasharray 900ms linear; }
+.begl__tempo { font-size: 70px; font-weight: 750; letter-spacing: -0.05em; fill: var(--text); }
+.begl__einheit { font-size: 14px; fill: var(--text-dim); }
+.begl__skala { font-size: 10.5px; fill: var(--text-muted); }
+.begl__hoehe { margin: 0.4rem 0 0.2rem; }
+.begl__hoehe svg { overflow: visible; }
+
+.begl__treffen { position: relative; height: 138px; }
+.begl__treffen > svg { height: 100%; }
+.begl__zug { position: absolute; width: 58%; }
+.begl__zug--er { top: 14px; right: 3%; transform: translateX(var(--x, 0%)) scaleX(-1); transition: transform 1s linear; }
+.begl__zug--ich { bottom: 16px; left: 3%; }
+
+/* ---------- Abholen ------------------------------------------------------ */
+
+.abholen { display: grid; gap: 0.7rem; max-width: 560px; margin: 0 auto 1rem; padding: 1rem; border-radius: 26px; background: var(--surface); box-shadow: var(--shadow-md); }
+.abholen[hidden], .abholen.is-elsewhere, .abholen [hidden] { display: none; }
+.abholen:has(> .abholen__start:not([hidden])) { padding: 0; background: none; box-shadow: none; }
+.abholen__titel { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
+.abholen__mehr { display: grid; gap: 0.6rem; }
+.abholen__von { position: relative; }
+.abholen__reihe { display: flex; gap: 0.5rem; }
+.abholen__reihe input { flex: 1 1 0; width: auto; min-width: 0; }
+.abholen .abholen__hier { flex: 0 0 auto; width: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
+.abholen__hier svg { width: 17px; }
+.abholen__zu { justify-self: start; }
+@media (max-width: 480px) { .abholen__hier span { display: none; } }
+
+/* ---------- Rückblick und Sammlung --------------------------------------- */
+
+.rueck-karte { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; margin: 1.3rem 0 0.4rem; padding: 1rem 1.15rem; border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-md); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rueck-karte__text { display: grid; font-size: 0.86rem; color: var(--text-dim); }
+.rueck-karte small { font-size: 0.86rem; }
+.rueck-karte strong { font-size: 1.8rem; letter-spacing: -0.04em; line-height: 1.2; color: var(--text); }
+.rueck-karte__zug { flex: 0 1 150px; }
+.rueck-karte__zug svg { display: block; width: 100%; }
+
+dialog.extra { width: min(560px, calc(100vw - 24px)); }
+.extra .info__body { display: flex; flex-direction: column; gap: 0.7rem; }
+.extra .info__body > * { flex: none; }
+.rueck__klein, .rueck__jahr, .rueck__gross { margin: 0; }
+.rueck__jahr { margin-top: -0.7rem; font-size: 2.7rem; font-weight: 780; letter-spacing: -0.045em; line-height: 1.15; }
+.rueck__gross { font-size: 2.3rem; font-weight: 750; letter-spacing: -0.045em; line-height: 1.1; }
+.rueck__gross + .rueck__klein { margin-top: -0.55rem; }
+.rueck__karte { width: 100%; height: 320px; border-radius: 22px; background: var(--surface-inset); }
+.rueck__sammlung { display: grid; gap: 0.6rem; margin-top: 1rem; }
+.rueck__sammlung h3 { margin: 0; font-size: 0.95rem; }
+.rueck__balken { height: 8px; border-radius: 9px; background: var(--surface-raise); overflow: hidden; }
+.rueck__balken i { display: block; height: 100%; border-radius: 9px; background: var(--accent); }
+.rueck__gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
+.rueck__gitter > div { padding: 0.9rem 0.75rem 0.6rem; border-radius: 16px; background: var(--surface-inset); }
+.rueck__gitter b { display: block; margin-top: 0.55rem; font-size: 0.88rem; line-height: 1.25; }
+.rueck__gitter small { font-size: 0.76rem; color: var(--text-dim); }
+.rueck__gitter .is-zu { opacity: 0.6; }
+.rueck__fahrten li > span { flex: 1; }
+.rueck__weg { border: 0; background: none; color: var(--text-muted); font-size: 1.2rem; line-height: 1; padding: 0.2rem 0.5rem; cursor: pointer; }
+
+/* ---------- Simulator am Umstieg ----------------------------------------- */
+
+.sim__inhalt { display: grid; gap: 0.6rem; padding: 0.7rem 0 0.4rem; max-width: 460px; }
+.sim__gross { margin: 0; }
+.sim__gross small { display: block; font-size: 0.84rem; color: var(--text-dim); }
+.sim__gross b { font-size: 1.9rem; font-weight: 750; letter-spacing: -0.04em; line-height: 1.1; color: var(--green); }
+.sim__gross.is-knapp b { color: var(--amber); }
+.sim__gross.is-schlecht b { color: var(--rose); }
+.sim__spur { position: relative; display: flex; gap: 3px; margin: 0.3rem 11px 0; }
+.sim__spur i { flex: 1 1 0; height: 12px; border-radius: 5px; background: var(--green); }
+.sim__spur .is-knapp { background: var(--amber); }
+.sim__spur .is-schlecht { background: var(--rose); }
+input[type="range"].sim__regler { --thumb: 22px; --slider-track: transparent; position: absolute; left: -11px; top: -11px; width: calc(100% + 22px); height: 34px; }
+.sim__skala { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--text-muted); }
+.sim__kette { display: grid; gap: 0.5rem; padding: 0.8rem 0.95rem; border-radius: 18px; background: var(--surface-inset); font-size: 0.92rem; }
+.sim__kette > div { display: flex; justify-content: space-between; gap: 1rem; }
+.sim .begl__karte, .sim .sim__kette { background: var(--surface-raise); }
+[data-theme="light"] .sim :is(.begl__karte, .sim__kette) { background: var(--surface-solid); }
+.sim__kette .is-neu b { color: var(--green); }
+.sim__satz { margin: 0; font-size: 0.84rem; color: var(--green); }
+.sim__satz.is-knapp { color: var(--amber); }
+.sim__satz.is-schlecht { color: var(--rose); }
+
+/* ---------- Wie weit komme ich? ------------------------------------------ */
+
+.reich-knopf { display: inline-flex; align-items: center; gap: 0.45rem; align-self: start; justify-self: start; margin: 0.6rem 0 0; padding: 0.4rem 0.85rem 0.4rem 0.6rem; border: 0; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.reich-knopf[hidden] { display: none; }
+.reich-knopf svg { width: 20px; flex: none; }
+dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
+.reich__buehne { position: relative; }
+.reich__karte .map__viewport { height: min(52dvh, 480px); }
+.reich__karte .map__hint { display: none; }
+.reich__flaeche { fill: color-mix(in srgb, var(--accent) calc(var(--stufe) * 100%), var(--amber)); opacity: calc(0.16 + var(--stufe) * 0.2); }
+.reich__punkt { fill: var(--accent); }
+.reich__punkt.is-gross { fill: var(--surface); stroke: var(--accent); stroke-width: 2.2; }
+.reich__name { font-size: 11.5px; font-weight: 650; fill: var(--text); paint-order: stroke; stroke: var(--surface-solid); stroke-width: 3.5px; stroke-linejoin: round; }
+.reich__start { fill: var(--accent); stroke: #fff; stroke-width: 2.6; }
+.reich__gewaehlt { fill: none; stroke: var(--text); stroke-width: 3; }
+.reich__wahl { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.65rem 0.7rem 0.65rem 1rem; border-radius: 18px; background: var(--surface-solid); box-shadow: var(--shadow-lg); }
+.reich__wahl[hidden] { display: none; }
+.reich__wahl strong, .reich__wahl small { display: block; }
+.reich__wahl small { color: var(--text-dim); }
+.reich__chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.reich__chips button { border: 0; border-radius: 99px; background: var(--surface-inset); color: var(--text); font: inherit; font-size: 0.84rem; padding: 0.35rem 0.8rem; cursor: pointer; }
+.extra--weit select { font-weight: 700; }
+
+/* ---------- Zeitraffer ---------------------------------------------------- */
+
+.map-bar .film-knopf { flex: 0 0 auto; width: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
+.film-knopf.is-on { color: var(--accent); }
+.film__bild { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Der Film hat die Karte für sich: Routen und Halte solange weg. */
+.is-film .map__svg { visibility: hidden; }
+.is-film .map__tiles { opacity: 0.8; }
+.film { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: 26px; max-width: 520px; margin: auto; padding: 0.7rem 0.95rem 0.6rem; border-radius: 22px; background: color-mix(in srgb, var(--surface-solid) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow-lg); }
+.film__kopf { display: flex; align-items: center; gap: 0.8rem; }
+.film__kopf > div { flex: 1; min-width: 0; }
+.film__kopf small { display: block; font-size: 0.82rem; color: var(--text-dim); }
+.film__zeit { display: block; font-size: 1.9rem; font-weight: 750; letter-spacing: -0.045em; line-height: 1.05; }
+.film__play { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: #fff; cursor: pointer; }
+.film__play svg { width: 24px; }
+.film__zu { border: 0; border-radius: 99px; background: var(--surface-raise); color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 600; padding: 0.5rem 0.95rem; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .begl, .begl.is-offen, .begl-vorhang, .begl__puffer::before, .begl__tacho path, .begl__zug--er { transition: none; }
+  .begl-knopf { animation: none; }
+}
