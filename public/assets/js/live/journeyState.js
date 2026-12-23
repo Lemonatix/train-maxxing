@@ -5,7 +5,7 @@
  * was mehrere Teile brauchen, wird importiert.
  */
 import { api } from '../api.js';
-import { GRUND_RE, minutenSpaet, tafelGruende } from './util.js';
+import { istGrund, minutenSpaet, tafelGruende } from './util.js';
 import { LiveTracker } from './liveTracker.js';
 
 /** Methoden von LiveTracker (siehe liveTracker.js). */
@@ -23,7 +23,7 @@ export const journeyStateMethods = {
     if (!data || entry.reasonsLoading) return;
     const spaet = (LiveTracker.liveDelay(entry) || 0) >= 5 || LiveTracker.isCancelled(entry);
     const text = (m) => (typeof m === 'string' ? m : m?.text) || '';
-    if (!spaet || (data.messages || []).some((m) => GRUND_RE.test(text(m)))) return;
+    if (!spaet || (data.messages || []).some((m) => istGrund(text(m)))) return;
     entry.reasonsLoading = true;
     try {
       const gruende = await LiveTracker.boardReasons(entry.leg);
