@@ -1074,7 +1074,12 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__badge.is-late { background: color-mix(in srgb, var(--rose) 16%, transparent); color: var(--rose); }
 .live__badge.is-early { background: var(--green-soft); color: var(--green); }
 .live__card--head .live__title > .live__close { margin-left: auto; flex: none; }
-.live__card--head .live__badge + .live__close { margin-left: 0.35rem; }
+.live__card--head .live__title > .live__save { margin-left: auto; flex: none; }
+.live__card--head :is(.live__badge, .live__save) + :is(.live__save, .live__close) { margin-left: 0.35rem; }
+.live__save { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--surface-inset); color: var(--text-dim); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.live__save.is-on { color: var(--amber); }
+/* Der Knopf des Begleiters ragt auf dem Handy in diese Zeile und verdeckte das ×. */
+@media (max-width: 900px) { body:has(.begl-knopf:not([hidden])) .live__card--head .live__title { padding-right: 2.6rem; } }
 .live__card--head .live__eta { margin-top: 0.7rem; }
 .live__card--head .live__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.85rem; padding: 0; border: 0; }
 .live__card--head .live__gps { border: 0; border-radius: 999px; padding: 0.5rem 0.95rem; background: var(--surface-inset);
