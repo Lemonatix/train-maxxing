@@ -310,13 +310,11 @@ export const viewMethods = {
 
     head.append(ctl);
 
-    // Was "Hinweise an" gerade bedeutet - das hängt am Gerät und am Server.
-    if (this.notify) {
+    // Nur wenn "Benachrichtigen" gerade NICHT bei gesperrtem Bildschirm geht,
+    // steht hier, warum. Läuft alles, braucht es keinen Text.
+    if (this.notify && !(this.push?.on && this.push?.running)) {
       let text;
-      if (this.push?.on && this.push?.running) {
-        text = 'Auch bei gesperrtem Bildschirm: Abfahrt 15 Min vorher, Umstieg 5 Min vorher (Nahverkehr 2), '
-          + 'Ankunft, Verspätung (sobald sie sich um 5 Min ändert), Gleiswechsel, Ausfall.';
-      } else if (this.push?.on) {
+      if (this.push?.on) {
         text = 'Gerade nur, solange die App offen ist: Auf diesem Server läuft der Minutentakt nicht, '
           + 'der die Hinweise bei gesperrtem Bildschirm verschickt.';
       } else if (IS_IOS && !IS_STANDALONE) {
