@@ -2030,9 +2030,10 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   background: var(--amber-soft);
 }
 
-/* Zeiten wie in der Verfolgung (.live__stop-times). */
+/* Zeiten wie bei den Zwischenhalten der Verbindungen (.stop__time). */
+.train-panel__stop .stop__time { flex: 0 0 3.2rem; }
 .train-panel__stop.is-past .train-panel__name { color: var(--text-muted); }
-.train-panel__stop.is-cancelled .live__stop-real { display: none; }
+.train-panel__stop.is-cancelled .stop__real { display: none; }
 
 .train-panel__name { flex: 1 1 auto; color: var(--text-dim); }
 
