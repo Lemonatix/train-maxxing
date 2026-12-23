@@ -255,9 +255,8 @@ final class GermanyGtfsRt
      * keiner gebaut ist.
      *
      * SPEICHER: Mit json_decode() belegte der ganze Fahrplan (2,5 MB als
-     * Datei, 70 000 Einträge) 64 MB. Zusammen mit dem Stream und den Feeds der
-     * Nachbarländer riss die weit herausgezoomte Karte die 128 MB von PHP und
-     * bekam einen Fehler 500. Deshalb wird die Datei als Text durchgegangen,
+     * Datei, 70 000 Einträge) 64 MB. Mit dem Stream waren es über 100 MB, nah
+     * an den üblichen 128 MB von PHP. Deshalb wird die Datei als Text durchgegangen,
      * und nur was gesucht ist, wird zum Array.
      *
      * @param array<string,true> $starts "LINIE|HHMM" (Abfahrt am ersten Halt)
