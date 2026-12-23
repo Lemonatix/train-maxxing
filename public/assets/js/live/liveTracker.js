@@ -115,6 +115,7 @@ export class LiveTracker {
     this.alerted = new Map();
     this.alertBaseline = true;
     this.shareState = null;
+    this.shareWahl = false;
     this.panelLeg = null;
     this.panel.hidden = false;
 
