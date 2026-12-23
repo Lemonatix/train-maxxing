@@ -70,6 +70,18 @@ const UMRISS = {
   ort: '<path d="M-40 0 V-14 L-30 -22 L-20 -14 V-20 L-8 -30 L4 -20 V-12 L14 -20 L24 -12 V0Z"/>',
 };
 
+/** Die Spitze jedes Umrisses, dort sitzt der Punkt des Namensschilds. */
+const SPITZE = {
+  berg: [0, -57], burg: [15, -60], schloss: [0, -44], kirche: [0, -76], kloster: [-10, -42], turm: [0, -80], see: [0, -6],
+  stadion: [0, -31], staumauer: [0, -34], kraftwerk: [-18, -48], bruecke: [0, -20], ort: [-8, -30],
+};
+const mitteVon = (seite) => (seite === 'links' ? 100 : 180);
+/** Wo das Namensschild im Bild sitzt, in Prozent von links und oben. */
+export function schildOrt(kind, seite) {
+  const [x, y] = SPITZE[kind] || [0, -6];
+  return [((mitteVon(seite) + x) / 276) * 100, ((140 + y) / 190) * 100];
+}
+
 const HIMMEL = {
   nacht: ['#0b1226', '#1b2745', '#2f3c5e', '#141b2b', '#0e141f'],
   daemmerung: ['#2b4a78', '#d98a72', '#f4c98d', '#4d4a62', '#2a3a35'],
@@ -88,7 +100,7 @@ export function tageszeit(t = Date.now()) {
 /** Der Blick aus dem Fenster: Himmel nach Tageszeit, am Horizont der Umriss. */
 export function fensterSvg(kind, seite, zeit = tageszeit()) {
   const [oben, mitte, unten, hinten, vorn] = HIMMEL[zeit];
-  const x = seite === 'links' ? 100 : 180;
+  const x = mitteVon(seite);
   const felder = [];
   for (let i = 0; i < 20; i++) felder.push(`M${-140 + i * 28} 190 L${20 + i * 12} 158`);
   const licht = zeit === 'nacht'
