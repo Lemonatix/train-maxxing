@@ -4,7 +4,7 @@
  * Teil von map.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { IOS, NS, STANDALONE, geoErrorText } from './util.js';
+import { NS, geoErrorText } from './util.js';
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const locationMethods = {
@@ -20,8 +20,7 @@ export const locationMethods = {
    *      frische Position bekommen.
    *   2) Netzbasiert (enableHighAccuracy: false) — falls (1) fehlschlägt,
    *      z.B. weil GPS abgeschaltet ist.
-   *   3) IP-Fallback (ipapi.co) — nur, wenn beide Browser-Wege scheitern.
-   *   4) Anschließend läuft watchPosition weiter und aktualisiert die
+   *   3) Anschließend läuft watchPosition weiter und aktualisiert die
    *      Position, bis eine Zielgenauigkeit erreicht ist oder ein Timeout
    *      abläuft. So wird der erste GPS-Fix mit der Zeit präziser.
    *
@@ -46,7 +45,7 @@ export const locationMethods = {
       btn?.classList.remove('is-busy');
       btn?.removeAttribute('aria-busy');
     };
-    const apply = (lat, lon, accuracy, source) => {
+    const apply = (lat, lon, accuracy) => {
       done();
       this.setUserLocation(lat, lon, accuracy);
       this.center = { lat, lon };
@@ -55,9 +54,7 @@ export const locationMethods = {
       if (this.zoom < 12) this.zoom = 13;
       this.render();
       this.onViewChange && this.onViewChange();
-      if (source === 'ip') {
-        this.setHint('Ungefährer Standort per IP (Browser-GPS nicht verfügbar).');
-      } else if (accuracy > 100) {
+      if (accuracy > 100) {
         this.setHint('Position verfeinert sich… (aktuell ±' + Math.round(accuracy) + ' m)');
       }
     };
@@ -67,7 +64,7 @@ export const locationMethods = {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
-        apply(latitude, longitude, accuracy, 'fine');
+        apply(latitude, longitude, accuracy);
         // Wenn der erste Fix noch nicht sehr präzise ist, watchPosition
         // starten, damit spätere GPS-Fixes die Position verfeinern.
         if (accuracy > 20) this.startGeoWatch();
@@ -75,19 +72,6 @@ export const locationMethods = {
       (errFine) => {
         console.warn('[locate] fine failed:', errFine.code, errFine.message);
         if (errFine.code === errFine.PERMISSION_DENIED) {
-          // iOS-Web-App: lehnt oft ab, obwohl alles erlaubt ist (siehe
-          // geoErrorText). Dann wenigstens ungefähr über die IP, mit einer
-          // kurzen Erklärung statt der langen roten Anleitung.
-          if (IOS && STANDALONE) {
-            this.locateByIp()
-              .then(({ lat, lon, acc }) => {
-                apply(lat, lon, acc, 'ip');
-                this.setHint('Ungefährer Standort per IP — iOS gibt der Web-App das GPS nicht. '
-                  + 'In Safari geöffnet klappt es meist genau.');
-              })
-              .catch(() => { done(); this.setHint(errMsg(errFine), true); });
-            return;
-          }
           done();
           this.setHint(errMsg(errFine), true);
           return;
@@ -96,18 +80,12 @@ export const locationMethods = {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const { latitude, longitude, accuracy } = pos.coords;
-            apply(latitude, longitude, accuracy, 'coarse');
+            apply(latitude, longitude, accuracy);
           },
           (errCoarse) => {
             console.warn('[locate] coarse failed:', errCoarse.code, errCoarse.message);
-            // Schritt 3: IP-Fallback.
-            this.locateByIp()
-              .then(({ lat, lon, acc }) => apply(lat, lon, acc, 'ip'))
-              .catch((ipErr) => {
-                console.warn('[locate] ip fallback failed:', ipErr);
-                done();
-                this.setHint(errMsg(errCoarse), true);
-              });
+            done();
+            this.setHint(errMsg(errCoarse), true);
           },
           { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
         );
@@ -156,24 +134,6 @@ export const locationMethods = {
       clearTimeout(this._geoWatchStop);
       this._geoWatchStop = null;
     }
-  },
-
-  /**
-   * Notfall-Fallback: fragt einen kostenlosen IP-Geolocation-Dienst an,
-   * wenn der Browser den Standort nicht liefern kann. Genauigkeit ist grob
-   * (meist stadtgenau), reicht aber, um die Karte sinnvoll zu zentrieren.
-   */
-  async locateByIp() {
-    const res = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
-    if (!res.ok) throw new Error('ipapi: HTTP ' + res.status);
-    const data = await res.json();
-    const lat = Number(data.latitude);
-    const lon = Number(data.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-      throw new Error('ipapi: keine Koordinaten');
-    }
-    // IP-Ortung ist typischerweise auf Stadt genau; ~5 km Halo als Hinweis.
-    return { lat, lon, acc: 5000 };
   },
 
   /** Speichert den letzten Standort und rendert die Karte neu. */
