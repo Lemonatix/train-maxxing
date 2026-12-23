@@ -26,6 +26,11 @@ import { dbLinkId, formSummary, loadCatalogue, loadFxRates, openDbLink, prefillL
 import { scheduleLiveTrains, showLiveMap } from './app/livemap.js';
 import { setupTrainSearch, showTrainDetails } from './app/trainpanel.js';
 import { applyShareUrl, setupShare } from './app/share.js';
+import { setupBegleiter } from './extras/begleiter.js';
+import { setupAbholen } from './extras/abholen.js';
+import { setupReichweite } from './extras/reichweite.js';
+import { setupZeitraffer } from './extras/zeitraffer.js';
+import { logbuch } from './extras/logbuch.js';
 
 // ======================================================================
 // Start
@@ -205,6 +210,14 @@ document.addEventListener('DOMContentLoaded', () => {
   formSummary();
   setupResize();
   setupShare();
+  // v2.0: Begleiter am Rand, Abholmodus, "Wie weit komme ich?", Zeitraffer.
+  setupBegleiter();
+  setupAbholen();
+  setupReichweite();
+  setupZeitraffer();
+  // Für den Rückblick: gemerkte Reisen von früher und jede angekommene Fahrt.
+  logbuch.sammle();
+  setInterval(() => { if (live.journey && live.arrivedAt() != null) logbuch.note(live.journey); }, 20_000);
   loadCatalogue();
   loadFxRates();
   applyStateToForm();
