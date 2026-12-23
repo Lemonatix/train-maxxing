@@ -279,8 +279,19 @@ export const viewMethods = {
     teilen.type = 'button';
     teilen.title = 'Einen Link verschicken, mit dem andere diese Fahrt live mitverfolgen.';
     teilen.disabled = this.shareState === 'teile …';
-    teilen.addEventListener('click', () => this.share());
+    // Erst die Frage, für wen: zum Mitlesen oder zum Abholen (extras/abholen.js).
+    teilen.addEventListener('click', () => { this.shareWahl = !this.shareWahl; this.render(); });
+    teilen.setAttribute('aria-expanded', String(Boolean(this.shareWahl)));
     ctl.append(teilen);
+    if (this.shareWahl) {
+      for (const [text, abholen] of [['Nur mitverfolgen', false], ['Holt mich ab', true]]) {
+        const b = el('button', 'live__gps live__share-wahl', text);
+        b.type = 'button';
+        b.title = abholen ? 'Wer den Link öffnet, sieht, wann es Zeit zum Losfahren ist.' : 'Wer den Link öffnet, sieht deine Fahrt live.';
+        b.addEventListener('click', () => this.share({ abholen }));
+        ctl.append(b);
+      }
+    }
 
     const stand = this.updatedAt ? `Stand ${fmtTime(this.updatedAt.toISOString())}` : '';
     const stamp = el('span', 'live__stamp',
