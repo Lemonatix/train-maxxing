@@ -3042,9 +3042,10 @@ Unten im Reiter **Reisen** erzeugt **Sync-Code erstellen** einen Code wie
 `K7QM-2XPA-9DTE-R4HB-6WNC` (20 Zeichen, rund 100 Bit Zufall). Auf dem anderen
 Gerät tippt man ihn unter „Reisen" ein oder öffnet den geteilten Link
 (`#sync=…`); der fragt vor dem Verbinden nach. Danach gleichen die Geräte ihre
-**Reisen, Lieblingsorte (★), Abos und Lieblingszüge** ab: beim Start, beim
-Zurückkehren in die App, wenn wieder Netz da ist, und kurz nach jeder Änderung
-(`sync.js`, `syncView.js`). Nur die zuletzt benutzten Orte bleiben auf dem
+**Reisen, die verfolgte Fahrt, Lieblingsorte (★), Abos, Lieblingszüge und den
+Rückblick** ab: beim Start, beim
+Zurückkehren in die App, wenn wieder Netz da ist, kurz nach jeder Änderung und
+bei offener App jede Minute (`sync.js`, `syncView.js`). Nur die zuletzt benutzten Orte bleiben auf dem
 Gerät — sie sind dessen Gedächtnisstütze, kein Wunsch des Nutzers.
 
 - **Der Server kann die Reisen nicht lesen.** Aus dem Code leitet der Browser
@@ -3065,6 +3066,11 @@ Gerät — sie sind dessen Gedächtnisstütze, kein Wunsch des Nutzers.
   (`prefsChanged()` in `app.js`), nicht ein geteilter Link mit `?abos=…`.
   Haben beide Seiten nie etwas geändert, gewinnt die nicht leere — ein frisch
   verbundenes Gerät löscht so nicht die Abos des anderen.
+- **Die verfolgte Fahrt** (`tracked.js`): Es gibt nur eine, die zuletzt
+  gestartete gilt. Beenden wirkt überall. Abgeglichen wird, welche Fahrt es
+  ist, und ihre erwartete Ankunft; die Echtzeit holt sich jedes Gerät selbst.
+  Hält ein Gerät die Fahrt nur nach Fahrplan für vorbei, beendet das die
+  anderen nicht. GPS und Benachrichtigungen bleiben je Gerät.
 - **Format:** Die Reisen stehen im Block, wo Version 1 sie erwartet;
   Lieblingsorte und Einstellungen sind zusätzliche Felder. Ein noch nicht neu
   geladenes Gerät verliert dadurch keine Reisen — es lässt nur die neuen
