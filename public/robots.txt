@@ -1,0 +1,6 @@
+# Die Schnittstelle fragt bei jedem Aufruf fremde Dienste ab - nichts für
+# Suchmaschinen. Gilt nur, wenn public/ das Hauptverzeichnis der Domain ist.
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://train-maxxing.de/sitemap.xml
