@@ -9,7 +9,7 @@ import { setFxRates } from '../scoring.js';
 import { geoErrorText } from '../map.js';
 import { setupAutocomplete, renderFavoriteChips } from '../autocomplete.js';
 import { places } from '../favorites.js';
-import { trips } from '../trips.js';
+import { trips, tripKey } from '../trips.js';
 import { $, state } from './state.js';
 import { applyStateToForm, draw, runSearch } from './search.js';
 import { showTab } from './tabs.js';
@@ -272,6 +272,27 @@ export function saveTrip(journey) {
     to: benennen(state.to, zuege[zuege.length - 1] && { from: zuege[zuege.length - 1].to }),
     travelClass: state.travelClass,
     discounts: state.discounts,
+  });
+}
+
+/** Was zuletzt am Live-Fenster abgewählt wurde: ein zweiter Tipp holt es unverändert zurück. */
+let abgewaehlt = null;
+
+/**
+ * Stern im Live-Fenster. Start und Ziel kommen aus der Fahrt selbst: im
+ * Suchformular steht inzwischen vielleicht etwas anderes.
+ */
+export function saveTrackedTrip(journey) {
+  const key = tripKey(journey);
+  const da = trips.all().find((t) => t.key === key);
+  if (da) abgewaehlt = da;
+  const alt = !da && abgewaehlt?.key === key ? abgewaehlt : null;
+  const zuege = (journey.legs || []).filter((l) => l.mode !== 'walk');
+  return trips.toggle(journey, {
+    from: alt?.from || zuege[0]?.from,
+    to: alt?.to || zuege[zuege.length - 1]?.to,
+    travelClass: alt?.travelClass || state.travelClass,
+    discounts: alt?.discounts || state.discounts,
   });
 }
 
