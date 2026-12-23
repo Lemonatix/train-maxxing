@@ -167,19 +167,26 @@ export function sehenswertes(weg, orte, tunnel = []) {
     if (da.has(o.id)) continue;
     da.add(o.id);
     const { s, ab } = stelleAuf(mass, [o.lat, o.lon]);
-    if (ab > o.reach * 1000 || ab < 40) continue;
-    if (tunnel.some((t) => s > t.von && s < t.bis)) continue;
+    // Eine Bahnbrücke auf der eigenen Strecke: man fährt darüber, sie hat
+    // keine Seite. Tunnel zählen dann nicht - die Filstalbrücke liegt mit
+    // 485 m zwischen zweien, so genau ist die Linie nicht.
+    // `over` nennt der Server nur bei Eisenbahnbrücken: so nah ist es die eigene.
+    const drauf = ab < (o.over || 0) * 1000;
+    if (ab > o.reach * 1000 || (ab < 40 && !drauf)) continue;
+    if (!drauf && tunnel.some((t) => s > t.von && s < t.bis)) continue;
     // Vor dem Start oder hinter dem Ziel: man fährt nie daran vorbei.
     if ((s <= 1 || s >= mass.laenge - 1) && ab > 2500) continue;
     const t = zeitBei(weg, s);
-    const seite = seiteVon(mass, s, [o.lat, o.lon]);
+    const seite = drauf ? 'mitte' : seiteVon(mass, s, [o.lat, o.lon]);
     if (t == null || !seite) continue;
     // Berühmt und nah gewinnt, wo sich in einer Stadt alles drängt.
-    out.push({ name: o.name, kind: o.kind, text: o.text, s, ab, seite, t, wert: o.rank / (1 + ab / 3000) });
+    out.push({ name: o.name, kind: o.kind, text: o.text, s, ab, seite, t, wert: (drauf ? Math.max(12, o.rank) : o.rank) / (1 + ab / 3000) });
   }
   // Höchstens drei auf vier Kilometern, sonst besteht München nur aus Kirchen.
   const wahl = [];
   for (const o of out.sort((x, y) => y.wert - x.wert)) {
+    // Zwei Brücken nebeneinander mit demselben Namen: die nähere genügt.
+    if (o.seite === 'mitte' && wahl.some((w) => w.name === o.name && Math.abs(w.s - o.s) < 1500)) continue;
     if (wahl.filter((w) => Math.abs(w.s - o.s) < 4000).length < 3) wahl.push(o);
   }
   return wahl.sort((x, y) => x.s - y.s);
