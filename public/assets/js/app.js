@@ -31,6 +31,7 @@ import { setupAbholen } from './extras/abholen.js';
 import { setupReichweite } from './extras/reichweite.js';
 import { setupZeitraffer } from './extras/zeitraffer.js';
 import { logbuch } from './extras/logbuch.js';
+import { tracked } from './tracked.js';
 
 // ======================================================================
 // Start
@@ -179,8 +180,11 @@ document.addEventListener('DOMContentLoaded', () => {
     discounts: state.discounts,
     products: state.products,
   });
-  live.onJourneyChange = (journey) => {
-    saveTracked(journey);
+  let fremd = false;
+  live.onJourneyChange = (journey, opts) => {
+    // Eine geteilte Fahrt zu schließen beendet nicht die eigene.
+    if (journey || !fremd) saveTracked(journey, opts);
+    fremd = Boolean(journey?.shared);
     // Verfolgung beendet: nichts mehr nachzutragen.
     if (!journey) return;
     // Ist die verfolgte Fahrt gemerkt, gilt ihre erwartete Ankunft auch dort.
@@ -236,6 +240,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Gemerkte Reisen, Lieblingsorte, Abos und Lieblingszüge mit den anderen
   // Geräten abgleichen, falls verbunden.
   sync.usePrefs({ snapshot: prefsSnapshot, adopt: adoptPrefs, onChange: (fn) => prefsListeners.add(fn) });
+  // Die verfolgte Fahrt vom anderen Gerät. Wer gerade eine geteilte Fahrt
+  // ansieht, behält sie; die eigene ist gespeichert und kommt danach.
+  const zuschauen = () => live.journey?.shared || (!live.journey && new URLSearchParams(location.search).has('live'));
+  tracked.useTracker({
+    start: (j) => { if (!zuschauen() && !(live.journey && tripKey(live.journey) === tripKey(j))) live.start(j, { still: true }); },
+    stop: () => { if (live.journey && !live.journey.shared) live.stop(); },
+  });
   sync.start();
 
   // Geteilte Suche direkt ausführen, damit der Empfänger nichts tun muss.
