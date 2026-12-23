@@ -24,8 +24,10 @@ export const notifyMethods = {
    * Browser selbst. Auf dem Telefon öffnet sich das Teilen-Menü, sonst
    * landet Text und Link in der Zwischenablage.
    */
-  async share() {
+  /** @param {{abholen?: boolean}} [opts] abholen: beim Empfänger steht, wann er losfahren muss */
+  async share({ abholen = false } = {}) {
     if (!this.journey) return;
+    this.shareWahl = false;
     this.shareState = 'teile …';
     this.render();
     try {
@@ -34,7 +36,8 @@ export const notifyMethods = {
       // "localhost" (siehe site.js).
       const url = new URL(siteUrl());
       url.searchParams.set('live', res.id);
-      const text = this.shareText();
+      if (abholen) url.searchParams.set('abholen', '1');
+      const text = this.shareText(abholen);
       if (navigator.share) {
         try {
           await navigator.share({ title: 'Meine Fahrt', text, url: url.href });
@@ -62,7 +65,7 @@ ${url.href}`);
    * Der Satz zum Link: wo man ist, wann man ankommt.
    * "Unterwegs nach Frankfurt(Main)Hbf mit ICE 724, Ankunft 12:07 (+4 min)."
    */
-  shareText() {
+  shareText(abholen = false) {
     const trains = this.legs;
     const letzter = trains[trains.length - 1];
     const ziel = letzter?.leg.to?.name || '';
@@ -75,7 +78,7 @@ ${url.href}`);
       + (jetzt ? ` mit ${trainLabel(jetzt.leg)}` : '')
       + (zeit ? `, Ankunft ${zeit}` : '')
       + (delay && delay > 0 ? ` (+${delay} min)` : '')
-      + '. Live mitverfolgen:';
+      + (abholen ? '. Holst du mich ab? Hier steht, wann du losfahren musst:' : '. Live mitverfolgen:');
   },
 
   /**
