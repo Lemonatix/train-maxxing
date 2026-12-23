@@ -31,6 +31,7 @@ import { setupAbholen } from './extras/abholen.js';
 import { setupReichweite } from './extras/reichweite.js';
 import { setupZeitraffer } from './extras/zeitraffer.js';
 import { logbuch } from './extras/logbuch.js';
+import { geldZurueck } from './extras/geldzurueck.js';
 import { tracked } from './tracked.js';
 
 // ======================================================================
@@ -221,7 +222,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setupZeitraffer();
   // Für den Rückblick: gemerkte Reisen von früher und jede angekommene Fahrt.
   logbuch.sammle();
-  setInterval(() => { if (live.journey && live.arrivedAt() != null) logbuch.note(live.journey); }, 20_000);
+  geldZurueck.sammle();
+  setInterval(() => { if (live.journey && live.arrivedAt() != null) { logbuch.note(live.journey); geldZurueck.noteLive(live); } }, 20_000);
   loadCatalogue();
   loadFxRates();
   applyStateToForm();
