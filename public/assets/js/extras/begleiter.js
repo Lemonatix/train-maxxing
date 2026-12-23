@@ -22,7 +22,7 @@ import { live } from '../app/state.js';
 import { LiveTracker } from '../live.js';
 import { fahrweg, kursBei } from '../live/glide.js';
 import { naechsterSchritt, spanne } from './assistent.js';
-import { PFEIL, fensterSvg, schrittSvg, zugSvg } from './bilder.js';
+import { PFEIL, fensterSvg, schildOrt, schrittSvg, zugSvg } from './bilder.js';
 import {
   ausschnitt, begegnungen, duenner, felder, gegenzugSeite, hoeheBei, kodiere, metresBetween, sehenswertes, soWeit, tempoLautPlan,
   tunnelAuf, zeitBei,
@@ -84,12 +84,16 @@ export function standVon(t) {
   const r = t.risk;
   if (r && (r.status === 'missed' || r.status === 'cancelled')) {
     const n = t.taktFor === r.key ? t.taktNext : null;
-    const o = t.optionsFor === r.key ? t.options?.[0] : null;
+    const da = t.optionsFor === r.key;
+    const o = da ? t.openOptions()[0] : null;
     const z = o?.legs?.find((l) => l.mode === 'train');
     problem = {
       status: r.status, index: r.legIndex,
       ersatz: n ? { label: r.train, ab: Date.parse(n.real || n.planned), gleis: n.platform }
         : z ? { label: trainLabel(z), ab: Date.parse(z.departureReal || z.departure), gleis: z.from?.platformReal || z.from?.platform } : null,
+      suche: o || t.choice?.options?.length ? 'auswahl'
+        : t.optionsFailed && !t.optionsLoading ? 'fehler'
+          : !da || t.choice?.loading ? 'laeuft' : null,
     };
   }
   return { zuege: zuege.filter((z) => Number.isFinite(z.ab) && Number.isFinite(z.an)), fussweg, problem, beendet: t.arrivedAt() != null };
@@ -185,6 +189,7 @@ function seiteJetzt(now) {
   const held = el('div', `begl__held is-${s.ton}`);
   held.append(bild('begl__zeichen', schrittSvg(s.art)), el('small', null, s.klein), el('b', null, s.gross), el('p', null, s.text));
   out.push(held);
+  if (s.art === 'warnung') out.push(...auswahl());
 
   const entry = live.legs[s.index];
   if (s.art === 'gleis') {
@@ -219,6 +224,25 @@ function seiteJetzt(now) {
     for (const d of s.danach.slice(0, 5)) { const li = el('li'); li.append(el('b', null, uhr(d.t)), el('span', null, d.text)); ul.append(li); }
     out.push(el('h4', null, 'Danach'), ul);
   }
+  return out;
+}
+
+/** Die Alternativen aus dem Reisen-Tab, zum Übernehmen gleich hier. */
+function auswahl() {
+  const r = live.risk;
+  const out = [];
+  const dazu = (titel, liste) => {
+    // Mit der neuen Route gilt sofort ein anderer nächster Schritt.
+    liste.addEventListener('click', () => pruefe());
+    out.push(el('h4', null, titel), liste);
+  };
+  const offene = live.optionsFor === r?.key ? live.openOptions() : [];
+  if (offene.length) {
+    const liste = el('div', 'live__options');
+    for (const opt of offene) liste.append(live.renderOption(opt));
+    dazu('Deine Möglichkeiten', liste);
+  }
+  if (live.rights()?.trainChoice && live.choice?.options?.length) dazu('Früher ans Ziel', live.renderChoice());
   return out;
 }
 
@@ -427,7 +451,13 @@ function seiteFenster(now, l) {
   const rest = wann(naechster.t);
   const jetztDa = rest < 45_000;
   const wo = naechster.seite === 'mitte' ? 'auf deiner Strecke' : naechster.seite;
-  out.push(bild('begl__bild', fensterSvg(naechster.kind, naechster.seite)));
+  const blick = bild('begl__bild', fensterSvg(naechster.kind, naechster.seite));
+  const schild = el('span', 'begl__schild', naechster.name);
+  const [sx, sy] = schildOrt(naechster.kind, naechster.seite);
+  schild.style.left = `${sx.toFixed(1)}%`;
+  schild.style.bottom = `${(100 - sy).toFixed(1)}%`;
+  blick.append(schild);
+  out.push(blick);
   const gross = el('div', 'begl__gross');
   gross.append(el('small', null, !l.faehrt ? `${spanne(naechster.t - zeitVon(l.entry, 'departure'))} nach der Abfahrt, ${wo}`
     : jetztDa ? `Jetzt ${wo}` : `In ${spanne(rest)} ${wo}`),
