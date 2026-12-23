@@ -33,7 +33,8 @@ RAND_M = 4          # so weit neben der Fläche darf ein Abgang beginnen
 
 def refs(t):
     r = t.get('local_ref') or t.get('ref') or ''
-    return [re.sub(r'^(Gleis|Gl\.?|Voie|Binario)\s*', '', x.strip(), flags=re.I) for x in re.split('[;,/]', r) if x.strip()]
+    r = re.sub(r'^(\d+)-(\d+)$', r'\1;\2', r.strip())      # "3-4": die beiden Seiten eines Bahnsteigs
+    return [re.sub(r'^(Gleis|Gl\.?|Voie|Binario|Fern|Regio)\s*', '', x.strip(), flags=re.I) for x in re.split('[;,/:]', r) if x.strip()]
 
 
 def ebenen(t):
