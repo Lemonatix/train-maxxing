@@ -7,6 +7,7 @@
  * ersten Zuges - dieselbe Abfrage wie die Live-Verfolgung (fetchRun) -, damit
  * "fährt mein Zug pünktlich?" ohne weiteren Tipp beantwortet ist.
  */
+import { rueckblickKarte } from './extras/rueckblick.js';
 import { trips, arrivalOf, isPast } from './trips.js';
 import { api } from './api.js';
 import { tripAlerts } from './live/alerts.js';
@@ -602,6 +603,10 @@ export function initTrips(root, actions) {
 
     out.push(...pendelTeil);
 
+    // Der Rückblick bleibt, auch wenn die vergangenen Reisen verschwunden sind.
+    const rueck = rueckblickKarte();
+    if (rueck) out.push(rueck);
+
     if (vorbei.length) {
       const det = el('details', 'trips__past');
       det.open = vergangenOffen;
@@ -609,7 +614,7 @@ export function initTrips(root, actions) {
       det.append(el('summary', null, `Vergangen (${vorbei.length})`));
       const ol = el('ol', 'trips__list');
       for (const t of vorbei) ol.append(renderTrip(t));
-      det.append(ol, el('p', 'trips__note', 'Vergangene Reisen verschwinden nach einer Woche von selbst.'));
+      det.append(ol, el('p', 'trips__note', 'Vergangene Reisen verschwinden nach einer Woche von selbst. Im Rückblick bleiben sie.'));
       out.push(det);
     }
 
