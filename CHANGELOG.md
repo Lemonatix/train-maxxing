@@ -17,7 +17,8 @@
   - *Fenster*: Schlösser, Berge und Bauwerke an der Strecke, links oder rechts,
     dazu die Brücken, über die man selbst fährt (Filstalbrücke). Der Name
     steht im Bild.
-  - *Tacho*: Tempo aus dem GPS, Höhenprofil, Tunnel.
+  - *Tacho*: Tempo aus dem GPS, Höhenprofil, Tunnel. Im Tunnel läuft das Gleis
+    gestrichelt unter dem Berg durch, darunter steht, wie viele es sind.
   - *Gegenzug*: welcher Zug einem wann entgegenkommt.
 - **Abholmodus**: Beim Teilen „Holt mich ab“ wählen. Wer den Link öffnet, trägt
   ein, von wo er kommt, und sieht, wann er losfahren muss. Die Zeit wandert
