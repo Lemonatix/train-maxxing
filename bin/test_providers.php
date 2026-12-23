@@ -73,6 +73,8 @@ require $lib . '/Providers/SwissOjp.php';
 require $lib . '/Providers/SwissFormation.php';
 require $lib . '/WebPush.php';
 require $lib . '/PushWatch.php';
+require $lib . '/WagenTipp.php';
+require $lib . '/PriceWatch.php';
 
 $gesamt = 0;
 $fehler = 0;
@@ -2172,6 +2174,129 @@ pruefe('Eisenbahnbrücken: hohe weithin, übrige nur von oben, unbekannte gar ni
         $bruecke('Kapellbrücke', '33', '', 'Q1068842'), $bruecke('Neckarbrücke', '2'), $bruecke('Brücke B3', '1')]]])),
     [['Filstalbrücke', 2, 0.4, '85 m hoch'], ['Kapellbrücke', 2, 0, ''], ['Neckarbrücke', 0.15, 0.15, '']]);
 pruefe('Sehenswertes: leere Antwort', Extras::parseSights([]), []);
+
+// ---------------------------------------------------------------------
+echo "\nWagen-Tipp: Meter am Bahnsteig, Richtung, Wagen an der Treppe\n";
+
+// Ein Bahnsteig von West nach Ost, 400 m; Treppe bei 100, Aufzug bei 110, Ausgang am Prellbock b.
+$steig = ['a' => [48.0, 9.0], 'b' => [48.0, 9.0 + 400 / (111320 * cos(deg2rad(48.0)))], 'm' => 400,
+    'x' => [[100, 'steps'], [110, 'elevator'], [300, 'escalator']]];
+$zugMit = static function (int $wie, float $ab = 0.0): array {
+    $w = [];
+    for ($i = 0; $i < $wie; $i++) {
+        $w[] = ['n' => (string) (21 + $i), 'first' => $i >= 8, 'second' => $i < 8, 'loco' => false, 'closed' => false,
+            'sector' => chr(65 + intdiv($i, 2)), 'start' => $ab + $i * 26, 'end' => $ab + ($i + 1) * 26, 'group' => 0];
+    }
+    return $w;
+};
+$tipp = WagenTipp::tip($zugMit(10, 50), $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], 300.0, 2);
+pruefe('Umstieg über die Rolltreppe: 1. Klasse zählt in der 2. nicht', [$tipp['target']['n'], $tipp['target']['m'], $tipp['target']['kind']], ['28', 42, 'escalator']);
+pruefe('… in der 1. Klasse der Wagen direkt davor', WagenTipp::tip($zugMit(10, 50), $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], 300.0, 1)['target']['n'], '30');
+pruefe('Treppe und Aufzug am selben Wagen stehen zusammen',
+    array_map(static fn($x) => [$x['n'], $x['kinds']], WagenTipp::tip($zugMit(8, 50), $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], null, 2)['exits']),
+    [['22', ['steps']], ['23', ['elevator']], ['28', ['escalator']]]);
+pruefe('Von der anderen Seite gezählt: der spiegelbildliche Wagen',
+    WagenTipp::tip($zugMit(8, 50), $steig, ['r' => -1, 'v' => 400.0, 'exact' => true], 300.0, 2)['target']['n'], '22');
+pruefe('Ohne Wagennummern zählt es ab der Zugspitze',
+    [WagenTipp::tip($zugMit(4, 0), $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], 10.0, 2, 'low')['target']['place'],
+        WagenTipp::tip($zugMit(4, 0), $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], 10.0, 2, 'high')['target']['place']], [1, 4]);
+pruefe('Kein Wagen, kein Tipp', WagenTipp::tip([], $steig, ['r' => 1, 'v' => 0.0, 'exact' => true], null, 2), null);
+
+$sekt = [['name' => 'A', 'start' => 0.0, 'end' => 100.0], ['name' => 'B', 'start' => 100.0, 'end' => 200.0], ['name' => 'C', 'start' => 200.0, 'end' => 300.0]];
+$m = WagenTipp::fromSigns([['A', 350], ['B', 250], ['C', 150]], $sekt);
+pruefe('Schilder: Richtung und Nullpunkt', [$m['r'], $m['v'], $m['exact']], [-1, 400.0, true]);
+pruefe('Schilder, die nicht zu den Abständen passen: lieber nichts', WagenTipp::fromSigns([['A', 0], ['B', 300], ['C', 40]], $sekt), null);
+pruefe('Mitte auf Mitte nur bei ähnlicher Länge', [WagenTipp::centred(1, $steig, 360.0)['v'], WagenTipp::centred(1, $steig, 200.0)], [20.0, null]);
+pruefe('Fahrtrichtung aus dem Nachbarhalt, quer dazu keine Antwort',
+    [WagenTipp::heading($steig, [48.0, 9.5], true), WagenTipp::heading($steig, [48.0, 9.5], false), WagenTipp::heading($steig, [49.0, 9.0], true)], [1, -1, null]);
+pruefe('Kopfgleis: Einfahrt immer zum Prellbock', WagenTipp::heading($steig + ['k' => 'b'], [48.0, 9.5], false), 1);
+$end = WagenTipp::atTerminus($zugMit(8, 50), true, $steig + ['k' => 'b'], true);
+pruefe('Endbahnhof: der vorderste Wagen steht 20 m vor dem Prellbock',
+    [$end['exact'], $end['vehicles'][7]['end'], $end['vehicles'][7]['sector'], $end['vehicles'][0]['start']], [true, 380.0, '', 172.0]);
+pruefe('Punkt neben dem Bahnsteig gehört nicht dazu', [round((float) WagenTipp::project($steig, 48.0001, 9.00134)), WagenTipp::project($steig, 48.001, 9.001)], [100.0, null]);
+pruefe('Gleisnamen mit Zusatz', [WagenTipp::track('7 A-C'), WagenTipp::track('Fern 6'), WagenTipp::track('')], ['7', '6', '']);
+pruefe('Kein Pfad aus der Bahnhofsnummer', WagenTipp::station(__DIR__ . '/../public/api/data', '../geheim'), []);
+
+$fehlerhaft = [];
+$zahl = 0;
+foreach (glob(__DIR__ . '/../public/api/data/exits/*.json') ?: [] as $datei) {
+    foreach (json_decode((string) file_get_contents($datei), true) ?? ['?' => []] as $gl => $b) {
+        $zahl++;
+        $art = array_diff(array_column($b['x'] ?? [['', '?']], 1), ['steps', 'escalator', 'elevator', 'end']);
+        if (!isset($b['a'][1], $b['b'][1], $b['m']) || $b['m'] < 20 || $b['m'] > 1200 || $art !== []) {
+            $fehlerhaft[] = basename($datei) . ' ' . $gl;
+        }
+    }
+}
+pruefe('Daten der Abgänge: jedes Gleis vollständig', [$zahl > 1000, $fehlerhaft], [true, []]);
+
+echo "\nWagenreihung Niederlande und Belgien\n";
+$ns = ['ritnummer' => 3061, 'spoor' => '5', 'lengteInPixels' => 2000, 'lengteInMeters' => 400, 'rijrichting' => 'RECHTS',
+    'materieeldelen' => [
+        ['type' => 'VIRM', 'breedte' => 500, 'eindbestemming' => 'NM', 'faciliteiten' => ['FIETS'], 'bakken' => [[], [], [], []]],
+        ['type' => 'VIRM', 'breedte' => 250, 'eindbestemming' => 'AH', 'bakken' => [[], []]]],
+    'perronVoorzieningen' => [['type' => 'PERRONLETTER', 'description' => 'a', 'paddingLeft' => 0, 'width' => 1000], ['type' => 'TRAP', 'paddingLeft' => 500], ['type' => 'KIOSK', 'paddingLeft' => 10]]];
+$nl = NetherlandsNs::parseSequence($ns, ['NM' => 'Nijmegen']);
+pruefe('NS: Zug steht rechts an, Spitze bei der höchsten Meterzahl',
+    [count($nl['vehicles']), $nl['front'], $nl['vehicles'][5]['end'], $nl['vehicles'][5]['group'], $nl['vehicles'][0]['group']], [6, 'high', 400.0, 0, 1]);
+pruefe('NS: Ziele mit Namen, Treppe in Metern, Klasse bleibt offen',
+    [array_column($nl['trains'], 'destination'), $nl['exits'], $nl['vehicles'][0]['classUnknown']], [['Nijmegen', 'AH'], [[100.0, 'steps']], true]);
+pruefe('NS: ohne Zeichnung nichts', NetherlandsNs::parseSequence(['materieeldelen' => []]), null);
+$be = BelgiumIrail::parseComposition(['composition' => ['segments' => ['segment' => [
+    ['origin' => ['locationX' => '4.35', 'locationY' => '50.84'], 'destination' => ['name' => 'Gent'], 'composition' => ['units' => ['unit' => [
+        ['materialType' => ['parent_type' => 'HLE18'], 'seatsFirstClass' => '0', 'seatsSecondClass' => '0', 'lengthInMeter' => '19'],
+        ['materialType' => ['parent_type' => 'M6'], 'seatsFirstClass' => '40', 'seatsSecondClass' => '50', 'lengthInMeter' => '27']]]]],
+    ['origin' => ['locationX' => '3.71', 'locationY' => '51.03'], 'composition' => ['units' => ['unit' => [['materialType' => ['parent_type' => 'M6'], 'seatsSecondClass' => '120']]]]]]]]]);
+pruefe('iRail: Lok, Wagen, Bauart', [array_column($be[0]['seq']['vehicles'], 'loco'), $be[0]['seq']['length'], $be[0]['seq']['seriesName']], [[true, false], 46.0, 'M6']);
+$bh = [[50.84, 4.35], [50.94, 4.03], [51.03, 3.71], [51.2, 3.22]];
+pruefe('iRail: jeder Halt bekommt den Zugteil, der dort fährt',
+    array_map(static fn($h) => count(BelgiumIrail::segmentAt($be, $bh, $h[0], $h[1])['vehicles'] ?? []), [...$bh, [52.0, 5.0]]), [2, 2, 1, 1, 0]);
+
+// ---------------------------------------------------------------------
+echo "\nPreisalarm\n";
+$jetzt = strtotime('2026-12-23T12:00:00+01:00');
+$roh = ['key' => 'k1', 'from' => '8000191', 'to' => '8000261', 'fromName' => 'Karlsruhe Hbf', 'toName' => 'München Hbf',
+    'dep' => '2027-01-10T08:00:00+01:00', 'arr' => '2027-01-10T11:00:00+01:00', 'class' => 2, 'discounts' => ['bahncard25_2', '<x>', 7], 'products' => [], 'age' => null];
+$fahrt = PriceWatch::clean($roh, $jetzt);
+pruefe('Anmeldung: Unbekanntes fällt weg', [$fahrt['discounts'], $fahrt['class']], [['bahncard25_2'], 2]);
+pruefe('Vergangene Fahrt oder fremde Nummer: abgelehnt', [PriceWatch::clean(['dep' => '2026-12-01T08:00:00+01:00'] + $roh, $jetzt), PriceWatch::clean(['from' => '../x'] + $roh, $jetzt)], [null, null]);
+pruefe('Wunschpreis: nur vernünftige Zahlen', array_map([PriceWatch::class, 'cleanTarget'], ['39.9', 0, 'x', 99999]), [39.9, null, null, null]);
+$tr = static fn(string $ab, string $an, $p, string $w = 'EUR') => ['departure' => "2027-01-10T$ab:00+01:00", 'arrival' => "2027-01-10T$an:00+01:00", 'price' => $p === null ? null : ['amount' => $p, 'currency' => $w]];
+pruefe('Nur DIESE Verbindung zählt', [PriceWatch::priceOf($fahrt, [$tr('07:00', '10:00', 9.9), $tr('08:01', '11:02', 45.9)]),
+    PriceWatch::priceOf($fahrt, [$tr('07:00', '10:00', 9.9)]), PriceWatch::priceOf($fahrt, [$tr('08:00', '11:00', null)])], [45.9, null, null]);
+pruefe('Gemeldet wird beim Erreichen, danach erst wieder ab 1 € weniger',
+    [PriceWatch::shouldTell(40, 40, null), PriceWatch::shouldTell(41, 40, null), PriceWatch::shouldTell(39.5, 40, 40.0), PriceWatch::shouldTell(35, 40, 40.0)], [true, false, false, true]);
+$ordner = sys_get_temp_dir() . '/preisalarm-' . getmypid();
+mkdir($ordner);
+$alarm = new PriceWatch($ordner);
+$geraet = ['endpoint' => 'https://push.example/abc', 'keys' => ['p256dh' => 'x', 'auth' => 'y']];
+pruefe('Anlegen und auflisten', [$alarm->save($geraet, $fahrt, 40.0, 59.9, $jetzt), array_column($alarm->list($geraet['endpoint']), 'target'), $alarm->list('https://push.example/fremd')], [null, [40.0], []]);
+$gesendet = [];
+$preis = 59.9;
+$fragen = 0;
+$suche = static function (array $t) use (&$preis, &$fragen, $tr): array { $fragen++; return ['ok' => $preis !== false, 'data' => $preis === false ? [] : [$tr('08:00', '11:00', $preis)]]; };
+$senden = static function (array $s, array $msg) use (&$gesendet): array { $gesendet[] = $msg['title']; return ['ok' => true, 'gone' => false]; };
+$alarm->tick($suche, $senden, $jetzt + 600);
+pruefe('Nicht öfter als alle drei Stunden', $fragen, 0);
+$alarm->tick($suche, $senden, $jetzt + 10900);
+pruefe('Zu teuer: geprüft, nichts gesendet', [$fragen, $gesendet], [1, []]);
+$preis = 37.9;
+$alarm->tick($suche, $senden, $jetzt + 21900);
+$alarm->tick($suche, $senden, $jetzt + 32800);
+pruefe('Wunschpreis: genau eine Meldung', [$fragen, $gesendet], [3, ['Wunschpreis erreicht: 37,90 €']]);
+$alarm->tick($suche, $senden, $jetzt + 48000);
+pruefe('Nachts ruht der Alarm', $fragen, 3);
+$preis = false;
+$alarm->tick($suche, $senden, $jetzt + 72000);
+$alarm->tick($suche, $senden, $jetzt + 72060);
+pruefe('DB antwortet nicht: eine halbe Stunde Pause', $fragen, 4);
+$alarm->tick($suche, $senden, strtotime($fahrt['dep']) + 60);
+pruefe('Nach der Abfahrt ist er weg', $alarm->list($geraet['endpoint']), []);
+$alarm->save($geraet, $fahrt, 40.0, 59.9, $jetzt);
+pruefe('Löschen', [$alarm->remove($geraet['endpoint'], 'k1'), $alarm->remove($geraet['endpoint'], 'k1'), $alarm->list($geraet['endpoint'])], [true, false, []]);
+array_map('unlink', [...glob($ordner . '/pricewatch/*') ?: [], ...glob($ordner . '/pricewatch/.lock') ?: [], ...glob($ordner . '/pricewatch/.pause') ?: []]);
+rmdir($ordner . '/pricewatch');
+rmdir($ordner);
 
 echo "\n" . ($gesamt - $fehler) . " von $gesamt bestanden.\n";
 exit($fehler === 0 ? 0 : 1);
