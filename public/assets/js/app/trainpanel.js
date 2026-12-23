@@ -9,7 +9,7 @@ import { api } from '../api.js';
 import { delayChart, punctualitySwitch, gleisNr, gleisWort } from '../render.js';
 import { sameTrain, trainLabel, TRACKED_JID } from '../map.js';
 import { LiveTracker } from '../live.js';
-import { stopTimeLine } from '../live/util.js';
+import { stopTime } from '../render/stops.js';
 import { $, live, map, state } from './state.js';
 import { nextStopDelay } from './search.js';
 import { showTab } from './tabs.js';
@@ -575,7 +575,8 @@ function zeigeLage(panel, t) {
 
 /**
  * Die Halte mit ihrer Ankunft, am Start mit der Abfahrt: wer sich nur einen
- * Zug ansieht, will wissen, wann er wo ist. An UND ab steht in der Verfolgung.
+ * Zug ansieht, will wissen, wann er wo ist. Zeiten wie bei den
+ * Zwischenhalten der Verbindungen; an UND ab steht in der Verfolgung.
  */
 function halteListe(t) {
   const list = document.createElement('ol');
@@ -591,12 +592,9 @@ function halteListe(t) {
     const weg = Date.parse(s.departureReal || s.departure || s.arrivalReal || s.arrival || '');
     if (weg < jetzt) li.classList.add('is-past');
 
-    const zeiten = document.createElement('span');
-    zeiten.className = 'live__stop-times';
     // Fehlt die Ankunft (reiner Einstieg), bleibt die Abfahrt.
-    const zeile = (i > 0 ? stopTimeLine('an', s.arrival, s.arrivalReal) : null)
-      ?? stopTimeLine('ab', s.departure, s.departureReal);
-    if (zeile) zeiten.append(zeile); else zeiten.textContent = '--:--';
+    const an = s.arrival && (i > 0 || !s.departure);
+    const zeiten = stopTime(an ? s.arrival : s.departure, an ? s.arrivalReal : s.departureReal);
 
     const name = document.createElement('span');
     name.className = 'train-panel__name';
