@@ -165,6 +165,8 @@ require __DIR__ . '/lib/Providers/NetherlandsGtfsRt.php';
 require __DIR__ . '/lib/Providers/FranceSncf.php';
 require __DIR__ . '/lib/Providers/GreatBritainDarwin.php';
 require __DIR__ . '/lib/Providers/NetherlandsNs.php';
+require __DIR__ . '/lib/WagenTipp.php';
+require __DIR__ . '/lib/PriceWatch.php';
 require __DIR__ . '/lib/LiveDelays.php';
 require __DIR__ . '/lib/Providers/SwissOjp.php';
 require __DIR__ . '/lib/Providers/SwissFare.php';
@@ -438,6 +440,9 @@ try {
         case 'sequence':
             handleSequence($http, $config, $cache);
             break;
+        case 'wagentipp':
+            handleWagenTipp($http, $config, $cache);
+            break;
         case 'fleet':
             handleFleet($config);
             break;
@@ -470,6 +475,9 @@ try {
             break;
         case 'pushunsubscribe':
             handlePushUnsubscribe($config);
+            break;
+        case 'pricewatch':
+            handlePriceWatch($http, $config);
             break;
         case 'pushtick':
             handlePushTick($http, $config, $cache);
