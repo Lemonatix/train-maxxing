@@ -122,7 +122,7 @@ final class Overpass
                 ],
                 'data=' . rawurlencode($query)
             );
-            if ($res['ok'] && is_array($res['json'])) {
+            if ($res['ok'] && is_array($res['json']) && !self::aborted($res['json'])) {
                 $this->cache?->set('overpass:good', $url);
                 return $res['json'];
             }
@@ -135,6 +135,17 @@ final class Overpass
 
         $error = 'Overpass: HTTP ' . $letzter;
         return null;
+    }
+
+    /**
+     * Hat der Server mittendrin aufgegeben? Dann kommt trotzdem Status 200
+     * und gültiges JSON, nur leer oder halb, mit dem Grund in "remark"
+     * ("runtime error: Query timed out ..."). Das ist kein "nicht kartiert":
+     * Köln-Frankfurt hatte so einen Monat lang keinen einzigen Tunnel.
+     */
+    public static function aborted(array $json): bool
+    {
+        return str_contains((string) ($json['remark'] ?? ''), 'runtime error');
     }
 
     /** Eine fertige Abfrage, für andere Zwecke als den Umstiegsplan (Tunnel, siehe Extras.php). */
