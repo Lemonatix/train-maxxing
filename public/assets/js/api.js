@@ -136,6 +136,8 @@ export const api = {
   setAgeGroup(group) {
     reiseAlter = AGE_OF_GROUP[group] ?? '';
   },
+  /** Das Alter für die DB-Preise, null = erwachsen. */
+  age: () => (reiseAlter === '' ? null : reiseAlter),
 
   health: (opts) => call('health', {}, opts),
 
@@ -153,6 +155,8 @@ export const api = {
    */
   pushKey: (opts) => call('pushkey', {}, opts),
   pushSubscribe: (body) => post('pushsubscribe', body),
+  /** Preisalarm: { op: 'set'|'remove'|'list', subscription, … }, siehe extras/preisalarm.js. */
+  priceWatch: (body) => post('pricewatch', body),
   pushUnsubscribe: (endpoint) => post('pushunsubscribe', { endpoint }),
 
   /** Gemerkte Reisen abgleichen - `data` ist verschlüsselt, siehe sync.js. */
@@ -302,9 +306,13 @@ export const api = {
 
   /**
    * Wagenreihung eines Zuges an einem Bahnhof: Sektoren des Bahnsteigs und
-   * wo jeder Wagen hält. Nur deutscher Fernverkehr am Reisetag.
+   * wo jeder Wagen hält. Nur am Reisetag: deutscher Fernverkehr, Schweiz,
+   * Niederlande, Belgien (dort braucht es die Lage des Halts dazu).
    */
-  sequence: (p, opts) => call('sequence', { eva: p.eva, cat: p.cat, num: p.num, time: p.time }, opts),
+  sequence: (p, opts) => call('sequence', { eva: p.eva, cat: p.cat, num: p.num, time: p.time, ...(p.lat != null ? { lat: p.lat, lon: p.lon } : {}) }, opts),
+
+  /** In welchem Wagen man am Ausstieg an der Treppe steht: { tip }. Siehe render/wagenTipp.js. */
+  wagenTipp: (p, opts) => call('wagentipp', p, opts),
 
   /** Höhen (teil 'hoehen') oder Tunnel ('tunnel') entlang einer Strecke (kodierte Linie, siehe extras/strecke.js). */
   route: (line, teil, opts) => call('strecke', { l: line, teil }, opts),
