@@ -402,8 +402,8 @@ export const liveLayerMethods = {
       halo.setAttribute('class', 'map__train-halo');
       g.append(halo);
 
-      // Der verfolgte Zug als Pfeil in Fahrtrichtung. Ohne Richtung (keine
-      // Strecke bekannt) bleibt es beim Punkt.
+      // Der verfolgte Zug als Pfeil in Fahrtrichtung. Ohne Richtung (man
+      // wartet am Bahnhof, keine Strecke bekannt) bleibt es beim Punkt.
       const kurs = t === own ? this.pfeilKurs(this.tracked.position) : null;
       const dot = document.createElementNS(NS, kurs == null ? 'circle' : 'path');
       if (kurs == null) {
