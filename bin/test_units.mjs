@@ -1442,7 +1442,23 @@ console.log('\nReisen abgleichen - zusammenführen und verschlüsseln');
   pruefe('Pendelstrecken: beide Richtungen, dasselbe Ergebnis',
     JSON.stringify(mergeCommutes(ca, cb)) === JSON.stringify(mergeCommutes(cb, ca)), true);
 
-  const voll = { ...x, favorites: fa, commutes: cb, prefs: pb };
+  // ---- Die verfolgte Fahrt: eine, die zuletzt gestartete ------------
+  const { mergeTracked, trackedSignature } = await import('../public/assets/js/tracked.js');
+  const N = Date.parse('2026-12-23T12:00:00Z');
+  const vor = (min) => new Date(N - min * 60_000).toISOString();
+  const fahrt = (k, gestartet, anIn = 60, stand = gestartet) => ({ k, at: vor(gestartet), stand: vor(stand), an: N + anIn * 60_000, journey: { legs: [{}] } });
+  const mt = (a, b) => mergeTracked(a, b, N).active?.k ?? null;
+  pruefe('Verfolgung: am anderen Gerät gestartet, hier übernommen', mt({ active: null, stopped: {} }, { active: fahrt('A', 5), stopped: {} }), 'A');
+  pruefe('Verfolgung: die zuletzt gestartete gilt, in beiden Richtungen',
+    [mt({ active: fahrt('A', 5) }, { active: fahrt('B', 2) }), mt({ active: fahrt('B', 2) }, { active: fahrt('A', 5) })], ['B', 'B']);
+  pruefe('Verfolgung: dort beendet, hier auch', mt({ active: fahrt('A', 5) }, { active: null, stopped: { A: vor(1) } }), null);
+  pruefe('Verfolgung: beendet und danach neu gestartet', mt({ active: fahrt('A', 1) }, { active: null, stopped: { A: vor(5) } }), 'A');
+  pruefe('Verfolgung: alte Fahrt beendet, die neue am anderen Gerät bleibt', mt({ active: null, stopped: { A: vor(0) } }, { active: fahrt('B', 30) }), 'B');
+  pruefe('Verfolgung: die frischere Ankunft gilt', mergeTracked({ active: fahrt('A', 60, -30) }, { active: fahrt('A', 60, 20, 3) }, N).active?.an, N + 20 * 60_000);
+  pruefe('Verfolgung: längst angekommen, nicht mehr', mt({ active: fahrt('A', 300, -30) }, {}), null);
+  pruefe('Verfolgung: älterer Block ohne sie beendet nichts', mt({ active: fahrt('A', 5) }, undefined), 'A');
+
+  const voll = { ...x, favorites: fa, commutes: cb, prefs: pb, tracked: { active: { ...fahrt('A', 0), an: Date.now() + 9e6 }, stopped: {} } };
   const blockNeu = await encryptState(k1.key, voll);
   const zurueckNeu = await decryptState(k1.key, blockNeu);
   pruefe('verschlüsselt und zurück: Reisen, Favoriten, Pendelstrecken und Einstellungen',
@@ -1453,6 +1469,7 @@ console.log('\nReisen abgleichen - zusammenführen und verschlüsseln');
     [true, 0, 0, null]);
   pruefe('alles zusammengeführt mit sich selbst: gleicher Fingerabdruck',
     signatureAll(mergeAll(voll, voll)) === signatureAll(voll), true);
+  pruefe('verschlüsselt und zurück: die verfolgte Fahrt', trackedSignature(zurueckNeu.tracked) === trackedSignature(voll.tracked), true);
 }
 
 // ---------------------------------------------------------------------
