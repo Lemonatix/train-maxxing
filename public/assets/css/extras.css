@@ -269,3 +269,37 @@ dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
   .begl, .begl.is-offen, .begl-vorhang, .begl__puffer::before, .begl__tacho path, .begl__zug--er { transition: none; }
   .begl-knopf { animation: none; }
 }
+
+/* Wagen-Tipp: in welchem Wagen man am Ausstieg an der Treppe steht */
+.leg__tipp { margin: 0.4rem 0 0 0.25rem; font-size: 0.88rem; line-height: 1.4; color: var(--text-dim); }
+/* Leer, aber mit Platz: sonst merkt der IntersectionObserver nie, dass sie auf dem Bildschirm ist. */
+.leg__tipp:empty { min-height: 1px; margin: 0; }
+.leg__tipp b { color: var(--text); font-weight: 650; }
+.begl__tipp strong { display: block; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; margin: 0.1rem 0 0.15rem; }
+.begl__tipp p { margin: 0; font-size: 0.92rem; color: var(--text-dim); line-height: 1.4; }
+
+/* Geld zurück und Preisalarm im Tab Reisen */
+.geld { display: grid; gap: 0.6rem; margin: 0 0 1rem; padding: 1.05rem 1.1rem; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-md); }
+.geld__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.geld__fall { display: grid; gap: 0.35rem; min-width: 0; }
+.geld__fall + .geld__fall { padding-top: 1.1rem; border-top: 1px solid var(--border); }
+.geld__fall small { font-size: 0.8rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.geld__fall strong { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.geld__fall p, .geld__hin { margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--text-dim); }
+.geld__hin { font-size: 0.8rem; color: var(--text-muted); }
+.geld__preis { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; font-size: 0.88rem; color: var(--text-dim); }
+.geld__preis input {
+  width: 6.2rem; min-height: 2.4rem; padding: 0.35rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--surface-inset); color: var(--text); font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums;
+}
+.geld__preis input[type='datetime-local'] { width: 13.5rem; max-width: 100%; }
+.geld__reihe { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.geld__reihe .live-btn { display: inline-flex; align-items: center; margin-top: 0; min-height: 2.2rem; text-decoration: none; }
+.geld__euro { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.geld__selbst { margin-top: 0.6rem; font-size: 0.86rem; color: var(--text-muted); }
+.geld__selbst summary { cursor: pointer; padding: 0.3rem 0; }
+.geld__selbst[open] > * + * { margin-top: 0.5rem; }
+.alarm { display: grid; gap: 0.55rem; margin-top: 0.7rem; padding: 0.85rem 0.9rem; border-radius: var(--radius-xs); background: var(--surface-inset); }
+.alarm .geld__preis input { background: var(--surface); }
+.alarm__stand { margin: 0.55rem 0 0; font-size: 0.82rem; color: var(--text-muted); }
+.alarm__stand.is-gut { color: var(--green); font-weight: 600; }
