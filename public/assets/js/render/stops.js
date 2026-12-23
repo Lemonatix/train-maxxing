@@ -80,6 +80,28 @@ export const LONG_DWELL_HINT = 'Laut Fahrplan ungewöhnlich lang — meist wegen
   + 'nicht früher.';
 
 /**
+ * Die Uhrzeit an einem Halt: Plan, bei Abweichung durchgestrichen und die
+ * erwartete Zeit darunter; grün, wenn pünktlich gemeldet. Für die
+ * Zwischenhalte der Verbindungen und das Zugfenster der Karte.
+ */
+export function stopTime(plan, real) {
+  const zeit = el('span', 'stop__time');
+  zeit.append(el('span', 'stop__plan', formatTime(plan)));
+  const spaet = lateBy(plan, real);
+  if (spaet != null && spaet !== 0) {
+    // Plan UND erwartete Zeit: "+7" allein hieß Kopfrechnen am Bahnsteig.
+    zeit.classList.add('is-shifted');
+    const ist = el('span', 'stop__real' + (spaet >= 5 ? ' is-bad' : spaet > 0 ? ' is-warn' : ''), formatTime(real));
+    ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
+    zeit.append(ist);
+  } else if (spaet === 0) {
+    zeit.classList.add('is-live');
+    zeit.title = 'pünktlich laut Echtzeit';
+  }
+  return zeit;
+}
+
+/**
  * Ein Halt als Zeile der senkrechten Liste: Uhrzeit (mit Verspätung, wo
  * bekannt) und Name; im Nerd-Mode Haltezeit und Gleis. `land.last` trägt das
  * Land des vorigen Halts, damit der Grenzübertritt markiert werden kann.
@@ -92,20 +114,8 @@ export function stopRow(s, nerd, land) {
   // gibt es nur die Abfahrt.
   const plan = s.arrival || s.departure;
   const real = s.arrival ? s.arrivalReal : s.departureReal;
-  const zeit = el('span', 'stop__time');
-  zeit.append(el('span', 'stop__plan', formatTime(plan)));
-  const spaet = lateBy(plan, real);
-  if (spaet != null && spaet !== 0) {
-    // Plan UND erwartete Zeit: "+7" allein hieß Kopfrechnen am Bahnsteig.
-    zeit.classList.add('is-shifted');
-    li.classList.add('is-shifted');
-    const ist = el('span', 'stop__real' + (spaet >= 5 ? ' is-bad' : spaet > 0 ? ' is-warn' : ''), formatTime(real));
-    ist.title = spaet > 0 ? `${spaet} min später als geplant` : `${-spaet} min früher als geplant`;
-    zeit.append(ist);
-  } else if (spaet === 0) {
-    zeit.classList.add('is-live');
-    zeit.title = 'pünktlich laut Echtzeit';
-  }
+  const zeit = stopTime(plan, real);
+  li.classList.toggle('is-shifted', zeit.classList.contains('is-shifted'));
   li.append(zeit);
   const name = el('span', 'stop__name', s.name || '?');
   // Grenzübertritt sichtbar machen: daran hängen Tarife und Abos.
