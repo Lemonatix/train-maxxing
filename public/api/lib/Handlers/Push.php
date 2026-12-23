@@ -43,6 +43,89 @@ function pushBody(): array
     return $body;
 }
 
+/** Die Push-Anmeldung aus dem Inhalt der Anfrage, geprüft. Bricht mit einer Meldung ab, wenn sie nicht taugt. */
+function pushSubscription(Http $http, array $config, array $body): array
+{
+    $sub = $body['subscription'] ?? null;
+    $endpoint = (string) ($sub['endpoint'] ?? '');
+    $fcm = str_starts_with($endpoint, 'fcm:');
+    if ($fcm && !(new Fcm($http, ($config['push'] ?? []) + ['cache_dir' => (string) $config['cache_dir']]))->isConfigured()) {
+        fail('Push für die App ist auf diesem Server nicht eingerichtet.', 404);
+    }
+    if (!is_array($sub) || ($fcm ? !Fcm::validToken(substr($endpoint, 4)) : (!WebPush::allowedEndpoint($endpoint)
+        || strlen(WebPush::ub64((string) ($sub['keys']['p256dh'] ?? ''))) !== 65
+        || strlen(WebPush::ub64((string) ($sub['keys']['auth'] ?? ''))) < 16))) {
+        fail('Ungültige Push-Anmeldung.', 400);
+    }
+    return $sub;
+}
+
+/**
+ * PREISALARM anlegen, löschen oder auflisten (lib/PriceWatch.php).
+ *
+ * Body: {op: 'set', subscription, trip, target, price} | {op: 'remove',
+ * subscription, key} | {op: 'list', subscription}. Die Antwort nennt immer
+ * alle Alarme dieses Geräts.
+ */
+function handlePriceWatch(Http $http, array $config): void
+{
+    $push = new WebPush($http, ($config['push'] ?? []) + ['cache_dir' => (string) $config['cache_dir']]);
+    if (!$push->isConfigured()) {
+        fail('Benachrichtigungen per Push sind auf diesem Server nicht eingerichtet.', 404);
+    }
+    $body = pushBody();
+    $sub = pushSubscription($http, $config, $body);
+    $watch = new PriceWatch((string) $config['cache_dir']);
+    $op = (string) ($body['op'] ?? '');
+    if ($op === 'set') {
+        $trip = PriceWatch::clean((array) ($body['trip'] ?? []), time());
+        $ziel = PriceWatch::cleanTarget($body['target'] ?? null);
+        if ($trip === null || $ziel === null) {
+            fail('Für diese Verbindung geht kein Preisalarm.', 400);
+        }
+        $fehler = $watch->save($sub, $trip, $ziel, PriceWatch::cleanTarget($body['price'] ?? null), time());
+        if ($fehler !== null) {
+            fail($fehler, 503);
+        }
+    } elseif ($op === 'remove') {
+        $watch->remove((string) $sub['endpoint'], (string) ($body['key'] ?? ''));
+    } elseif ($op !== 'list') {
+        fail('Unbekannte Aktion.', 400);
+    }
+    $zuletzt = (new PushWatch((string) $config['cache_dir']))->lastTick();
+    ok([
+        'watches' => $watch->list((string) $sub['endpoint']),
+        'running' => $zuletzt !== null && time() - $zuletzt < 3 * max(60, (int) ($config['push']['interval'] ?? 60)),
+    ]);
+}
+
+/** Nebenbei im Push-Tick: höchstens einen Preisalarm prüfen. Fehler stören die übrigen Benachrichtigungen nie. */
+function priceWatchTick(Http $http, array $config, WebPush $push): ?array
+{
+    if (($config['providers']['db']['enabled'] ?? false) !== true) {
+        return null;
+    }
+    try {
+        return (new PriceWatch((string) $config['cache_dir']))->tick(
+            static function (array $t) use ($http, $config): array {
+                $ab = (new DateTimeImmutable($t['dep']))->setTimezone(new DateTimeZone('Europe/Berlin'));
+                $vorher = DbVendo::$age;
+                DbVendo::$age = $t['age'];
+                try {
+                    return (new DbVendo($http, $config['providers']['db']))->journeys($t['from'], $t['to'], $ab->format('Y-m-d'),
+                        $ab->format('H:i'), false, $t['class'], $t['discounts'], true, $t['products']);
+                } finally {
+                    DbVendo::$age = $vorher;
+                }
+            },
+            static fn(array $sub, array $msg): array => $push->send($sub, $msg, 6 * 3600),
+            time()
+        );
+    } catch (Throwable $e) {
+        return ['error' => $e->getMessage()];
+    }
+}
+
 /**
  * Eine verfolgte Fahrt für Benachrichtigungen ablegen.
  *
@@ -61,17 +144,8 @@ function handlePushSubscribe(Http $http, array $config): void
         fail('Benachrichtigungen sind auf diesem Server nicht möglich (Cache nicht beschreibbar).', 503);
     }
     $body = pushBody();
-    $sub = $body['subscription'] ?? null;
-    $endpoint = (string) ($sub['endpoint'] ?? '');
-    $fcm = str_starts_with($endpoint, 'fcm:');
-    if ($fcm && !(new Fcm($http, ($config['push'] ?? []) + ['cache_dir' => (string) $config['cache_dir']]))->isConfigured()) {
-        fail('Push für die App ist auf diesem Server nicht eingerichtet.', 404);
-    }
-    if (!is_array($sub) || ($fcm ? !Fcm::validToken(substr($endpoint, 4)) : (!WebPush::allowedEndpoint($endpoint)
-        || strlen(WebPush::ub64((string) ($sub['keys']['p256dh'] ?? ''))) !== 65
-        || strlen(WebPush::ub64((string) ($sub['keys']['auth'] ?? ''))) < 16))) {
-        fail('Ungültige Push-Anmeldung.', 400);
-    }
+    $sub = pushSubscription($http, $config, $body);
+    $endpoint = (string) $sub['endpoint'];
     $journey = $body['journey'] ?? null;
     if (!is_array($journey) || !is_array($journey['legs'] ?? null) || count($journey['legs']) > 30) {
         fail('Keine gültige Verbindung.', 400);
@@ -143,6 +217,7 @@ function handlePushTick(Http $http, array $config, Cache $cache): void
         max(60, (int) ($config['push']['interval'] ?? 60))
     );
     ok(['tick' => $stat, 'fleet' => learnFleetTick($http, $config, $cache), 'delays' => delayWatchTick($http, $config),
+        'prices' => priceWatchTick($http, $config, $push),
         'gtfsde' => gtfsDeTick($http, $config, $cache)]);
 }
 
