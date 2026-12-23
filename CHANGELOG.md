@@ -16,8 +16,12 @@
   Benachrichtigung, sobald die DB diese Verbindung dafür anbietet.
 - **Stern an der verfolgten Fahrt**: Im Reisen-Tab lässt sie sich auch nach dem
   Start der Verfolgung noch merken.
-- **Live-Karte weit herausgezoomt**: kein Serverfehler mehr. Der deutsche
-  Fahrplan belegte dabei zu viel Speicher.
+- **Live-Karte weit herausgezoomt**: Bis zu 16 Abfragen gingen gleichzeitig
+  raus, daran brach der Server oft ab (Fehler 500). Jetzt sind es höchstens
+  vier. Der deutsche Fahrplan braucht außerdem viel weniger Speicher.
+- **Nach einem Update** nimmt der Browser immer alle neuen Dateien. Fehlte auf
+  dem Server die `.htaccess`, mischte er alte und neue, und die App startete
+  nicht.
 - **Verfolgte Fahrt auf allen Geräten**: Mit demselben Sync-Code läuft die
   Live-Verfolgung überall mit. Die zuletzt gestartete gilt, und Beenden wirkt
   auf allen Geräten. Offene Geräte gleichen jetzt jede Minute ab.
