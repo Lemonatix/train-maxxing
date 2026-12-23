@@ -306,6 +306,24 @@ export const api = {
    */
   sequence: (p, opts) => call('sequence', { eva: p.eva, cat: p.cat, num: p.num, time: p.time }, opts),
 
+  /** Höhen (teil 'hoehen') oder Tunnel ('tunnel') entlang einer Strecke (kodierte Linie, siehe extras/strecke.js). */
+  route: (line, teil, opts) => call('strecke', { l: line, teil }, opts),
+
+  /** Sehenswertes in Feldern von einem Grad: ['48,9', '48,10']. */
+  sights: (tiles, opts) => call('sehenswert', { f: tiles.join(';') }, opts),
+
+  /** Züge im Ausschnitt [süd, west, nord, ost] mit Halten und Zeiten. */
+  encounters: (bbox, opts) => call('begegnungen', { bbox: bbox.map((v) => v.toFixed(2)).join(',') }, opts),
+
+  /** Alle Bahnhöfe, die man in `max` Minuten mit höchstens `chg` Umstiegen erreicht. */
+  reach: (p, opts) => call('reichweite', { station: p.station, date: p.date, time: p.time, max: p.max, chg: String(p.chg) }, opts),
+
+  /** Der Fernverkehr einer Stunde für den Zeitraffer. */
+  film: (date, hour, opts) => call('zeitraffer', { date, h: String(hour) }, opts),
+
+  /** Mit dem Auto von A nach B ([lat, lon]), ohne Verkehrslage. */
+  drive: (from, to, opts) => call('autofahrt', { from: from.map((v) => v.toFixed(5)).join(','), to: to.map((v) => v.toFixed(5)).join(',') }, opts),
+
   /** Eine verfolgte Fahrt zum Teilen ablegen. Liefert `{ id }`. */
   share: (journey) => post('share', { journey }),
 
