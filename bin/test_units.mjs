@@ -1797,6 +1797,11 @@ console.log('\nBegleiter - Rechnen entlang der Strecke');
     { id: 'c', name: 'Schloss', kind: 'schloss', reach: 4, rank: 20, lat: 48.7, lon: 9.03, text: '' },
   ];
   pruefe('Sehenswertes der Reihe nach, zu Fernes fehlt', st.sehenswertes(weg, orte).map((o) => [o.name, o.seite]), [['Burg', 'links'], ['Schloss', 'rechts']]);
+  const bruecke = { id: 'd', name: 'Talbrücke', kind: 'bruecke', reach: 0.15, over: 0.15, rank: 2, lat: 48.5, lon: 9.0004, text: '' };
+  pruefe('Brücke auf der Strecke: in der Mitte, auch zwischen Tunneln', st.sehenswertes(weg, [bruecke], [{ von: 0, bis: weg.mass.laenge }]).map((o) => [o.name, o.seite]), [['Talbrücke', 'mitte']]);
+  pruefe('gleichnamige Brücke daneben: nur einmal', st.sehenswertes(weg, [bruecke, { ...bruecke, id: 'e', lat: 48.501 }]).length, 1);
+  pruefe('Straßenbrücke neben der Strecke: links oder rechts', st.sehenswertes(weg, [{ ...bruecke, over: 0, reach: 2, lon: 9.0015 }]).map((o) => o.seite), ['rechts']);
+  pruefe('kleine Brücke neben der Strecke fehlt', st.sehenswertes(weg, [{ ...bruecke, lon: 9.01 }]), []);
   pruefe('im Tunnel sieht man nichts', st.sehenswertes(weg, orte, [{ von: weg.mass.laenge * 0.35, bis: weg.mass.laenge * 0.45 }]).map((o) => o.name), ['Schloss']);
 
   const tunnel = st.tunnelAuf(weg.mass, [
