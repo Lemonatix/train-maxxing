@@ -2038,6 +2038,12 @@ console.log('\nWagen-Tipp, Geld zurück, Preisalarm');
   const fehlt = readdirSync(new URL('assets/js/', wurzel), { recursive: true }).map((f) => `assets/js/${String(f).replaceAll('\\', '/')}`)
     .filter((f) => f.endsWith('.js') && !sw.includes(`'${f}'`));
   pruefe('Service Worker kennt jedes Skript', fehlt, []);
+
+  // Was der Browser von fremden Servern lädt, steht in der Datenschutzerklärung (index.html).
+  const quellen = readdirSync(new URL('assets/', wurzel), { recursive: true }).map((f) => `assets/${String(f).replaceAll('\\', '/')}`)
+    .filter((f) => /\.(js|css)$/.test(f)).concat('index.html');
+  const fremd = quellen.filter((f) => /fonts\.(googleapis|gstatic)\.com|ipapi\.co/.test(readFileSync(new URL(f, wurzel), 'utf8')));
+  pruefe('Keine Schrift von Google, keine Ortung über die IP', fremd, []);
 }
 
 // ---------------------------------------------------------------------
