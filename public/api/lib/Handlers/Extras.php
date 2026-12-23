@@ -61,12 +61,17 @@ function handleStrecke(Http $http, array $config, Cache $cache): void
         }
     }
 
-    $tunnel = $cache->get('tunnel:' . $id, $ttl);
+    // tunnel2: unter dem alten Schlüssel liegen auch abgebrochene Abfragen als "kein Tunnel".
+    $tunnel = $cache->get('tunnel2:' . $id, $ttl);
+    // Kein einziger Tunnel ist selten und eher ein Aussetzer: das gilt nur einen Tag.
+    if ($tunnel === []) {
+        $tunnel = $cache->get('tunnel2:' . $id, 86400);
+    }
     if ($tunnel === null && $teil !== 'hoehen') {
         $json = (new Overpass($http, ['timeout' => 30] + ($config['providers']['overpass'] ?? []), $cache))->query(Extras::tunnelQuery($line));
         if ($json !== null) {
             $tunnel = Extras::parseTunnels($json['elements'] ?? []);
-            $cache->set('tunnel:' . $id, $tunnel);
+            $cache->set('tunnel2:' . $id, $tunnel);
         }
     }
     ok(['heights' => $hoehen, 'tunnels' => $tunnel]);
