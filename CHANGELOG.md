@@ -49,6 +49,8 @@
   hielt. Die DB schreibt den Ort nur in den Text, deshalb wird er jetzt dort
   gelesen. Störungen weiter vorn bleiben stehen, sie machen den Zug auch hier
   spät. Ein Aufzug gilt außerdem nicht mehr als Verspätungsgrund.
+- **Grund steht bei der Verspätung**: „ICE 514: +14 min – Behördliche Maßnahme“
+  statt zweier Zeilen. Etliche Gründe der DB kannte die App nicht als solche.
 - **Datum tippen nur mit Ziffern**: erst Tag, dann Monat, dann Jahr, die Punkte
   kommen von selbst. Buchstaben und Tage oder Monate, die es nicht gibt, nimmt
   das Feld nicht an. Auch die Uhrzeit nimmt keine Buchstaben mehr.
