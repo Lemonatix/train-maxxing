@@ -1,7 +1,7 @@
 """
 Wagenreihungen eines Tages sammeln - Rohdaten für bin/build_platform_meters.py.
 
-    python3 bin/collect_sequences.py <API-Adresse> <ziele.json> <ausgabe.jsonl> [Höchstzahl] [80|85]
+    python3 bin/collect_sequences.py <API-Adresse> <ziele.json> <ausgabe.jsonl> [Höchstzahl] [80|85] [je Bahnhof]
 
 WOZU: Die DB nennt die Lage jedes Wagens in Metern am Bahnsteig, aber nicht,
 an welchem Ende der Meter 0 liegt. Aus mehreren Halten desselben Zuges lässt
@@ -21,7 +21,7 @@ MAX = int(sys.argv[4]) if len(sys.argv) > 4 else 400
 NETZ = sys.argv[5] if len(sys.argv) > 5 else '80'
 PAUSE_S = 2.5 if NETZ == '80' else 1
 GATTUNG = ('ICE', 'IC', 'EC', 'ECE') if NETZ == '80' else ('ICE', 'IC', 'EC', 'IR', 'RE')
-GENUG = 3      # so viele Reihungen je Bahnhof reichen erst einmal
+GENUG = int(sys.argv[6]) if len(sys.argv) > 6 else 3      # so viele Reihungen je Bahnhof reichen
 
 
 def frage(**p):
