@@ -859,6 +859,28 @@ Wagenreihung der DB (siehe „Der direkte DB-Weg"), also deutscher Fernverkehr
 am Reisetag. Nachgeprüft am Umstieg Mannheim Hbf, ICE 202 (Gleis 3) → ICE 692
 (Gleis 2).
 
+**Niederlande und Belgien.** Die NS liefert zu jedem Zug eine Zeichnung des
+Bahnsteigs (`virtual-train-api`, mit dem NS-Schlüssel): Zugteile von vorn nach
+hinten, Buchstaben, Treppen und Aufzüge, aber keine Wagennummern und keine
+Klasse je Wagen. In Belgien nennt iRail die Wagen, ohne Lage am Bahnsteig.
+
+**Wagen-Tipp** (`lib/WagenTipp.php`, `render/wagenTipp.js`): in welchem Wagen
+man am Ausstieg an der Treppe steht. Zusammengesetzt aus der Reihung am
+Ausstieg, den Abgängen des Bahnsteigs (`data/exits`, aus OpenStreetMap) und
+der Zählrichtung der DB (`data/platform_meters.json`): sie nennt Meter, aber
+nicht, an welchem Ende der Meter 0 liegt. Das kommt aus Abschnittsschildern,
+aus dem Prellbock oder aus Zügen, deren Wagen an jedem Halt in derselben
+Reihenfolge stehen. Fehlt eines davon, gibt es keinen Tipp. Neu bauen:
+
+```bash
+python3 bin/fetch_station_osm.py ziele.json osm/
+python3 bin/build_platform_exits.py osm/
+python3 bin/collect_sequences.py https://…/api/ ziele.json reihungen.jsonl
+python3 bin/build_platform_meters.py ziele.json reihungen.jsonl --pruefen
+```
+
+`ziele.json`: `{"<EVA>": [Name, Breite, Länge, Züge am Tag]}`.
+
 Was noch fehlt: die Sektoren auf der Karte selbst. Dafür müssten die
 Sektortafeln in OSM erfasst sein, und das sind sie nur an wenigen Bahnhöfen.
 
@@ -2953,6 +2975,19 @@ Home-Bildschirm" installiert ist (iOS 16.4+) — in Safari selbst fehlt die
 Schnittstelle; das Panel sagt es dann. Und nur über HTTPS. Geprüft wurde der
 ganze Weg mit Firefox und Mozillas Push-Dienst: anmelden, verschlüsselt
 senden, im Service Worker entschlüsseln.
+
+### Preisalarm und Geld zurück
+
+**Preisalarm** (`lib/PriceWatch.php`, `extras/preisalarm.js`): Wunschpreis an
+einer gemerkten Reise mit echtem DB-Preis. Der Minutentakt der
+Benachrichtigungen prüft je Aufruf höchstens einen Alarm, jeden etwa alle drei
+Stunden, nachts keinen; antwortet die DB nicht, ruhen alle eine halbe Stunde.
+Ohne eingerichtetes Web Push und Cronjob gibt es keine Meldung, das sagt die
+App beim Einschalten. Der Alarm gehört zum Gerät, nicht zum Abgleich.
+
+**Geld zurück** (`extras/geldzurueck.js`): Fälle ab 60 Minuten Verspätung aus
+verfolgten und gemerkten Reisen und dem Rückblick, bis zwölf Monate nach der
+Reise. Den Antrag stellt man selbst, die App hat nur die Angaben dafür.
 
 ### Favoriten
 
