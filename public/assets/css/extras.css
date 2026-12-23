@@ -128,6 +128,8 @@ input[type="range"]:is(.reich__regler, .sim__regler)::-moz-range-progress { back
 .begl__seiten small { display: block; }
 .begl__seiten .m { grid-column: 1 / -1; justify-self: center; position: relative; padding: 0.22rem 0.8rem; border-radius: 99px; font-size: 0.78rem; background: var(--surface-raise); color: var(--text-dim); }
 
+.begl__seiten .m.is-bruecke { background: var(--accent); color: var(--accent-text); font-weight: 650; }
+
 .begl__tacho { margin: 0 1.6rem -0.9rem; }
 .begl__tacho path { transition: stroke-dasharray 900ms linear; }
 .begl__tempo { font-size: 70px; font-weight: 750; letter-spacing: -0.05em; fill: var(--text); }
