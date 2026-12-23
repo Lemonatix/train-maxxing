@@ -1863,6 +1863,11 @@ console.log('\nBegleiter - der nächste Schritt');
   pruefe('kurz vor der Ankunft', bei(56), ['aussteigen', 'Gleich aussteigen', 'B']);
   pruefe('beim Umstieg mit Gleiswechsel', bei(62), ['gleis', 'Gleis geändert, nicht mehr 11', 'Zu Gleis 12']);
   pruefe('Anschluss weg: der Ersatz', bei(62, { problem: { status: 'missed', index: 1, ersatz: { label: 'RE 4', ab: min(100), gleis: '5' } } }), ['warnung', 'RE 2 ist weg', 'Nimm RE 4']);
+  pruefe('auch nach der Abfahrt des verpassten Zuges', bei(75, { problem: { status: 'missed', index: 1, ersatz: null } })[0], 'warnung');
+  const weg = (suche) => naechsterSchritt({ zuege, problem: { status: 'missed', index: 1, ersatz: null, suche } }, min(62));
+  pruefe('Anschluss weg ohne Ersatz: Suche läuft, Auswahl, gescheitert, nichts',
+    ['laeuft', 'auswahl', 'fehler', null].map((x) => [weg(x).gross, weg(x).text.split(' ').slice(0, 3).join(' ')]),
+    [['Suche Ersatz', 'Einen Moment …'], ['Neu planen', 'Such dir unten'], ['Neu planen', 'Die Alternativen sind'], ['Neu planen', 'Keine spätere Verbindung']]);
   pruefe('ein Problem viel später stört noch nicht', bei(20, { problem: { status: 'missed', index: 5, ersatz: null } })[0], 'sitzen');
   pruefe('angekommen', bei(95), ['ziel', 'Geschafft', 'Du bist da']);
   pruefe('ohne Züge nichts', naechsterSchritt({ zuege: [] }), null);
