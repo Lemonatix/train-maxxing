@@ -9,6 +9,7 @@ import { LiveTracker } from '../live.js';
 import { $, live, map, state } from './state.js';
 import { nextStopDelay } from './search.js';
 import { currentTab, showTab } from './tabs.js';
+import { filmLaeuft } from '../extras/zeitraffer.js';
 
 // ======================================================================
 // Live-Züge
@@ -82,6 +83,8 @@ export async function fetchLiveTrains() {
   // die gemeldete Position des eigenen Zuges. Sonst würde für eine Karte
   // geladen, die niemand sieht.
   if (!state.liveTrains) return;
+  // Im Zeitraffer gehören die Punkte dem Film.
+  if (filmLaeuft() && currentTab === 'map') return;
   if (currentTab !== 'map' && !live?.journey) return;
 
   if (liveAbort) liveAbort.abort();
