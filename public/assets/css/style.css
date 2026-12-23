@@ -2030,8 +2030,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   background: var(--amber-soft);
 }
 
-/* Zeiten wie bei den Zwischenhalten der Verbindungen (.stop__time). */
-.train-panel__stop .stop__time { flex: 0 0 3.2rem; }
+/* Zeiten wie bei den Zwischenhalten der Verbindungen (.stop__time), hier
+   aber nebeneinander: Platz ist genug. */
+.train-panel__stop .stop__time { display: flex; gap: 0.4rem; flex: 0 0 5.4rem; }
 .train-panel__stop.is-past .train-panel__name { color: var(--text-muted); }
 .train-panel__stop.is-cancelled .stop__real { display: none; }
 
