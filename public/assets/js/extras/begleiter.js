@@ -15,6 +15,8 @@ import { trainLabel } from '../map.js';
 import { missChance, transferWalkMin } from '../prefetch.js';
 import { gleisWort } from '../render/platform.js';
 import { hatReihung } from '../render/sequence.js';
+import { holeTipp, tippFrage, tippGemerkt, tippSatz } from '../render/wagenTipp.js';
+import { state } from '../app/state.js';
 import { el } from '../render/util.js';
 import { renderTransferPlan } from '../render/transfers.js';
 import { loadPlatforms, loadSequence } from '../app/fallback.js';
@@ -234,11 +236,17 @@ function seiteJetzt(now) {
     if (umstieg) out.push(umstieg);
     const plan = wagenKarte(entry);
     if (plan) out.push(plan);
+    const tipp = tippKarte(entry, true);
+    if (tipp) out.push(tipp);
     const felder2 = [wert('Abfahrt in', spanne(Math.max(0, s.bis - now)))];
     const vorher = live.legs[s.index - 1];
     if (vorher && entry.leg.transferWalkSec) felder2.push(wert('Weg dorthin', `${transferWalkMin(entry.leg)} min`));
     else felder2.push(wert('Abfahrt um', uhr(s.bis)));
     out.push(zeile(...felder2));
+  }
+  if (s.art === 'sitzen' || s.art === 'aussteigen') {
+    const tipp = tippKarte(entry, false);
+    if (tipp) out.push(tipp);
   }
   const radar = radarKarte(now);
   if (radar) out.push(radar);
@@ -331,6 +339,25 @@ function wagenKarte(entry) {
   const reihe = el('div', 'begl__abs');
   for (const x of seq.sectors) reihe.append(el('span', an.has(x.name) ? 'is-an' : null, x.name));
   box.append(kopf, reihe);
+  return box;
+}
+
+/**
+ * WAGEN-TIPP: in welchem Wagen man am Ausstieg an der Treppe steht. Vor dem
+ * Einsteigen steht dabei, wo dieser Wagen hier hält.
+ */
+function tippKarte(entry, einsteigen) {
+  const p = tippFrage(live.journey, entry.leg, state?.travelClass === 1 ? 1 : 2);
+  if (!p) return null;
+  const tip = tippGemerkt(p);
+  if (tip === undefined) holeTipp(p).then(() => zeichne());
+  const s = tippSatz(tip, Boolean(p.to));
+  if (!s) return null;
+  const box = el('div', 'begl__karte begl__tipp');
+  const nr = String(wagenFeld.value || '').trim().replace(/^0+/, '');
+  const hier = einsteigen && s.wagen ? (entry.reihung?.vehicles || []).find((v) => v.n === s.wagen)?.sector : '';
+  box.append(el('small', null, `Zum Aussteigen in ${entry.leg.to?.name || ''}`), el('strong', null, s.titel),
+    el('p', null, nr && s.wagen === nr ? 'Du sitzt schon richtig.' : `${s.text}${hier ? `. Hier steht er in Abschnitt ${hier}` : ''}.`));
   return box;
 }
 
