@@ -31,6 +31,16 @@ class Http
     /** TLS 1.3 wird in cURL über eine eigene Option gesetzt. */
     private const TLS13_CIPHERS = 'TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256';
 
+    /**
+     * So viele Verbindungen gleichzeitig, der Rest rückt nach.
+     *
+     * Die weit herausgezoomte Live-Karte schickte bis zu 16 auf einmal. Auf
+     * dem Webspace brach der ganze Prozess dabei in zwei von drei Fällen mit
+     * Fehler 500 ab (gemessen am 23.12.2026: 16 gleichzeitig 8 von 12, bis zu
+     * vier 0 von 20), ohne dass PHP selbst noch etwas melden konnte.
+     */
+    private const MAX_PARALLEL = 4;
+
     private int $timeout;
     private bool $browserTls;
     private int $connectTimeout;
@@ -121,13 +131,20 @@ class Http
         $start = microtime(true);
         $multi = curl_multi_init();
         $handles = [];
-        foreach ($specs as $key => [$client, $method, $url, $headers, $body]) {
-            $ch = $client->handle($method, $url, $headers, $body);
-            curl_multi_add_handle($multi, $ch);
-            $handles[$key] = [$ch, $url];
-        }
+        $warten = $specs;
+        $nachruecken = static function () use (&$handles, &$warten, &$fertig, $multi): void {
+            while ($warten !== [] && count($handles) - count($fertig) < self::MAX_PARALLEL) {
+                $key = array_key_first($warten);
+                [$client, $method, $url, $headers, $body] = $warten[$key];
+                unset($warten[$key]);
+                $ch = $client->handle($method, $url, $headers, $body);
+                curl_multi_add_handle($multi, $ch);
+                $handles[$key] = [$ch, $url];
+            }
+        };
         $fertig = [];
         $gut = false;
+        $nachruecken();
         do {
             $status = curl_multi_exec($multi, $laufen);
             while (($info = curl_multi_info_read($multi)) !== false) {
@@ -141,6 +158,10 @@ class Http
                         $gut = $gut || $res['ok'];
                     }
                 }
+            }
+            if ($warten !== [] && count($handles) - count($fertig) < self::MAX_PARALLEL) {
+                $nachruecken();
+                $laufen = true;
             }
             if ($laufen && $deadline > 0 && $gut && microtime(true) - $start > $deadline
                 && ($enough === null || $enough(array_intersect_key(self::$prefetched, $fertig)))) {
@@ -159,8 +180,12 @@ class Http
                     'error' => 'zu langsam', 'json' => null];
             }
         }
+        foreach ($warten as $key => $spec) {
+            self::$prefetched[$key] = ['ok' => false, 'status' => 0, 'body' => '',
+                'error' => 'zu langsam', 'json' => null];
+        }
         curl_multi_close($multi);
-        return count($fertig) === count($handles);
+        return count($fertig) === count($specs);
     }
 
     /** Ein fertig eingestelltes cURL-Handle für eine Anfrage. */
