@@ -182,10 +182,18 @@ export function setupTabs() {
     settings.offerSync(m[1]);
     return true;
   };
+  // #datenschutz: der Bereich unten auf jeder Ansicht, aufgeklappt.
+  const datenschutzAusAdresse = () => {
+    if (location.hash !== '#datenschutz') return false;
+    const bereich = $('#datenschutz');
+    bereich.open = true;
+    requestAnimationFrame(() => bereich.scrollIntoView({ block: 'start' }));
+    return true;
+  };
   window.addEventListener('hashchange', () => {
-    if (!syncAusAdresse()) show(ausAdresse(), { remember: false });
+    if (!syncAusAdresse() && !datenschutzAusAdresse()) show(ausAdresse(), { remember: false });
   });
-  if (!syncAusAdresse() && ausAdresse() !== 'search') show(ausAdresse(), { remember: false });
+  if (!syncAusAdresse() && !datenschutzAusAdresse() && ausAdresse() !== 'search') show(ausAdresse(), { remember: false });
   // Ohne Tab in der Adresse ruft niemand show() - die Linie steht trotzdem.
   if (!aktiv) linieSetzen('search', { sofort: true });
 
