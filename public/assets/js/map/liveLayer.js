@@ -14,10 +14,10 @@ import { placeLabels } from './routeMap.js';
 const PFEIL = 'M-2.4 -9.2 Q0 -14.3 2.4 -9.2 L8.6 4.6 Q10.6 9.1 6 6.6 Q0 3.3 -6 6.6 Q-10.6 9.1 -8.6 4.6 Z';
 
 /**
- * Herausgezoomt kleiner: volle Größe ab Stadtzoom (13), gut die Hälfte, wo
+ * Herausgezoomt kleiner: volle Größe ab Stadtzoom (13), gut zwei Drittel, wo
  * das ganze Land im Bild ist (7) - dort deckte der Pfeil halbe Regionen zu.
  */
-const pfeilGroesse = (zoom) => Math.max(0.55, Math.min(1, 0.55 + (zoom - 7) * 0.075));
+const pfeilGroesse = (zoom) => Math.max(0.68, Math.min(1, 0.68 + (zoom - 7) * 0.054));
 
 /** Methoden von RouteMap (siehe routeMap.js). */
 export const liveLayerMethods = {
