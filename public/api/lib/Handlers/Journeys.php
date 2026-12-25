@@ -751,7 +751,7 @@ function handleNextConnection(Http $http, array $config, Cache $cache): void
     $exclude = trim((string) ($_GET['exclude'] ?? ''));
     // Wie viele Alternativen. Eine reicht für den Hinweis an der Karte,
     // während der Fahrt will man die Wahl haben.
-    $limit = max(1, min(3, (int) ($_GET['limit'] ?? 1)));
+    $limit = max(1, min(5, (int) ($_GET['limit'] ?? 1)));
 
     $discounts = array_values(array_filter(
         array_map('trim', explode(',', (string) ($_GET['discounts'] ?? ''))),
