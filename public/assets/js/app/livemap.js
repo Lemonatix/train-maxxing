@@ -10,7 +10,6 @@ import { $, live, map, state } from './state.js';
 import { nextStopDelay } from './search.js';
 import { currentTab, showTab } from './tabs.js';
 import { initWorks } from '../works.js';
-import { initStoerungen } from '../mvgTicker.js';
 
 // ======================================================================
 // Live-Züge
@@ -49,10 +48,10 @@ export let liveRefresh = null;
  * so weit hineingezoomt, dass er passt.
  */
 export function openLiveMap() {
-  if (karte !== 'zuege') {
+  if (karte === 'bau') {
     map?.setActive(false);
     stopLiveRefresh();
-    andere[karte].zeige();
+    baustellen.zeige();
     return;
   }
   map?.setActive(true);
@@ -81,32 +80,31 @@ export function showLiveMap() {
   $('.tabs')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
-/** Der Reiter wird verlassen: alles darin ruht. */
+/** Der Reiter wird verlassen: beide Karten ruhen. */
 export function closeLiveMap() {
   map?.setActive(false);
-  andere?.[karte]?.verberge();
+  baustellen?.verberge();
   stopLiveRefresh();
 }
 
-/** Was der Reiter zeigt: 'zuege', 'bau' oder 'stoer'. */
+/** Was der Reiter zeigt: 'zuege' oder 'bau'. */
 let karte = 'zuege';
-/** Baustellen und Störungen, je mit zeige() und verberge(). */
-let andere = null;
+let baustellen = null;
 
 function waehleKarte(welche) {
-  if (karte === welche || !andere) return;
-  andere[karte]?.verberge();
+  if (karte === welche || !baustellen) return;
   karte = welche;
-  for (const b of document.querySelectorAll('.kartenwahl button')) b.setAttribute('aria-pressed', String(b.dataset.karte === karte));
+  for (const b of document.querySelectorAll('.map-bar .kartenwahl button')) b.setAttribute('aria-pressed', String(b.dataset.karte === karte));
   // Das Übrige der Zugkarte (Filter, Zugsuche, Karte) blendet das Stylesheet aus.
-  $('.map-wrap').classList.toggle('ohne-zuege', karte !== 'zuege');
+  $('.map-wrap').classList.toggle('is-bau', karte === 'bau');
+  if (karte === 'zuege') baustellen.verberge();
   if (currentTab === 'map') openLiveMap();
 }
 
-/** Der Umschalter "Züge | Baustellen | Störungen" über der Karte. */
+/** Der Umschalter "Züge | Baustellen" über der Karte. */
 export function setupKartenwahl() {
-  andere = { bau: initWorks($('#works')), stoer: initStoerungen($('#stoerungen')) };
-  for (const b of document.querySelectorAll('.kartenwahl button')) b.addEventListener('click', () => waehleKarte(b.dataset.karte));
+  baustellen = initWorks($('#works'));
+  for (const b of document.querySelectorAll('.map-bar .kartenwahl button')) b.addEventListener('click', () => waehleKarte(b.dataset.karte));
 }
 
 export function stopLiveRefresh() {
@@ -120,7 +118,7 @@ export async function fetchLiveTrains() {
   // die gemeldete Position des eigenen Zuges. Sonst würde für eine Karte
   // geladen, die niemand sieht.
   if (!state.liveTrains) return;
-  if ((currentTab !== 'map' || karte !== 'zuege') && !live?.journey) return;
+  if ((currentTab !== 'map' || karte === 'bau') && !live?.journey) return;
 
   if (liveAbort) liveAbort.abort();
   liveAbort = new AbortController();
