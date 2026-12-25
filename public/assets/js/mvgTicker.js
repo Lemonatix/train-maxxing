@@ -1,5 +1,5 @@
 /**
- * Störungen im Stadtverkehr: der dritte Reiter der Live-Karte.
+ * Störungen im Stadtverkehr: die zweite Ansicht im Reiter Abfahrten.
  *
  * Angefangen hat das als Kasten "Störungen München" unter den Verbindungen
  * (daher der Dateiname). Jetzt für jede Stadt, deren Verkehrsverbund seine
@@ -12,6 +12,10 @@
  * einer verlegten Haltestelle in Geretsried. Jetzt kommt zuerst, was die
  * meisten betrifft (U-Bahn, S-Bahn, Tram, Regionalzug), und die Busse
  * liegen hinter einem eigenen Filter. Ein Tipp zeigt den ganzen Text.
+ *
+ * DIE STADT FOLGT DEM BAHNHOF der Abfahrtstafel: Wer "Stuttgart Hbf"
+ * gewählt hat, sieht Stuttgart. Eine von Hand gewählte Stadt bleibt, bis
+ * ein anderer Bahnhof gewählt wird.
  *
  * GELADEN WIRD ERST BEIM ÖFFNEN, danach alle zwei Minuten, solange der
  * Reiter offen ist.
@@ -42,12 +46,22 @@ const GROUPS = [
  * Baut die Ansicht in `mount`.
  *
  * @param {HTMLElement} mount
- * @returns {{zeige: () => void, verberge: () => void}}
+ * @returns {{zeige: (bahnhof?: string) => void, verberge: () => void}}
  */
 export function initStoerungen(mount) {
   let staedte = [];
   let stadt = 'muenchen';
-  try { stadt = localStorage.getItem(STADT_KEY) || stadt; } catch { /* privat */ }
+  /** Der Bahnhof der Tafel jetzt, und der, nach dem zuletzt gewählt wurde. */
+  let bahnhof = '';
+  let gefolgt = '';
+  try {
+    const v = JSON.parse(localStorage.getItem(STADT_KEY) || 'null');
+    stadt = v?.stadt || stadt;
+    gefolgt = v?.bahnhof || '';
+  } catch { /* privat */ }
+  const merke = () => {
+    try { localStorage.setItem(STADT_KEY, JSON.stringify({ stadt, bahnhof: gefolgt })); } catch { /* privat */ }
+  };
   let alle = null;
   /** Die gewählte Gruppe überlebt die Aktualisierung alle zwei Minuten. */
   let gruppe = null;
@@ -82,6 +96,30 @@ export function initStoerungen(mount) {
     }));
     if (!staedte.some((s) => s.id === stadt)) stadt = staedte[0].id;
     wahl.value = stadt;
+  };
+
+  /** Alte Meldungen weg, bevor die der neuen Stadt da sind. */
+  const leere = () => {
+    alle = null;
+    gruppe = null;
+    feld.value = '';
+    filter.replaceChildren();
+    liste.replaceChildren();
+  };
+
+  /** Steht ein anderer Bahnhof auf der Tafel? Dann dessen Stadt. @returns {boolean} ob sie wechselt */
+  const folgeBahnhof = () => {
+    if (!staedte.length || !bahnhof || bahnhof === gefolgt) return false;
+    gefolgt = bahnhof;
+    const neu = stadtVon(bahnhof, staedte);
+    const wechselt = Boolean(neu) && neu !== stadt;
+    if (wechselt) {
+      stadt = neu;
+      wahl.value = neu;
+      leere();
+    }
+    merke();
+    return wechselt;
   };
 
   const zeichne = () => {
@@ -126,6 +164,8 @@ export function initStoerungen(mount) {
     try {
       const data = await api.disruptions(stadt, { signal: lauf.signal });
       staedteFuellen(data.cities);
+      // Beim ersten Mal kommt die Liste der Städte erst mit der Antwort.
+      if (folgeBahnhof()) { lade(); return; }
       const hier = staedte.find((s) => s.id === stadt);
       quelle.textContent = `Quelle: ${hier?.quelle || 'MVG und MVV'}. Nicht dabei sind Städte ohne frei zugängliche Meldungen, darunter Berlin, Hamburg, Köln und Frankfurt.`;
       // "Nichts gemeldet" darf nur dastehen, wenn die Quelle geantwortet hat.
@@ -144,19 +184,17 @@ export function initStoerungen(mount) {
 
   wahl.addEventListener('change', () => {
     stadt = wahl.value;
-    try { localStorage.setItem(STADT_KEY, stadt); } catch { /* privat */ }
-    alle = null;
-    gruppe = null;
-    feld.value = '';
-    filter.replaceChildren();
-    liste.replaceChildren();
+    merke();
+    leere();
     lade();
   });
   feld.addEventListener('input', zeichne);
 
   return {
-    zeige() {
+    zeige(name = '') {
       mount.hidden = false;
+      bahnhof = name || '';
+      folgeBahnhof();
       lade();
       clearInterval(timer);
       timer = setInterval(() => { if (document.visibilityState === 'visible') lade(); }, REFRESH_MS);
@@ -170,6 +208,20 @@ export function initStoerungen(mount) {
 }
 
 const glatt = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * Zu welcher Stadt gehört ein Bahnhof? "Freiburg(Breisgau) Hbf" zu Freiburg,
+ * "Heidelberg Hbf" zu "Mannheim und Heidelberg". Der Name muss damit anfangen
+ * und dort enden: "Ulmen" ist nicht Ulm, "Linz(Rhein)" nicht Linz.
+ *
+ * @returns {?string} Kennung der Stadt, oder null
+ */
+export function stadtVon(name, staedte) {
+  const n = glatt(name);
+  if (/^(linz\s*\(?rhein|freiburg\s*\(?elbe|essen\s*\(?oldenburg)/.test(n)) return null;
+  const passt = (ort) => n.startsWith(ort) && !/^[a-z-]/.test(n.slice(ort.length));
+  return staedte.find((s) => glatt(s.name).split(' und ').some(passt))?.id ?? null;
+}
 
 /**
  * Alle Wörter müssen vorkommen. Was wie eine Linie aussieht ("55", "U6"),
