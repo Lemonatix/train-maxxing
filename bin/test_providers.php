@@ -39,6 +39,7 @@ require $lib . '/Providers/OebbHafas.php';
 require $lib . '/Providers/DbVendo.php';
 require $lib . '/Providers/Mvg.php';
 require $lib . '/Providers/MvvEfa.php';
+require $lib . '/Providers/CityAlerts.php';
 require $lib . '/StationWalks.php';
 require $lib . '/CityTrips.php';
 require $lib . '/Inbound.php';
@@ -1207,6 +1208,46 @@ $lauf = MvvEfa::events(['ok' => true, 'json' => ['stopEvents' => [
 pruefe('EFA: der ganze Lauf - Fröttmaning vor Freimann, Marienplatz danach',
     array_column($lauf[0]['seq'], 'name'), ['Fröttmaning', 'Freimann', 'Marienplatz']);
 pruefe('EFA: ohne mitgelieferten Lauf keine Halteliste', $efa[0]['seq'], []);
+
+// ---------------------------------------------------------------------
+echo "\nStörungen im Stadtverkehr, je Stadt\n";
+
+$linie = static fn (string $nr, string $name, int $klasse, string $von = '') =>
+    ['number' => $nr, 'name' => $name, 'product' => ['class' => $klasse], 'operator' => ['name' => $von]];
+$efaMeldung = static fn (string $code, string $titel, array $linien, array $link = [], string $typ = 'lineInfo') => [
+    'type' => $typ, 'id' => $titel, 'properties' => ['providerCode' => $code], 'affected' => ['lines' => $linien],
+    'infoLinks' => [$link + ['urlText' => $titel, 'url' => 'http://noHost', 'content' => '<p>Text</p>']],
+    'timestamps' => ['availability' => ['from' => '2026-12-01T00:00:00Z'], 'validity' => [['from' => '2026-12-02T00:00:00Z']]],
+];
+$stuttgart = CityAlerts::fromEfa([
+    $efaMeldung('SSB', 'Umleitung', [$linie('U6', 'Stadtbahn U6', 3, 'SSB'), $linie('U6', 'Stadtbahn U6', 3, 'SSB'),
+        $linie('42', 'Bus 42', 5, 'SSB'), $linie('534', 'Bus 534', 5, 'WBG'), $linie('S 1', 'S-Bahn S1', 1)]),
+    $efaMeldung('KVV', 'Karlsruhe', [$linie('2', 'Straßenbahn 2', 4)]),
+    $efaMeldung('VVS', 'Aufzug am Hauptbahnhof', [$linie('S1', 'S-Bahn S1', 1)]),
+    $efaMeldung('VVS', 'Rampe', [], [], 'infrastructure'),
+    $efaMeldung('VVS', 'test4', []),
+], 'stuttgart');
+pruefe('nur die eigene Stadt, ohne Aufzüge und Probemeldungen', array_column($stuttgart, 'title'), ['Umleitung']);
+pruefe('jede Linie einmal, Stadt- und Regionalbus getrennt',
+    array_map(static fn ($l) => $l['label'] . ' ' . $l['transportType'], $stuttgart[0]['lines']),
+    ['U6 UBAHN', '42 BUS', '534 REGIONAL_BUS', 'S1 SBAHN']);
+pruefe('Klasse 3 ist beim VRN der Bus',
+    CityAlerts::transportType($linie('RNV 33', 'Bus RNV 33', 3), '/\bRNV\b/'), 'BUS');
+pruefe('Link: keine Platzhalter und internen Adressen, sonst der aus dem Text', [
+    CityAlerts::link('http://noHost', ''), CityAlerts::link('http://192.168.150.204:8081/x', ''),
+    CityAlerts::link('javascript:alert(1)', '<a href="https://www.dvb.de/bau.pdf">Plan</a>'),
+], [null, null, 'https://www.dvb.de/bau.pdf']);
+$ka = CityAlerts::fromEfa([$efaMeldung('KVV', 'Nur ein Titel', [$linie('2', 'Straßenbahn 2', 4)], ['content' => ''])], 'karlsruhe');
+pruefe('ohne Text: Verweis auf die Meldungsseite des Verbunds', str_starts_with((string) $ka[0]['url'], 'https://www.kvv.de/'), true);
+$wien = CityAlerts::fromVienna([
+    ['refTrafficInfoCategoryId' => 1, 'title' => 'Handelskai'],
+    ['refTrafficInfoCategoryId' => 2, 'title' => '18: Schadhaftes Fahrzeug', 'time' => ['start' => '2026-12-25T16:02:00.000+0100'],
+     'relatedLinesDetails' => [['lineName' => '18', 'vehicleType' => 'ptTram']]],
+], [['title' => 'U2: Rathaus - Kein Aufzug am Bahnsteig'], ['title' => 'U6: Bahnsteigsanierung', 'relatedLinesDetails' => [['lineName' => 'U6', 'vehicleType' => 'ptMetro']]]]);
+pruefe('Wien: Störungen und Bauarbeiten, ohne Aufzüge',
+    array_map(static fn ($m) => $m['title'] . '|' . $m['lines'][0]['transportType'], $wien),
+    ['18: Schadhaftes Fahrzeug|TRAM', 'U6: Bahnsteigsanierung|UBAHN']);
+pruefe('Wien: Zeit in einer Form, die jeder Browser liest', strtotime($wien[0]['incidents'][0]['from']), strtotime('2026-12-25T15:02:00Z'));
 
 // ---------------------------------------------------------------------
 echo "\nLaufwege im Bahnhof - aus dem gezeichneten Wegenetz\n";
