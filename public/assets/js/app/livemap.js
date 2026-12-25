@@ -9,7 +9,7 @@ import { LiveTracker } from '../live.js';
 import { $, live, map, state } from './state.js';
 import { nextStopDelay } from './search.js';
 import { currentTab, showTab } from './tabs.js';
-import { filmLaeuft } from '../extras/zeitraffer.js';
+import { initWorks } from '../works.js';
 
 // ======================================================================
 // Live-Züge
@@ -48,6 +48,13 @@ export let liveRefresh = null;
  * so weit hineingezoomt, dass er passt.
  */
 export function openLiveMap() {
+  if (karte === 'bau') {
+    map?.setActive(false);
+    stopLiveRefresh();
+    baustellen.zeige();
+    return;
+  }
+  map?.setActive(true);
   if (state.ranked.length === 0 && !live?.journey) {
     for (let i = 0; i < 6; i++) {
       const [s, w, n, e] = map.bounds();
@@ -68,8 +75,36 @@ export function openLiveMap() {
  * Ohne Hochscrollen stünde man mitten in der Karte oder darunter.
  */
 export function showLiveMap() {
+  waehleKarte('zuege');
   showTab('map');
   $('.tabs')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/** Der Reiter wird verlassen: beide Karten ruhen. */
+export function closeLiveMap() {
+  map?.setActive(false);
+  baustellen?.verberge();
+  stopLiveRefresh();
+}
+
+/** Was der Reiter zeigt: 'zuege' oder 'bau'. */
+let karte = 'zuege';
+let baustellen = null;
+
+function waehleKarte(welche) {
+  if (karte === welche || !baustellen) return;
+  karte = welche;
+  for (const b of document.querySelectorAll('.kartenwahl button')) b.setAttribute('aria-pressed', String(b.dataset.karte === karte));
+  // Das Übrige der Zugkarte (Filter, Zugsuche, Karte) blendet das Stylesheet aus.
+  $('.map-wrap').classList.toggle('is-bau', karte === 'bau');
+  if (karte === 'zuege') baustellen.verberge();
+  if (currentTab === 'map') openLiveMap();
+}
+
+/** Der Umschalter "Züge | Baustellen" über der Karte. */
+export function setupKartenwahl() {
+  baustellen = initWorks($('#works'));
+  for (const b of document.querySelectorAll('.kartenwahl button')) b.addEventListener('click', () => waehleKarte(b.dataset.karte));
 }
 
 export function stopLiveRefresh() {
@@ -83,9 +118,7 @@ export async function fetchLiveTrains() {
   // die gemeldete Position des eigenen Zuges. Sonst würde für eine Karte
   // geladen, die niemand sieht.
   if (!state.liveTrains) return;
-  // Im Zeitraffer gehören die Punkte dem Film.
-  if (filmLaeuft() && currentTab === 'map') return;
-  if (currentTab !== 'map' && !live?.journey) return;
+  if ((currentTab !== 'map' || karte === 'bau') && !live?.journey) return;
 
   if (liveAbort) liveAbort.abort();
   liveAbort = new AbortController();
