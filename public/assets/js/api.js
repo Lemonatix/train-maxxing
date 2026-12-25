@@ -336,7 +336,8 @@ export const api = {
   /** Eine geteilte Fahrt abholen. */
   shared: (id, opts) => call('shared', { id }, opts),
 
-  disruptions: (opts) => call('disruptions', {}, opts),
+  /** Ohne Stadt München - so fragt die Live-Verfolgung. */
+  disruptions: (city, opts) => call('disruptions', { city }, opts),
 
   /** EZB-Tageskurse, um Preise auch in Franken zu zeigen. */
   fxRate: (opts) => call('fxrate', {}, opts),
