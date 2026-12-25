@@ -1121,39 +1121,24 @@ unfair. Die Bahnsteige eines Bahnhofs werden sieben Tage gecacht.
 A bis Bahnhof B), Zeitraum und — soweit ermittelbar — dem tatsächlichen
 Streckenverlauf.
 
-**Die Liste ist nach Ländern gruppiert und vollständig erreichbar.** Vorher
-standen dort acht Zeilen und sonst nichts — an die übrigen siebenundachtzig
-kam man gar nicht heran. Alle auf einmal auszuschütten wäre aber auch nichts:
-hundert Zeilen unter der Karte liest niemand. Also je Land ein aufklappbarer
-Block mit Anzahl in der Überschrift, das erste offen, und innerhalb eines
-Landes schiebt ein Knopf die nächsten acht nach.
+**Zu sehen im Reiter Live-Karte, Umschalter „Züge | Baustellen“** (`works.js`,
+`map/worksLayer.js`). Bis 2.0 lag ein Kasten ganz unten unter der Trefferliste.
 
-**Jede Meldung lässt sich aufklappen.** Zugeklappt steht da, was für die
-Übersicht zählt: Abschnitt, Thema, wie lange noch. Der eigentliche Satz —
-*„Totalsperrung — Brückenarbeiten (Strecke 3640)."* — hing vorher nur im
-`title`-Attribut, und auf einem Berührungsbildschirm gibt es kein Darüberfahren:
-dort war er schlicht unerreichbar. Aufgeklappt steht er als Satz da, mit dem
-vollständigen Zeitraum und den betroffenen Streckennummern darunter, und der
-Knopf „Auf der Karte zeigen" sitzt dort statt in der Kopfzeile — in einem
-`<summary>` wäre er ein Knopf im Knopf und würde beim Aufklappen mitgetroffen.
+**Eine eigene Karte, nicht die mit den Zügen.** Baustellen und Züge beantworten
+verschiedene Fragen, und der Ausschnitt kann nicht beiden gerecht werden.
+Durchgezogen ist ein Abschnitt, dessen Verlauf bekannt ist. Wo nur Anfang und
+Ende bekannt sind (Schweiz), steht ein gepunkteter Bogen – eine Gerade läse sich
+wie ein Gleis quer durchs Gelände. Misst der Abschnitt im Ausschnitt nur ein paar
+Pixel, bleibt ein Punkt. Blass heißt: beginnt erst noch.
 
-**Geladen wird erst, wenn der Kasten ins Bild kommt.** Die Baustellenabfrage
-ist die langsamste der ganzen App — das Verzeichnis der DB InfraGO umfasst
-mehrere Megabyte, kalt gemessen 28 Sekunden. Browser halten je Host nur etwa
-sechs Verbindungen offen, und die Seite feuert beim Aufbau schon Katalog,
-Kurse, Störungsticker, Live-Züge und die eigentliche Suche ab. Die Baustellen
-belegten davon einen Platz für eine halbe Minute — und die **Trefferliste
-wartete dahinter**, obwohl ihre eigene Antwort längst da war. Ein
-`IntersectionObserver` löst das: der Kasten sitzt ganz unten, bis dahin ist die
-Suche lange fertig. Ohne Observer greift ein Zeitgeber nach sechs Sekunden.
+**Die Liste ist vollständig**, je Land aufklappbar, mit einer Suche über Ort,
+Streckennummer, Linie und Thema. Sie filtert auch die Karte. Zugeklappt steht je
+Baustelle Abschnitt, Thema und wie lange noch (oder ab wann), aufgeklappt die
+Meldung – und die Karte springt auf den Abschnitt.
 
-**Eine eigene Karte, nicht die Routenkarte.** Baustellen und Suchergebnisse
-beantworten verschiedene Fragen und stehen einander im Weg: über einer
-gefundenen Verbindung liegen ein Dutzend markierter Abschnitte, die mit ihr
-nichts zu tun haben, und der Ausschnitt kann nicht beiden gerecht werden — die
-Route will Zürich–Wien zeigen, die Baustellenkarte das ganze Netz. Der Kasten
-unter der Trefferliste bringt deshalb seine eigene Karte mit; gebaut wird sie
-erst beim Aufklappen, denn eine Karte lädt Kacheln.
+**Geladen wird erst beim Antippen von „Baustellen“.** Die Abfrage ist die
+langsamste der ganzen App: das Verzeichnis der DB InfraGO umfasst mehrere
+Megabyte, kalt gemessen 28 Sekunden.
 
 #### Zwei Quellen, Deutschland zuerst
 
@@ -1857,7 +1842,7 @@ mit der kleinsten Entfernungssumme zu beiden Enden, nicht der nächstgelegene
 Halt allein: zwischen zwei Halten kann der vor einem liegende näher sein als der
 hinter einem. Die Position verlässt den Browser nicht.
 
-### Begleiter, Rückblick, Reichweite, Zeitraffer
+### Begleiter, Rückblick, Reichweite
 
 Liegt in `public/assets/js/extras/` und `public/api/lib/Handlers/Extras.php`,
 alles ohne zusätzlichen Schlüssel.
@@ -1868,7 +1853,7 @@ alles ohne zusätzlichen Schlüssel.
 | `sehenswert` | Wikidata, in Feldern von einem Grad, 60 Tage zwischengespeichert | was am Fenster vorbeizieht |
 | `begegnungen` | ÖBB HAFAS (JourneyGeoPos) | Gegenzüge |
 | `reichweite` | ÖBB HAFAS (LocGeoReach) | „Wie weit komme ich?“ |
-| `zeitraffer` | ÖBB HAFAS (JourneyGeoPos), eine Stunde je Aufruf | der Tag im Film |
+| `zeitraffer` | ÖBB HAFAS (JourneyGeoPos), eine Stunde je Aufruf | nur noch für die App 2.0, die Oberfläche fragt sie nicht mehr |
 | `autofahrt` | OSRM (`providers.car` in `config.php`) | Abholmodus |
 
 Was man wissen muss:
@@ -3080,7 +3065,7 @@ Gerät tippt man ihn unter „Reisen" ein oder öffnet den geteilten Link
 **Reisen, die verfolgte Fahrt, Lieblingsorte (★), Abos, Lieblingszüge und den
 Rückblick** ab: beim Start, beim
 Zurückkehren in die App, wenn wieder Netz da ist, kurz nach jeder Änderung und
-bei offener App jede Minute (`sync.js`, `syncView.js`). Nur die zuletzt benutzten Orte bleiben auf dem
+bei offener App jede Minute (`sync.js`, `syncView.js`). Die zuletzt benutzten Orte bleiben auf dem
 Gerät — sie sind dessen Gedächtnisstütze, kein Wunsch des Nutzers.
 
 - **Der Server kann die Reisen nicht lesen.** Aus dem Code leitet der Browser
@@ -3101,6 +3086,11 @@ Gerät — sie sind dessen Gedächtnisstütze, kein Wunsch des Nutzers.
   (`prefsChanged()` in `app.js`), nicht ein geteilter Link mit `?abos=…`.
   Haben beide Seiten nie etwas geändert, gewinnt die nicht leere — ein frisch
   verbundenes Gerät löscht so nicht die Abos des anderen.
+- **Übrige Einstellungen** (`mergeMehr`, `MEHR` in `app/persistence.js`):
+  Ansicht, Klasse, Alter, Umstiegszeit, Gehtempo, Verkehrsmittel, Währung,
+  Vorlauf der Mitteilungen und die Nerd-Regler. Jede mit eigener Zeit, die
+  neuere gilt. Auf dem Gerät bleiben Hell/Dunkel, Sortierung, Kartenfilter,
+  Start und Ziel und Preisalarme.
 - **Die verfolgte Fahrt** (`tracked.js`): Es gibt nur eine, die zuletzt
   gestartete gilt. Beenden wirkt überall. Abgeglichen wird, welche Fahrt es
   ist, und ihre erwartete Ankunft; die Echtzeit holt sich jedes Gerät selbst.
