@@ -178,7 +178,8 @@ export function renderSequence(rolle, leg, seq, richtung = null) {
   // Triebzugnummer samt Taufnamen - "ICE 3 (BR 403) · Tz 331 „Westerland/Sylt“".
   const einheiten = [];
   for (const t of seq.trains || []) {
-    if (!t.unit || einheiten.some((x) => x.unit === t.unit)) continue;
+    // Lokbespannte Züge (Nachtzüge) tragen hier eine interne Kennung mit neun Ziffern.
+    if (!/^\d{1,4}$/.test(String(t.unit || '')) || einheiten.some((x) => x.unit === t.unit)) continue;
     einheiten.push(t);
   }
   const zuege = einheiten.map((t) => `Tz ${Number(t.unit)}${t.unitName ? ` „${t.unitName}“` : ''}`);
