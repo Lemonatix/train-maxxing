@@ -222,10 +222,6 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .opt-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.6rem;
   padding: 0.7rem 0; font-weight: 600; }
 .opt-group > summary::-webkit-details-marker { display: none; }
-.opt-group > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto;
-  border-right: 2px solid var(--text-muted); border-bottom: 2px solid var(--text-muted);
-  transform: rotate(45deg) translateY(-2px); transition: transform 200ms var(--ease); }
-.opt-group[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 .opt-group__title { flex: none; }
 .opt-group__sum { display: flex; gap: 0.3rem; flex-wrap: nowrap; overflow: hidden; min-width: 0;
   mask-image: linear-gradient(90deg, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
@@ -456,8 +452,10 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 
 /* ---------- 15. Umstieg: Einschätzung als Balken ---------------------- */
 
-.leg__transfer { font-family: var(--font-main); font-size: 0.8rem; border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; align-items: center; }
-.leg__transfer--maybe { border: 0; background: var(--surface-inset); }
+/* Eine Zeile, kein Kasten: der steht gleich darunter ("Was, wenn …"). */
+.leg__transfer, .leg__transfer:is(.leg__transfer--ok, .leg__transfer--maybe, .leg__transfer--tight, .leg__transfer--risky, .leg__transfer--frequent) {
+  font-family: var(--font-main); font-size: 0.8rem; border: 0; border-radius: 0; background: none; padding: 0.2rem 0 0.35rem; align-items: center;
+}
 .leg__transfer-gauge { flex: 1 0 100%; display: flex; align-items: center; gap: 0.6rem; }
 .leg__transfer-gauge b { flex: none; font-weight: 700; color: var(--text); }
 .leg__transfer-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--surface-raise); overflow: hidden; }
@@ -532,6 +530,8 @@ dialog.info::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(3
 .info__sec h3 { color: var(--text); font-weight: 700; font-size: 0.95rem; margin-top: 1.3rem; }
 .info__sec--this { border-radius: var(--radius-sm); background: var(--surface-inset); }
 /* Normal/Nerd als runder Umschalter */
+/* Normal/Nerd steht in den Einstellungen; bis settings.js es dorthin holt, blitzte es im Kopf auf. */
+.page-head .modes { display: none; }
 .settings .modes { padding: 3px; border: 0; border-radius: 999px; background: var(--surface-inset); }
 .settings .mode-btn { border-radius: 999px; border: 0; }
 .settings .mode-btn.is-active { background: var(--surface-raise); color: var(--text); box-shadow: var(--shadow-sm); }
@@ -579,20 +579,24 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 .card-actions .live-btn:first-child { background: var(--accent); color: var(--accent-text); }
 .card-actions .live-btn.is-on, .card-actions .live-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 
-/* Ausklapper: Text links, Pfeil rechts, wie im Entwurf */
+/* AUSKLAPPER: der Haken steht vor dem Text, zeigt zugeklappt nach rechts und
+   aufgeklappt nach unten. Überall derselbe - ganz rechts suchte ihn niemand. */
+:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau) > summary::before {
+  content: ''; flex: none; display: inline-block; width: 7px; height: 7px; margin: 0 0.25rem 0 0.1rem;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7;
+  transform: rotate(-45deg); transition: transform var(--close-ms) var(--ease-expand);
+}
+:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau)[open] > summary::before {
+  transform: translateY(-2px) rotate(45deg); transition-duration: var(--open-ms);
+}
+details:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau).is-closing > summary::before { transform: rotate(-45deg) !important; }
+.section > summary { display: flex; align-items: center; gap: 0.5rem; list-style: none; }
+.xfer__summary::after, .xfer[open] .xfer__summary::after { content: none; }
 .journey__details > summary, .fares__summary, .xfer__summary {
   list-style: none; display: flex; align-items: center; gap: 0.5rem;
   font-family: var(--font-main); font-size: 0.82rem; font-weight: 600; color: var(--text-dim); padding: 0.35rem 0;
 }
 .journey__details > summary::-webkit-details-marker, .fares__summary::-webkit-details-marker { display: none; }
-.journey__details > summary::after, .fares__summary::after, .xfer__summary::after {
-  content: ''; flex: none; width: 7px; height: 7px; margin-left: auto;
-  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7;
-  transform: rotate(45deg) translateY(-2px); transition: transform 200ms var(--ease);
-}
-.journey__details[open] > summary::after, .fares[open] > .fares__summary::after, .xfer[open] > .xfer__summary::after {
-  transform: rotate(-135deg) translateY(-2px);
-}
 .fares, .xfer { border: 0; }
 
 /* Infos zum Zug: Kasten als Fläche, Reiter mit Unterstrich in der Hauptfarbe */
@@ -605,9 +609,6 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 
 /* Umstiegskasten und Lageplan als ruhige Fläche */
 .xfer { border-radius: var(--radius-sm); background: var(--surface-inset); padding: 0 0.75rem; }
-/* Das alte Dreieck vorne fällt weg - der Pfeil steht rechts */
-:is(.journey__details, details.section) > summary::before { content: none; }
-.fares__summary::before { content: none; }
 .fares__summary { flex-wrap: wrap; }
 .fares__hint { font-weight: 400; color: var(--text-muted); font-size: 0.74rem; }
 
@@ -905,7 +906,6 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
     transition: block-size var(--open-ms) var(--ease-expand), content-visibility var(--open-ms) allow-discrete;
   }
 }
-.opt-group > summary::after { transition-duration: var(--close-ms); }
 /* Die gewählte Verbindung klappt ihre Knöpfe und Details weicher auf */
 #results-list .journey.is-selected > :is(.journey__details, .card-actions, .fares, .shops) { animation-duration: 0.5s; }
 
@@ -1041,8 +1041,8 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 @media (hover: hover) and (pointer: fine) {
   :is(#search-form, #board-form, #train-search) .when__pick:hover { color: var(--accent); }
 }
-@media (max-width: 384px) {
-  /* Schmale Handys: Die Uhr passt nicht mehr daneben, der Kalender zählt mehr.
+@media (max-width: 400px) {
+  /* Schmale Handys (mit "Mo., 28.12.26" auch 390 px): Die Uhr passt nicht mehr daneben, der Kalender zählt mehr.
      Nur das Symbol weg - das Browserfeld darin öffnet die Auswahl. */
   #search-form .when { padding-left: 0.65rem; gap: 0.1rem; }
   #search-form .when__pick { width: 23px; }
@@ -1069,6 +1069,8 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 /* Die Mitte der ersten Textzeile: Polster oben plus eine halbe Zeilenhöhe. */
 .side-map__stop::after { top: calc(0.2rem + 0.5lh - 6px); }
 .side-map__stop.is-first::before { top: calc(0.2rem + 0.5lh); }
+/* Die Uhrzeit in derselben Zeilenhöhe wie der Ort - mit 1.1 saß sie ein paar Pixel höher. */
+.side-map__stop > .side-map__time { line-height: inherit; }
 .side-map__stop.is-last::before { bottom: calc(100% - 0.2rem - 0.5lh); }
 
 /* ---------- 41. Live-Verfolgung wie im Entwurf: Hinweise, zwei Karten ---- */
@@ -1107,7 +1109,7 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__card--head .live__gps { border: 0; border-radius: 999px; padding: 0.5rem 0.95rem; background: var(--surface-inset);
   color: var(--text); font-family: var(--font-main); font-size: 0.82rem; font-weight: 600; }
 .live__card--head .live__gps.is-on { background: var(--accent-soft); color: var(--accent); }
-.live__card--head .live__stamp { margin-left: auto; font-size: 0.72rem; color: var(--text-muted); }
+.live__card--head .live__stamp { display: block; margin: 0.6rem 0 0; font-size: 0.72rem; color: var(--text-muted); }
 
 /* Halte: Plan klein durchgestrichen oben, Ist-Zeit darunter, wie im Bild */
 .live__stop-kind { display: none; }
@@ -1199,7 +1201,7 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 /* Solange die Suche läuft (Platzhalter-Karten), stehen sie nicht zwischen
    Formular und Ergebnissen - sonst erscheinen sie oben und springen nach
    unten, sobald die Verbindungen da sind. */
-#view-search:has(.journey--skeleton) > :is(#mvg-ticker, #works) { display: none; }
+#view-search:has(.journey--skeleton) > #mvg-ticker { display: none; }
 
 /* ---------- 46. Ortsnamen auf der Karte: lesbar, ohne Überlappung ------- */
 /* Inter statt der schmalen Mono-Schrift und dazu der dunkle Rand: bei 9 px
@@ -1363,11 +1365,6 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 }
 .rechtliches summary { list-style: none; gap: 0.5rem; }
 .rechtliches summary::-webkit-details-marker { display: none; }
-.rechtliches summary::after {
-  content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg) translateY(-2px); transition: transform var(--transition);
-}
-.rechtliches details[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 .rechtliches summary:hover, .rechtliches__link:hover { color: var(--text); text-decoration: underline; }
 .rechtliches__text { max-width: 44rem; padding: 0.2rem 0 1rem; font-size: 0.84rem; line-height: 1.6; color: var(--text-dim); }
 .rechtliches__text h3 { margin: 1rem 0 0.2rem; font-size: 0.86rem; font-weight: 700; color: var(--text); }
