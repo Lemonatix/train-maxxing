@@ -78,13 +78,8 @@ export function setupForm() {
   });
 }
 
-export function applyStateToForm() {
-  applyMode();
-  $('#from').value = state.from?.name || '';
-  $('#to').value = state.to?.name || '';
-  $('#date').value = state.date;
-  $('#time').value = state.time;
-  $('#arrival').checked = state.arrival;
+/** Reiseprofil in die Felder - auch, wenn es von einem anderen Gerät kommt. Start und Ziel bleiben unberührt: dort tippt vielleicht gerade jemand. */
+export function applyProfileToForm() {
   $('#class').value = String(state.travelClass);
   // Nur was das Feld kennt; sonst erwachsen.
   if (!['', 'jugend', 'senior'].includes(state.ageGroup)) state.ageGroup = '';
@@ -93,6 +88,16 @@ export function applyStateToForm() {
   $('#min-change').value = String(state.minChange ?? 1);
   $('#walk-pace').value = state.walkPace || 'normal';
   setWalkPace(state.walkPace);
+}
+
+export function applyStateToForm() {
+  applyMode();
+  $('#from').value = state.from?.name || '';
+  $('#to').value = state.to?.name || '';
+  $('#date').value = state.date;
+  $('#time').value = state.time;
+  $('#arrival').checked = state.arrival;
+  applyProfileToForm();
 
   $('#via').value = state.via?.name || '';
   $('#via2').value = state.via2?.name || '';
