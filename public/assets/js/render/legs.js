@@ -14,7 +14,6 @@ import { exitSideBadge, platformPill } from './platform.js';
 import { renderWeather } from './weather.js';
 import { renderFallback, renderTransferPlan, renderTransferWarning, transferOk } from './transfers.js';
 import { modeOf } from './walk.js';
-import { renderWagenTipp } from './wagenTipp.js';
 import { appendLegTime, renderStops } from './stops.js';
 import { modelSource, renderTrainInfo } from './trainInfo.js';
 import { renderSimulator } from '../extras/simulator.js';
@@ -97,8 +96,12 @@ export function renderLegs(journey, entry, state, actions) {
     // Umsteigezeit vor diesem Zug, wenn sie knapp ist - nach der
     // Pünktlichkeit des Zubringers, wo bekannt, sonst nach Minuten.
     const risiko = missChance(journey, leg);
+    // "Was, wenn … später kommt?" trägt die nächsten Verbindungen. Wo es
+    // den Regler nicht gibt (Anschluss laut Echtzeit schon weg), stehen sie
+    // wie früher direkt unter der Warnung.
+    const sim = leg.transferMin != null ? renderSimulator(journey, leg, actions) : null;
     if (umstiegKnapp(journey, leg)) {
-      umstieg.append(renderTransferWarning(leg, risiko));
+      umstieg.append(renderTransferWarning(leg, risiko, Boolean(sim)));
 
       // Bei sehr knappen Umstiegen die Alternativen gleich mitliefern:
       // die Frage ist nicht nur, ob man es schafft, sondern auch, ob man
@@ -108,10 +111,10 @@ export function renderLegs(journey, entry, state, actions) {
       // Bei Taktverkehr entfällt das: dort steht die nächste Fahrt derselben
       // Linie schon in der Warnung, und eine komplett andere Route zum Ziel
       // ist keine sinnvolle Antwort auf eine verpasste U-Bahn.
-      const fb = leg.cancelled ? null : renderFallback(journey, leg, actions);
+      const fb = leg.cancelled || sim ? null : renderFallback(journey, leg, actions);
       if (fb) umstieg.append(fb);
     } else if (risiko?.days && risiko.chance < 1 && !typeOf(leg).frequent) {
-      umstieg.append(transferOk(risiko));
+      umstieg.append(transferOk(risiko, leg));
     }
 
     // Lageplan des Umsteigebahnhofs — an JEDEM Umstieg, nicht nur an den
@@ -121,9 +124,8 @@ export function renderLegs(journey, entry, state, actions) {
     // beim Aufklappen.
     if (leg.transferMin != null) {
       const plan = renderTransferPlan(journey, leg, actions);
-      if (plan) umstieg.append(plan);
-      const sim = renderSimulator(journey, leg);
       if (sim) umstieg.append(sim);
+      if (plan) umstieg.append(plan);
     }
 
     if (umstieg.childElementCount) wrap.append(umstieg);
@@ -197,10 +199,6 @@ export function renderLegs(journey, entry, state, actions) {
       }
       row.append(box);
     }
-
-    // In welchem Wagen man beim Aussteigen an der Treppe steht.
-    const tipp = renderWagenTipp(journey, leg, state);
-    if (tipp) row.append(tipp);
 
     if (leg.dTicket) {
       row.append(el('div', 'leg__stops-count', leg.dTicket));
