@@ -98,6 +98,31 @@ export function loadNextConnection(leg, dest) {
 }
 
 /**
+ * Bis zu fünf Verbindungen zum Ziel ab einem Zeitpunkt am Umsteigebahnhof,
+ * für "Was, wenn … später kommt?" (extras/simulator.js).
+ *
+ * @param {number} ab Zeitstempel in ms
+ */
+export function verbindungenAb(leg, dest, ab) {
+  const at = shiftIso(leg.departure, Math.floor((ab - Date.parse(leg.departure || '')) / 60_000));
+  if (!at) return Promise.resolve([]);
+  return api.nextConnection({
+    from: leg.from.id,
+    to: dest,
+    date: at.date,
+    time: at.time,
+    travelClass: state.travelClass,
+    exclude: leg.trainNumber || '',
+    discounts: state.discounts,
+    products: state.products,
+    limit: 5,
+  }).then((res) => {
+    if (res.error) throw new Error(res.error);
+    return res.connections || [];
+  });
+}
+
+/**
  * Holt die Abfahrtstafel der Umsteigestation und merkt sich die nächste
  * Fahrt derselben Linie am Abschnitt.
  *
