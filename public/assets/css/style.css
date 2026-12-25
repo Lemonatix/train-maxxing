@@ -4395,48 +4395,8 @@ dialog.info[open] { display: flex; flex-direction: column; }
   color: var(--text-muted);
 }
 
-/* --- MVG-Störungsticker (nur München, per JS eingeblendet) ------- */
+/* --- Störungen im Stadtverkehr (Live-Karte, siehe mvgTicker.js) ---- */
 
-.mvg-ticker-mount {
-  margin-top: 1.5rem;
-}
-.mvg-ticker {
-  border: 1px solid var(--border);
-  border-radius: 0.7rem;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-sm);
-  padding: 0.5rem 0.8rem;
-  font-size: 0.82rem;
-}
-.mvg-ticker__summary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-  list-style: none;
-  color: var(--text-dim);
-}
-.mvg-ticker__summary::-webkit-details-marker { display: none; }
-.mvg-ticker__summary::before {
-  content: "›";
-  display: inline-block;
-  transition: transform 120ms ease;
-  color: var(--text-dim);
-}
-.mvg-ticker[open] .mvg-ticker__summary::before { transform: rotate(90deg); }
-.mvg-ticker__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.4rem;
-  height: 1.4rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--amber-soft);
-  color: var(--amber);
-  font-weight: 500;
-  font-size: 0.75rem;
-}
 .mvg-ticker__list {
   list-style: none;
   margin: 0.6rem 0 0.2rem;
@@ -4450,21 +4410,13 @@ dialog.info[open] { display: flex; flex-direction: column; }
   border-top: 1px dashed var(--border);
 }
 .mvg-ticker__item:first-child { border-top: 0; }
-/* Kopfzeile einer Meldung: Linien, "ab …", Titel - umbrechend, damit lange
-   Titel auf dem Telefon nicht aus dem Kasten laufen. */
-.mvg-ticker__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.3rem 0.5rem;
-  cursor: pointer;
-  list-style: none;
-}
+/* Kopfzeile einer Meldung: Haken, dann Linien, "ab …" und Titel - die
+   brechen um, damit lange Titel auf dem Telefon im Bild bleiben. */
+.mvg-ticker__head { display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; list-style: none; }
 .mvg-ticker__head::-webkit-details-marker { display: none; }
+.mvg-ticker__inhalt { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.5rem; }
 .mvg-ticker__entry.is-short .mvg-ticker__head { cursor: default; }
-.mvg-ticker__title { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
-.mvg-ticker__entry:not(.is-short) .mvg-ticker__title::after { content: " ▾"; color: var(--text-muted); }
-.mvg-ticker__entry[open] .mvg-ticker__title::after { content: " ▴"; }
+.mvg-ticker__title { min-width: 0; overflow-wrap: anywhere; }
 .mvg-ticker__text {
   margin: 0.4rem 0 0.2rem;
   white-space: pre-line;
@@ -4485,7 +4437,6 @@ dialog.info[open] { display: flex; flex-direction: column; }
   cursor: pointer;
 }
 .mvg-ticker__chip.is-on { border-color: var(--accent); color: var(--text); background: var(--surface); }
-.mvg-ticker__empty { padding: 0.4rem 0; color: var(--text-muted); }
 /* Angekündigt, noch nicht in Kraft ("ab 12.10. 21:20"). */
 .mvg-ticker__when {
   flex: 0 0 auto;
@@ -4507,8 +4458,9 @@ dialog.info[open] { display: flex; flex-direction: column; }
   flex-wrap: wrap;
 }
 .mvg-ticker__line {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
   padding: 0.05rem 0.4rem;
   border-radius: 0.35rem;
   background: var(--surface-inset);
