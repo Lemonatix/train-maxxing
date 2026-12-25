@@ -11,6 +11,9 @@
  *
  * Die Tafel frischt sich jede Minute auf, solange sie sichtbar ist und
  * "jetzt" zeigt.
+ *
+ * Daneben, über den Umschalter oben: die Störungen im Stadtverkehr
+ * (mvgTicker.js). Sie öffnen sich mit der Stadt des gewählten Bahnhofs.
  */
 
 import { passeNamenEin, tippbar } from './app/felder.js';
@@ -18,6 +21,7 @@ import { api } from './api.js';
 import { setupAutocomplete, renderFavoriteChips, isStation } from './autocomplete.js';
 import { places } from './favorites.js';
 import { trainLabel } from './map.js';
+import { initStoerungen } from './mvgTicker.js';
 import { gleisNr, gleisWort, modeOf } from './render.js';
 import { typeOf } from './data/trains.js';
 import { betrifftAbschnitt } from './live/util.js';
@@ -446,6 +450,34 @@ export function initBoard(root) {
   };
   const stopTimer = () => { if (s.timer) { clearInterval(s.timer); s.timer = null; } };
 
+  // --- Umschalter "Abfahrten | Störungen" --------------------------------
+
+  const stoerungen = initStoerungen($('#stoerungen'));
+  let ansicht = 'abfahrten';
+  const oeffneAnsicht = () => {
+    if (ansicht === 'stoerungen') {
+      stopTimer();
+      stoerungen.zeige(s.station?.name);
+      return;
+    }
+    stoerungen.verberge();
+    startTimer();
+    if (!s.station) { input.focus(); return; }
+    // Beim Zurückkommen sofort den aktuellen Stand, nicht den von vorhin.
+    if (!s.time) setNow();
+    refresh();
+  };
+  const wahl = [...root.querySelectorAll('[data-tafel]')];
+  for (const b of wahl) {
+    b.addEventListener('click', () => {
+      if (ansicht === b.dataset.tafel) return;
+      ansicht = b.dataset.tafel;
+      for (const x of wahl) x.setAttribute('aria-pressed', String(x === b));
+      root.classList.toggle('zeigt-stoerungen', ansicht === 'stoerungen');
+      oeffneAnsicht();
+    });
+  }
+
   // Erster Zustand.
   input.value = s.station?.name || '';
   setNow();
@@ -456,15 +488,12 @@ export function initBoard(root) {
   return {
     activate() {
       s.active = true;
-      startTimer();
-      if (!s.station) { input.focus(); return; }
-      // Beim Zurückkommen sofort den aktuellen Stand, nicht den von vorhin.
-      if (!s.time) setNow();
-      refresh();
+      oeffneAnsicht();
     },
     deactivate() {
       s.active = false;
       stopTimer();
+      stoerungen.verberge();
     },
   };
 }
