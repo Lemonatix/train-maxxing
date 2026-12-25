@@ -2,6 +2,22 @@
 
 ## Nächste Version
 
+- **Baustellen auf der Live-Karte**: eigener Umschalter „Züge | Baustellen“ mit
+  Karte, vollständiger Liste je Land und Suche. Der Kasten unter den
+  Verbindungen ist weg, der Zeitraffer auch.
+- **„Was, wenn der Zug später kommt?“** nennt bis zu drei nächste Verbindungen
+  mit allen Zügen und Zielen, jede übernehmbar. Gesucht wird ab der verspäteten
+  Ankunft: Bei viel Verspätung stand sonst nur noch ein RE da, obwohl danach ein
+  ICE fährt.
+- **Abgleich**: Ansicht (Normal/Nerd), Klasse, Alter, Umstiegszeit, Gehtempo,
+  Verkehrsmittel, Währung, Vorlauf der Mitteilungen und die Nerd-Regler gelten
+  jetzt auf allen verbundenen Geräten.
+- **Wagenreihung** von ICE ab Basel SBB und Zürich HB, mit Triebzugnummer.
+- **Gegenzüge** heißen „RB26 nach …“ statt „RB RB26“ oder „DBS S1“.
+- Der Wagen-Tipp steht nur noch im Reisebegleiter, der Haken zum Aufklappen
+  links vor dem Text und der Stand der Daten unter „Wichtig für deine Reise“.
+- Beim Laden blitzen die Knöpfe Normal und Nerd nicht mehr auf.
+
 ## 2.0 (Dezember 2026)
 
 Neues Aussehen, neue Adresse und der Reisebegleiter. Im Browser gilt alles
