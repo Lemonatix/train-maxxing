@@ -7,7 +7,6 @@
  */
 
 import { RouteMap, TRACKED_JID } from './map.js';
-import { initMvgTicker } from './mvgTicker.js';
 import { checkForUpdate, confirmStart } from './update.js';
 import { LiveTracker } from './live.js';
 import { setupInfoButton } from './info.js';
@@ -231,8 +230,6 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCatalogue();
   loadFxRates();
   applyStateToForm();
-  // MVG-Störungsticker München einblenden, wenn der Endpoint Meldungen hat.
-  initMvgTicker(document.getElementById('mvg-ticker'));
   // In der App: gibt es eine neuere Version? Hinweis oben auf der Seite.
   checkForUpdate(document.querySelector('.wrap'));
 
