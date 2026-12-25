@@ -12,7 +12,7 @@ import { $, live, map, state } from './state.js';
 import { loadLines } from './search.js';
 import { searchCommute, searchTrip } from './form.js';
 import { canRun, loadBritishFare, loadNextOnLine, loadOffers, loadPlatforms, loadPunctuality, loadRun, loadSequence, loadSwissFare, loadWeather } from './fallback.js';
-import { openLiveMap, stopLiveRefresh } from './livemap.js';
+import { closeLiveMap, openLiveMap } from './livemap.js';
 
 // ======================================================================
 // Ansichten: Verbindungen und Abfahrtstafel
@@ -146,12 +146,10 @@ export function setupTabs() {
       // Erst sichtbar machen, dann messen: im nächsten Frame hat die Karte
       // ihre echte Größe, und ein aufgeschobener Ausschnitt passt.
       requestAnimationFrame(() => {
-        map?.setActive(true);
         openLiveMap();
       });
     } else {
-      map?.setActive(false);
-      stopLiveRefresh();
+      closeLiveMap();
     }
     if (remember) {
       history.replaceState(null, '', location.pathname + location.search + TAB_HASH[name]);
