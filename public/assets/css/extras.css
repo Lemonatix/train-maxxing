@@ -218,11 +218,24 @@ dialog.extra { width: min(560px, calc(100vw - 24px)); }
 .sim__spur .is-schlecht { background: var(--rose); }
 input[type="range"].sim__regler { --thumb: 22px; --slider-track: transparent; position: absolute; left: -11px; top: -11px; width: calc(100% + 22px); height: 34px; }
 .sim__skala { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--text-muted); }
-.sim__kette { display: grid; gap: 0.5rem; padding: 0.8rem 0.95rem; border-radius: 18px; background: var(--surface-inset); font-size: 0.92rem; }
-.sim__kette > div { display: flex; justify-content: space-between; gap: 1rem; }
-.sim .begl__karte, .sim .sim__kette { background: var(--surface-raise); }
-[data-theme="light"] .sim :is(.begl__karte, .sim__kette) { background: var(--surface-solid); }
-.sim__kette .is-neu b { color: var(--green); }
+.sim .begl__karte { background: var(--surface-raise); }
+[data-theme="light"] .sim .begl__karte { background: var(--surface-solid); }
+@media (max-width: 640px) { .sim > summary > .xfer__hint { flex: 1 0 100%; padding-left: 1.4rem; } }
+.sim__titel { margin: 0.35rem 0 -0.15rem; font-size: 0.86rem; font-weight: 650; }
+/* Die nächsten drei Verbindungen: links ab und an, daneben die Züge. */
+.sim__liste { display: grid; }
+.sim__weiter { display: flex; align-items: flex-start; gap: 0.9rem; width: 100%; padding: 0.6rem 0; border: 0; border-radius: 0; background: none;
+  color: var(--text); font: inherit; font-size: 0.86rem; line-height: 1.4; text-align: left; }
+.sim__weiter + .sim__weiter { border-top: 1px solid var(--border); }
+button.sim__weiter { cursor: pointer; }
+.sim__weiter-zeit { flex: none; display: grid; min-width: 4.2rem; font-variant-numeric: tabular-nums; }
+.sim__weiter-zeit b { font-size: 1rem; font-weight: 700; }
+.sim__weiter-zeit span, .sim__weiter-zug span { font-size: 0.8rem; color: var(--text-dim); }
+.sim__weiter-zug { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.sim__weiter-zug b { font-weight: 600; }
+.sim__weiter-zug .sim__weiter-spaet { color: var(--amber); }
+.sim__weiter-nimm { flex: none; align-self: center; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
+button.sim__weiter:hover .sim__weiter-nimm { text-decoration: underline; }
 .sim__satz { margin: 0; font-size: 0.84rem; color: var(--green); }
 .sim__satz.is-knapp { color: var(--amber); }
 .sim__satz.is-schlecht { color: var(--rose); }
@@ -250,33 +263,77 @@ dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
 .reich__chips button { border: 0; border-radius: 99px; background: var(--surface-inset); color: var(--text); font: inherit; font-size: 0.84rem; padding: 0.35rem 0.8rem; cursor: pointer; }
 .extra--weit select { font-weight: 700; }
 
-/* ---------- Zeitraffer ---------------------------------------------------- */
+/* ---------- Live-Karte: Züge | Baustellen --------------------------------- */
 
-.map-bar .film-knopf { flex: 0 0 auto; width: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
-.film-knopf.is-on { color: var(--accent); }
-.film__bild { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-/* Der Film hat die Karte für sich: Routen und Halte solange weg. */
-.is-film .map__svg { visibility: hidden; }
-.is-film .map__tiles { opacity: 0.8; }
-.film { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: 26px; max-width: 520px; margin: auto; padding: 0.7rem 0.95rem 0.6rem; border-radius: 22px; background: color-mix(in srgb, var(--surface-solid) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow-lg); }
-.film__kopf { display: flex; align-items: center; gap: 0.8rem; }
-.film__kopf > div { flex: 1; min-width: 0; }
-.film__kopf small { display: block; font-size: 0.82rem; color: var(--text-dim); }
-.film__zeit { display: block; font-size: 1.9rem; font-weight: 750; letter-spacing: -0.045em; line-height: 1.05; }
-.film__play { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: #fff; cursor: pointer; }
-.film__play svg { width: 24px; }
-.film__zu { border: 0; border-radius: 99px; background: var(--surface-raise); color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 600; padding: 0.5rem 0.95rem; cursor: pointer; }
+/* Umschalter "Züge | Baustellen" über der Karte */
+.kartenwahl { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-raise); }
+.kartenwahl button { min-height: 36px; padding: 0 1rem; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.kartenwahl button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.map-wrap.is-bau > :not(.map-bar, .works), .is-bau > .map-bar > :not(.kartenwahl) { display: none; }
+
+/* Baustellen: Karte und Liste, am PC nebeneinander */
+.works:not([hidden]) { display: grid; gap: 1rem; margin-top: 0.75rem; }
+.works__map { min-width: 0; }
+.works__seite { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.works__suche { width: 100%; height: 44px; padding: 0 0.95rem; border: 0; border-radius: 14px; background: var(--field-bg); color: var(--text); font: inherit; font-size: 16px; }
+[data-theme="light"] .works__suche { background: var(--surface); }
+.works__suche:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.works__stand, .works__note { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--text-dim); }
+.works__note { font-size: 0.76rem; color: var(--text-muted); }
+.works__nochmal, .works__hin { border: 0; background: none; padding: 0.3rem 0; color: var(--accent); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.works :is(.works__land, .works__bau) > summary { display: flex; gap: 0.6rem; cursor: pointer; list-style: none; }
+.works summary::-webkit-details-marker { display: none; }
+.works__land > summary { align-items: center; padding: 0.7rem 0; font-size: 0.98rem; font-weight: 650; }
+.works__land + .works__land { border-top: 1px solid var(--border); }
+.works__zahl { font-size: 0.82rem; font-weight: 500; color: var(--text-muted); }
+.works__zeilen { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.works__bau { border-top: 1px solid var(--border); }
+.works__bau > summary { align-items: flex-start; padding: 0.6rem 0; }
+.works .works__bau > summary::before { margin-top: 0.42rem; }
+.works__wo { flex: 1; min-width: 0; display: grid; font-size: 0.8rem; line-height: 1.4; color: var(--text-dim); overflow-wrap: anywhere; }
+.works__wo b { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.works__dauer { flex: none; font-size: 0.8rem; font-weight: 600; line-height: 1.5; color: var(--amber); font-variant-numeric: tabular-nums; }
+.is-geplant .works__dauer { color: var(--text-muted); }
+.works__bau > summary:hover b { text-decoration: underline; }
+.works__body { padding: 0 0 0.7rem 1.45rem; font-size: 0.86rem; line-height: 1.5; }
+.works__body p { margin: 0; overflow-wrap: anywhere; }
+.works__body .works__meta { font-size: 0.8rem; color: var(--text-dim); }
+.map-view .works__map .map__viewport { height: 46dvh; min-height: 280px; }
+/* Am Handy steht die Suche über der Karte, sonst fände man sie erst nach dem Scrollen. */
+@media (max-width: 899px) {
+  .works:not([hidden]) { gap: 0.7rem; }
+  .works__seite { display: contents; }
+  .works__suche { order: -1; }
+}
+@media (min-width: 900px) {
+  .works:not([hidden]) { grid-template-columns: minmax(0, 1fr) 390px; align-items: stretch; }
+  .map-view .works__map .map__viewport { height: calc(100dvh - 15rem); min-height: 420px; }
+  /* Die Liste rollt neben der Karte, die dabei stehen bleibt. */
+  .works__seite { position: relative; }
+  .works__liste { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem; }
+}
+
+/* Die Abschnitte auf der Karte - siehe map/worksLayer.js */
+.map__works, .map__works-saum { pointer-events: none; }
+.map__work-line, .map__work-saum { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map__work-saum { stroke: var(--bg, #0a0c10); stroke-width: 8; opacity: 0.55; }
+.map__work-line { stroke: var(--amber); stroke-width: 3.5; stroke-dasharray: 0.1 7; }
+.map__work-line.is-exact { stroke-width: 4; stroke-dasharray: none; }
+.map__work-dot { fill: var(--amber); stroke: var(--bg, #0a0c10); stroke-width: 2; }
+.map__work-line.is-geplant, .map__work-dot.is-geplant { opacity: 0.5; }
+.map__work-line.is-aktiv { stroke: var(--accent); stroke-width: 6; opacity: 1; }
+.map__work-line.is-aktiv:not(.is-exact) { stroke-dasharray: 0.1 10; }
+.map__work-dot.is-aktiv { fill: var(--accent); opacity: 1; }
+/* Breite, unsichtbare Trefferfläche: am Handy trifft man die Linie sonst kaum. */
+.map__work-hit { fill: none; stroke: transparent; stroke-width: 18; stroke-linecap: round; pointer-events: stroke; cursor: pointer; }
+.map__work-hit.is-punkt { fill: transparent; stroke: none; pointer-events: all; }
 
 @media (prefers-reduced-motion: reduce) {
   .begl, .begl.is-offen, .begl-vorhang, .begl__puffer::before, .begl__tacho path, .begl__zug--er { transition: none; }
   .begl-knopf { animation: none; }
 }
 
-/* Wagen-Tipp: in welchem Wagen man am Ausstieg an der Treppe steht */
-.leg__tipp { margin: 0.4rem 0 0 0.25rem; font-size: 0.88rem; line-height: 1.4; color: var(--text-dim); }
-/* Leer, aber mit Platz: sonst merkt der IntersectionObserver nie, dass sie auf dem Bildschirm ist. */
-.leg__tipp:empty { min-height: 1px; margin: 0; }
-.leg__tipp b { color: var(--text); font-weight: 650; }
+/* Wagen-Tipp im Begleiter: in welchem Wagen man am Ausstieg an der Treppe steht */
 .begl__tipp strong { display: block; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; margin: 0.1rem 0 0.15rem; }
 .begl__tipp p { margin: 0; font-size: 0.92rem; color: var(--text-dim); line-height: 1.4; }
 
