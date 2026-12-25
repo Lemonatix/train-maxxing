@@ -2,11 +2,11 @@
 
 ## Nächste Version
 
-- **Baustellen auf der Live-Karte**: eigener Umschalter „Züge | Baustellen | Störungen“ mit
+- **Baustellen auf der Live-Karte**: eigener Umschalter „Züge | Baustellen“ mit
   Karte, vollständiger Liste je Land und Suche. Der Kasten unter den
   Verbindungen ist weg, der Zeitraffer auch.
-- **Störungen für 17 Städte** statt nur München, als dritter Knopf auf der
-  Live-Karte, mit Suche nach Linie oder Haltestelle: München, Stuttgart,
+- **Störungen für 17 Städte** statt nur München, im Reiter Abfahrten unter
+  „Störungen“, mit Suche nach Linie oder Haltestelle: München, Stuttgart,
   Karlsruhe, Freiburg, Mannheim/Heidelberg, Ulm, Augsburg, Nürnberg, Dresden,
   Düsseldorf, Duisburg, Essen, Bochum, Dortmund, Wuppertal, Wien und Linz.
 - **Umstieg**: Der Kasten ist neutral, Farbe hat nur noch der Balken.
