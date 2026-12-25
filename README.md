@@ -1117,9 +1117,10 @@ unfair. Die Bahnsteige eines Bahnhofs werden sieben Tage gecacht.
 
 ### Störungen im Stadtverkehr
 
-Live-Karte, dritter Knopf „Störungen“ (`mvgTicker.js`): Stadt wählen, nach Linie
-oder Haltestelle suchen, nach Verkehrsmittel filtern. Die Stadt bleibt auf dem
-Gerät gemerkt. München kommt von MVG und MVV, der Rest aus `CityAlerts.php`:
+Reiter Abfahrten, Umschalter „Abfahrten | Störungen“ (`mvgTicker.js`): Stadt
+wählen, nach Linie oder Haltestelle suchen, nach Verkehrsmittel filtern. Die
+Stadt richtet sich nach dem Bahnhof der Abfahrtstafel; eine von Hand gewählte
+bleibt auf dem Gerät gemerkt, bis ein anderer Bahnhof gewählt wird. München kommt von MVG und MVV, der Rest aus `CityAlerts.php`:
 
 | Quelle | Städte |
 |---|---|
@@ -1146,7 +1147,7 @@ Gerät gemerkt. München kommt von MVG und MVV, der Rest aus `CityAlerts.php`:
 A bis Bahnhof B), Zeitraum und — soweit ermittelbar — dem tatsächlichen
 Streckenverlauf.
 
-**Zu sehen im Reiter Live-Karte, Umschalter „Züge | Baustellen | Störungen“** (`works.js`,
+**Zu sehen im Reiter Live-Karte, Umschalter „Züge | Baustellen“** (`works.js`,
 `map/worksLayer.js`). Bis 2.0 lag ein Kasten ganz unten unter der Trefferliste.
 
 **Eine eigene Karte, nicht die mit den Zügen.** Baustellen und Züge beantworten
@@ -2672,8 +2673,8 @@ Für München gibt es **zwei Lücken**, die die MVG-Web-API schließt:
    [Stadtfahrten](#stadtfahrten-und-zubringer-in-münchen).
 
 2. **Aktuelle Störungsmeldungen** (`?action=disruptions`) — Baustellen,
-   Ausfälle, Umleitungen für U-Bahn, Tram, Bus, S-Bahn. Zu sehen auf der
-   Live-Karte unter „Störungen“, zusammen mit
+   Ausfälle, Umleitungen für U-Bahn, Tram, Bus, S-Bahn. Zu sehen im Reiter
+   Abfahrten unter „Störungen“, zusammen mit
    [sechzehn anderen Städten](#störungen-im-stadtverkehr). Zwei Minuten Cache
    serverseitig, alle 120 Sekunden erneutes Nachladen, solange der Reiter
    offen ist.
