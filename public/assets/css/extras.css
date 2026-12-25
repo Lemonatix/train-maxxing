@@ -263,13 +263,30 @@ dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
 .reich__chips button { border: 0; border-radius: 99px; background: var(--surface-inset); color: var(--text); font: inherit; font-size: 0.84rem; padding: 0.35rem 0.8rem; cursor: pointer; }
 .extra--weit select { font-weight: 700; }
 
-/* ---------- Live-Karte: Züge | Baustellen --------------------------------- */
+/* ---------- Live-Karte: Züge | Baustellen | Störungen --------------------- */
 
-/* Umschalter "Züge | Baustellen" über der Karte */
+/* Umschalter über der Karte */
 .kartenwahl { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-raise); }
 .kartenwahl button { min-height: 36px; padding: 0 1rem; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
 .kartenwahl button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
-.map-wrap.is-bau > :not(.map-bar, .works), .is-bau > .map-bar > :not(.kartenwahl) { display: none; }
+.map-wrap.ohne-zuege > :not(.map-bar, .works, .stoer), .ohne-zuege > .map-bar > :not(.kartenwahl) { display: none; }
+
+/* Störungen: Stadt, Suche, Verkehrsmittel und die Liste */
+.stoer:not([hidden]) { display: flex; flex-direction: column; gap: 0.6rem; max-width: 52rem; margin-top: 0.75rem; font-size: 0.86rem; }
+.stoer__kopf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.stoer .works__suche { order: 0; }
+.stoer .stoer__stadt { width: 100%; min-width: 0; height: 44px; font-size: 16px; font-weight: 650; }
+[data-theme="light"] .stoer__stadt { background-color: var(--surface); }
+.stoer .mvg-ticker__filter, .stoer .mvg-ticker__list { margin: 0; }
+.stoer .mvg-ticker__list { gap: 0; }
+.stoer .mvg-ticker__item { padding: 0; border-top: 1px solid var(--border); }
+.stoer .mvg-ticker__item:first-child { border-top: 0; }
+.stoer .mvg-ticker__head { padding: 0.65rem 0; }
+.stoer .mvg-ticker__head::before { margin-top: 0.5rem; }
+.stoer .mvg-ticker__entry.is-short .mvg-ticker__head::before { visibility: hidden; }
+.stoer .mvg-ticker__text { margin: 0 0 0.7rem 1.45rem; font-size: 0.84rem; line-height: 1.5; }
+.mvg-ticker__link { display: inline-block; margin: 0 0 0.7rem 1.45rem; color: var(--accent); font-size: 0.82rem; font-weight: 600; }
+@media (min-width: 600px) { .stoer__kopf { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
 
 /* Baustellen: Karte und Liste, am PC nebeneinander */
 .works:not([hidden]) { display: grid; gap: 1rem; margin-top: 0.75rem; }
