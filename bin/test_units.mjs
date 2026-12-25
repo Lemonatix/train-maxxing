@@ -1496,9 +1496,9 @@ console.log('\nOrtssuche - Sofort-Vorschläge vor der Antwort des Servers');
 }
 
 // ---------------------------------------------------------------------
-console.log('\nStörungsticker München - nach Verkehrsmittel');
+console.log('\nStörungen im Stadtverkehr - nach Verkehrsmittel');
 {
-  const { groupOf, relevantMessages } = await import('../public/assets/js/mvgTicker.js');
+  const { groupOf, relevantMessages, sucheStoerungen } = await import('../public/assets/js/mvgTicker.js');
   const jetzt = Date.parse('2026-11-13T12:00:00Z');
   const meldung = (title, ...typen) => ({
     title, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-12-01T00:00:00Z', incidents: [],
@@ -1515,6 +1515,15 @@ console.log('\nStörungsticker München - nach Verkehrsmittel');
   ], jetzt);
   pruefe('U-Bahn zuerst, Doppelte weg, nächste Woche noch nicht, morgen schon',
     liste.map((m) => m.title), ['Reduzierte Taktung', 'Morgen früh', 'Volkstrauertag in Grafing', 'Haltestellenausfall']);
+  pruefe('Ohne Linien: Allgemein, nicht Regionalbus', groupOf(meldung('Fahrplanwechsel')), 'allgemein');
+  const suchbar = [
+    { title: 'Haltestelle Nastplatz verlegt', description: 'bis 5. März', lines: [{ label: '56' }] },
+    { title: 'Umleitung', description: 'Grund: Straßenbau', lines: [{ label: 'U6' }, { label: '5' }] },
+  ];
+  const finde = (q) => sucheStoerungen(suchbar, q).map((m) => m.title);
+  pruefe('Suche: "Linie 5" ist die Linie, nicht das Datum und nicht die 56', finde('Linie 5'), ['Umleitung']);
+  pruefe('Suche: Haltestelle und Text, ohne Umlaute und ß', [finde('nastplatz'), finde('strassenbau'), finde('u6')],
+    [['Haltestelle Nastplatz verlegt'], ['Umleitung'], ['Umleitung']]);
 }
 
 // ---------------------------------------------------------------------
