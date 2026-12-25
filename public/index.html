@@ -433,9 +433,6 @@
 
   <main id="results-list" class="results" aria-live="polite"></main>
 
-  <!-- MVG-Störungsticker München, per JS eingeblendet wenn aktive Meldungen vorliegen. -->
-  <aside id="mvg-ticker" class="mvg-ticker-mount" hidden></aside>
-
   </div>
 
   <!-- Gemerkte Reisen - siehe trips.js und tripsView.js. -->
@@ -449,10 +446,11 @@
   <section id="view-map" class="map-view" role="tabpanel" aria-labelledby="tab-map" hidden>
   <div class="map-wrap">
     <div class="map-bar">
-      <!-- Zwei Karten in einem Reiter: was fährt, und wo gebaut wird. -->
+      <!-- Drei Ansichten in einem Reiter: was fährt, wo gebaut wird, was im Stadtverkehr klemmt. -->
       <div class="kartenwahl" role="group" aria-label="Was die Karte zeigt">
         <button type="button" data-karte="zuege" aria-pressed="true">Züge</button>
         <button type="button" data-karte="bau" aria-pressed="false">Baustellen</button>
+        <button type="button" data-karte="stoer" aria-pressed="false">Störungen</button>
       </div>
       <label class="check">
         <input type="checkbox" id="live-trains" checked>
@@ -503,6 +501,9 @@
 
     <!-- Baustellen: eigene Karte, Suche und Liste - siehe works.js. -->
     <section id="works" class="works" aria-label="Baustellen im Netz" hidden></section>
+
+    <!-- Störungen im Stadtverkehr, je Stadt - siehe mvgTicker.js. -->
+    <section id="stoerungen" class="stoer" aria-label="Störungen im Stadtverkehr" hidden></section>
 
   </div>
   </section>
