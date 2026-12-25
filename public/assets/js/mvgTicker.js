@@ -1,33 +1,31 @@
 /**
- * Kompakter Störungsticker für den Münchner Nahverkehr.
+ * Störungen im Stadtverkehr: der dritte Reiter der Live-Karte.
  *
- * Zeigt aktive Störungs- und Betriebsmeldungen der MVG als kollabierbaren
- * Chip unter dem Formular. Der Endpunkt liefert das gesamte MVV/MVG-Netz;
- * hier werden nur zeitlich gültige Einträge dargestellt.
+ * Angefangen hat das als Kasten "Störungen München" unter den Verbindungen
+ * (daher der Dateiname). Jetzt für jede Stadt, deren Verkehrsverbund seine
+ * Meldungen offen anbietet - welche das sind, sagt der Server, siehe
+ * api/lib/Providers/CityAlerts.php.
  *
- * NACH VERKEHRSMITTEL, NICHT DIE ERSTEN SECHS. Die MVG meldet für das ganze
- * MVV-Gebiet, an einem gewöhnlichen Tag über zweihundert Einträge, und drei
- * von vier betreffen Regionalbusse im Umland. Vorher standen hier einfach
- * die ersten sechs - "Volkstrauertag in Grafing", eine verlegte Haltestelle
- * in Geretsried -, während "U1/U2 reduzierte Taktung" dahinter verschwand.
- * Jetzt kommt zuerst, was die meisten betrifft (U-Bahn, S-Bahn, Tram,
- * Regionalzug), gezählt wird nur das, und die Busse liegen hinter einem
- * eigenen Filter. Ein Tipp auf eine Meldung zeigt den ganzen Text.
+ * NACH VERKEHRSMITTEL, NICHT DIE ERSTEN SECHS. Ein Verbund meldet an einem
+ * gewöhnlichen Tag bis zu zweihundert Einträge, und die meisten betreffen
+ * Regionalbusse im Umland. "U1/U2 reduzierte Taktung" verschwand hinter
+ * einer verlegten Haltestelle in Geretsried. Jetzt kommt zuerst, was die
+ * meisten betrifft (U-Bahn, S-Bahn, Tram, Regionalzug), und die Busse
+ * liegen hinter einem eigenen Filter. Ein Tipp zeigt den ganzen Text.
  *
- * Bewusst zurückhaltend:
- *   - Standardmäßig eingeklappt, kein visueller Konkurrent zur Suchmaske
- *   - Aktualisierung nur alle 2 Minuten - länger reicht dem PHP-Cache
- *   - Bei Fehlern kein rotes Alarmzeichen, sondern lautlos verstecken. Der
- *     Ticker ist Beiwerk, keine Kernfunktion.
+ * GELADEN WIRD ERST BEIM ÖFFNEN, danach alle zwei Minuten, solange der
+ * Reiter offen ist.
  */
 
 import { api } from './api.js';
+import { el } from './render/util.js';
 
 const REFRESH_MS = 120_000;
+const STADT_KEY = 'train-maxxing:stoerungen-stadt';
+const LAENDER = { de: 'Deutschland', at: 'Österreich', ch: 'Schweiz' };
 
 /**
- * Gruppen in der Reihenfolge ihres Gewichts. `wichtig`: zählt im Kopf mit
- * und ist ohne Filter zu sehen.
+ * Gruppen in der Reihenfolge ihres Gewichts. `wichtig`: ohne Filter zu sehen.
  */
 const GROUPS = [
   { id: 'ubahn', label: 'U-Bahn', types: ['UBAHN'], wichtig: true },
@@ -36,75 +34,165 @@ const GROUPS = [
   { id: 'bahn', label: 'Regionalzug', types: ['BAHN'], wichtig: true },
   { id: 'bus', label: 'Stadtbus', types: ['BUS'], wichtig: false },
   { id: 'regio', label: 'Regionalbus', types: ['REGIONAL_BUS'], wichtig: false },
+  { id: 'faehre', label: 'Fähre', types: ['FAEHRE'], wichtig: false },
+  { id: 'allgemein', label: 'Allgemein', types: [], wichtig: false },
 ];
 
 /**
- * Baut das Widget in $mount ein und startet den Refresh-Zyklus.
- * Gibt eine Abbruchfunktion zurück, falls die App das Widget entfernen will.
+ * Baut die Ansicht in `mount`.
+ *
+ * @param {HTMLElement} mount
+ * @returns {{zeige: () => void, verberge: () => void}}
  */
-export function initMvgTicker(mount) {
-  if (!mount) return () => {};
-
-  // Grundgerüst nur ein Mal aufbauen, später nur Daten austauschen.
-  mount.innerHTML = '';
-  mount.hidden = true;
-  mount.setAttribute('aria-live', 'polite');
-
-  const details = document.createElement('details');
-  details.className = 'mvg-ticker';
-
-  const summary = document.createElement('summary');
-  summary.className = 'mvg-ticker__summary';
-  const label = document.createElement('span');
-  label.textContent = 'Störungen München';
-  const count = document.createElement('span');
-  count.className = 'mvg-ticker__count';
-  summary.append(label, count);
-  details.append(summary);
-
-  const filter = document.createElement('div');
-  filter.className = 'mvg-ticker__filter';
-  details.append(filter);
-
-  const list = document.createElement('ul');
-  list.className = 'mvg-ticker__list';
-  details.append(list);
-
-  mount.append(details);
-
+export function initStoerungen(mount) {
+  let staedte = [];
+  let stadt = 'muenchen';
+  try { stadt = localStorage.getItem(STADT_KEY) || stadt; } catch { /* privat */ }
+  let alle = null;
+  /** Die gewählte Gruppe überlebt die Aktualisierung alle zwei Minuten. */
+  let gruppe = null;
   let controller = null;
-  const refresh = async () => {
+  let timer = null;
+
+  const wahl = el('select', 'stoer__stadt');
+  wahl.setAttribute('aria-label', 'Stadt');
+  const feld = el('input', 'works__suche');
+  feld.type = 'search';
+  feld.placeholder = 'Linie oder Haltestelle suchen';
+  feld.setAttribute('aria-label', 'Störungen nach Linie, Haltestelle oder Text durchsuchen');
+  feld.autocomplete = 'off';
+  const kopf = el('div', 'stoer__kopf');
+  kopf.append(wahl, feld);
+  const filter = el('div', 'mvg-ticker__filter');
+  const stand = el('p', 'works__stand');
+  stand.setAttribute('role', 'status');
+  const liste = el('ul', 'mvg-ticker__list');
+  const quelle = el('p', 'works__note');
+  mount.replaceChildren(kopf, filter, stand, liste, quelle);
+
+  const staedteFuellen = (neu) => {
+    if (!neu?.length || staedte.length) return;
+    staedte = neu;
+    const laender = [...new Set(staedte.map((s) => s.land))];
+    wahl.replaceChildren(...laender.map((land) => {
+      const g = document.createElement('optgroup');
+      g.label = LAENDER[land] || land;
+      g.append(...staedte.filter((s) => s.land === land).map((s) => new Option(s.name, s.id)));
+      return g;
+    }));
+    if (!staedte.some((s) => s.id === stadt)) stadt = staedte[0].id;
+    wahl.value = stadt;
+  };
+
+  const zeichne = () => {
+    if (!alle) return;
+    const gueltig = relevantMessages(alle);
+    const frage = feld.value.trim();
+    const treffer = sucheStoerungen(gueltig, frage);
+    const proGruppe = new Map(GROUPS.map((g) => [g.id, []]));
+    for (const m of treffer) proGruppe.get(groupOf(m)).push(m);
+    const wichtige = GROUPS.filter((g) => g.wichtig).flatMap((g) => proGruppe.get(g.id));
+
+    // Filter: "Bahn & Tram" (Voreinstellung) und je Gruppe dahinter ein Knopf.
+    const knoepfe = [{ id: null, label: 'Bahn & Tram', n: wichtige.length }]
+      .concat(GROUPS.filter((g) => !g.wichtig).map((g) => ({ id: g.id, label: g.label, n: proGruppe.get(g.id).length })))
+      .filter((k) => k.n > 0 || k.id === null);
+    // Wer sucht, sieht alles, was passt - "Linie 55" ist meist ein Bus.
+    filter.hidden = frage !== '' || gueltig.length === 0;
+    const an = knoepfe.some((k) => k.id === gruppe) ? gruppe : null;
+    filter.replaceChildren(...knoepfe.map((k) => {
+      const b = el('button', 'mvg-ticker__chip' + (k.id === an ? ' is-on' : ''), `${k.label} ${k.n}`);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(k.id === an));
+      b.addEventListener('click', () => { gruppe = k.id; zeichne(); });
+      return b;
+    }));
+
+    const zeigen = frage ? treffer : an ? proGruppe.get(an) : wichtige;
+    liste.replaceChildren(...zeigen.map(renderItem));
+    if (frage) stand.textContent = treffer.length ? `${treffer.length} von ${gueltig.length} Meldungen` : `Keine Meldung zu „${frage}“.`;
+    else if (!gueltig.length) stand.textContent = 'Gerade ist nichts gemeldet.';
+    else stand.textContent = zeigen.length ? '' : 'Bei U-Bahn, S-Bahn, Tram und Regionalzug ist gerade nichts gemeldet.';
+    stand.hidden = stand.textContent === '';
+  };
+
+  const lade = async () => {
     controller?.abort();
-    controller = new AbortController();
+    const lauf = controller = new AbortController();
+    if (!alle) {
+      stand.hidden = false;
+      stand.textContent = 'Störungen werden geladen …';
+    }
     try {
-      const data = await api.disruptions({ signal: controller.signal });
-      renderTicker(mount, count, filter, list, data.disruptions || []);
+      const data = await api.disruptions(stadt, { signal: lauf.signal });
+      staedteFuellen(data.cities);
+      const hier = staedte.find((s) => s.id === stadt);
+      quelle.textContent = `Quelle: ${hier?.quelle || 'MVG und MVV'}. Nicht dabei sind Städte ohne frei zugängliche Meldungen, darunter Berlin, Hamburg, Köln und Frankfurt.`;
+      // "Nichts gemeldet" darf nur dastehen, wenn die Quelle geantwortet hat.
+      if (data.error && !(data.disruptions || []).length) throw new Error(data.error);
+      alle = data.disruptions || [];
+      zeichne();
     } catch (err) {
-      if (err.name === 'AbortError') return;
-      // Ausblenden statt Alarm; ein toter Endpunkt darf die Suche nicht stören.
-      mount.hidden = true;
+      if (err.name === 'AbortError' || lauf.signal.aborted || alle) return;
+      const nochmal = el('button', 'works__nochmal', 'Noch einmal versuchen');
+      nochmal.type = 'button';
+      nochmal.addEventListener('click', lade);
+      stand.hidden = false;
+      stand.replaceChildren('Die Störungen sind gerade nicht erreichbar. ', nochmal);
     }
   };
 
-  refresh();
-  const timer = setInterval(refresh, REFRESH_MS);
+  wahl.addEventListener('change', () => {
+    stadt = wahl.value;
+    try { localStorage.setItem(STADT_KEY, stadt); } catch { /* privat */ }
+    alle = null;
+    gruppe = null;
+    feld.value = '';
+    filter.replaceChildren();
+    liste.replaceChildren();
+    lade();
+  });
+  feld.addEventListener('input', zeichne);
 
-  return () => {
-    controller?.abort();
-    clearInterval(timer);
-    mount.hidden = true;
+  return {
+    zeige() {
+      mount.hidden = false;
+      lade();
+      clearInterval(timer);
+      timer = setInterval(() => { if (document.visibilityState === 'visible') lade(); }, REFRESH_MS);
+    },
+    verberge() {
+      mount.hidden = true;
+      clearInterval(timer);
+      controller?.abort();
+    },
   };
 }
 
-/** Die gewählte Gruppe überlebt die Aktualisierung alle zwei Minuten. */
-let gewaehlt = null;
+const glatt = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * Alle Wörter müssen vorkommen. Was wie eine Linie aussieht ("55", "U6"),
+ * muss eine Linie der Meldung sein oder als eigenes Wort im Text stehen -
+ * sonst findet "5" jedes Datum.
+ */
+export function sucheStoerungen(meldungen, frage) {
+  const worte = glatt(frage).split(/\s+/).filter((w) => w && !['linie', 'bus', 'tram'].includes(w));
+  if (!worte.length) return meldungen;
+  return meldungen.filter((m) => {
+    const linien = (m.lines || []).map((l) => glatt(l.label).replace(/\s+/g, ''));
+    const text = glatt(`${m.title} ${m.description}`);
+    return worte.every((w) => (/^[a-z]{0,3}\d+[a-z]?$/.test(w) ? linien.includes(w) : text.includes(w) || linien.includes(w)));
+  });
+}
 
 /**
  * In welche Gruppe gehört eine Meldung? In die gewichtigste ihrer Linien:
  * Bauarbeiten, die S2 und drei Busse betreffen, sind eine S-Bahn-Meldung.
  */
 export function groupOf(m) {
-  const typen = new Set((m?.lines || []).map((l) => l.transportType));
+  if (!(m?.lines || []).length) return 'allgemein';
+  const typen = new Set(m.lines.map((l) => l.transportType));
   return GROUPS.find((g) => g.types.some((t) => typen.has(t)))?.id ?? 'regio';
 }
 
@@ -128,109 +216,49 @@ export function relevantMessages(all, now = Date.now()) {
 }
 
 /**
- * Aktualisiert die Anzeige. Reine Textinhalte, keine gefährlichen Elemente -
- * MVG-Titel und -Beschreibungen kommen aus einer externen API.
+ * Eine Meldung: Kopfzeile mit Linien und Titel, aufklappbar zum ganzen Text.
+ * Reine Textinhalte - Titel und Beschreibungen kommen von fremden Diensten.
  */
-function renderTicker(mount, count, filter, list, all) {
-  const aktiv = relevantMessages(all);
-  if (aktiv.length === 0) {
-    mount.hidden = true;
-    return;
-  }
-  mount.hidden = false;
-
-  const proGruppe = new Map(GROUPS.map((g) => [g.id, []]));
-  for (const m of aktiv) proGruppe.get(groupOf(m)).push(m);
-  const wichtige = aktiv.filter((m) => GROUPS.find((g) => g.id === groupOf(m)).wichtig);
-  // Im Kopf zählt Schiene und Tram; sonst wäre es immer "200".
-  count.textContent = String(wichtige.length);
-  count.title = `${wichtige.length} bei U-Bahn, S-Bahn, Tram und Regionalzug, `
-    + `${aktiv.length - wichtige.length} bei Bussen`;
-
-  // Filter: "Bahn & Tram" (Voreinstellung) und je Bus-Gruppe ein Knopf.
-  const knoepfe = [{ id: null, label: 'Bahn & Tram', n: wichtige.length }]
-    .concat(GROUPS.filter((g) => !g.wichtig).map((g) => ({ id: g.id, label: g.label, n: proGruppe.get(g.id).length })))
-    .filter((k) => k.n > 0 || k.id === null);
-  if (gewaehlt && !knoepfe.some((k) => k.id === gewaehlt)) gewaehlt = null;
-  filter.replaceChildren(...knoepfe.map((k) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'mvg-ticker__chip' + (k.id === gewaehlt ? ' is-on' : '');
-    b.setAttribute('aria-pressed', String(k.id === gewaehlt));
-    b.textContent = `${k.label} ${k.n}`;
-    b.addEventListener('click', () => {
-      gewaehlt = k.id;
-      renderTicker(mount, count, filter, list, all);
-    });
-    return b;
-  }));
-
-  const zeigen = gewaehlt ? proGruppe.get(gewaehlt) : wichtige;
-  list.replaceChildren();
-  if (zeigen.length === 0) {
-    const li = document.createElement('li');
-    li.className = 'mvg-ticker__empty';
-    li.textContent = 'Bei U-Bahn, S-Bahn, Tram und Regionalzug ist gerade nichts gemeldet.';
-    list.append(li);
-    return;
-  }
-  for (const m of zeigen) list.append(renderItem(m));
-}
-
-/** Eine Meldung: Kopfzeile mit Linien und Titel, aufklappbar zum ganzen Text. */
 function renderItem(m) {
-  const li = document.createElement('li');
-  li.className = 'mvg-ticker__item';
-  const box = document.createElement('details');
-  box.className = 'mvg-ticker__entry';
-  const kopf = document.createElement('summary');
-  kopf.className = 'mvg-ticker__head';
+  const li = el('li', 'mvg-ticker__item');
+  const box = el('details', 'mvg-ticker__entry');
+  const kopf = el('summary', 'mvg-ticker__head');
+  const inhalt = el('span', 'mvg-ticker__inhalt');
 
   const lines = uniqueLineLabels(m.lines);
   if (lines.length) {
-    const badges = document.createElement('span');
-    badges.className = 'mvg-ticker__lines';
+    const badges = el('span', 'mvg-ticker__lines');
     // Bei vielen Buslinien nur die ersten - der Rest steht im Text.
     for (const l of lines.slice(0, 6)) {
-      const b = document.createElement('span');
-      b.className = 'mvg-ticker__line';
+      const b = el('span', 'mvg-ticker__line', l.label);
       b.dataset.transport = l.transportType || '';
-      b.textContent = l.label;
       badges.append(b);
     }
-    if (lines.length > 6) {
-      const mehr = document.createElement('span');
-      mehr.className = 'mvg-ticker__line mvg-ticker__line--more';
-      mehr.textContent = `+${lines.length - 6}`;
-      badges.append(mehr);
-    }
-    kopf.append(badges);
+    if (lines.length > 6) badges.append(el('span', 'mvg-ticker__line mvg-ticker__line--more', `+${lines.length - 6}`));
+    inhalt.append(badges);
   }
 
   // Angekündigt, noch nicht in Kraft: mit Datum davor, sonst liest sich
   // "Zugausfälle zwischen Pasing und Ostbahnhof" wie eine Störung jetzt.
   const kommt = upcomingFrom(m);
-  if (kommt) {
-    const ab = document.createElement('span');
-    ab.className = 'mvg-ticker__when';
-    ab.textContent = `ab ${kommt}`;
-    kopf.append(ab);
-  }
-
-  const title = document.createElement('span');
-  title.className = 'mvg-ticker__title';
-  title.textContent = m.title || m.description || '(ohne Titel)';
-  kopf.append(title);
+  if (kommt) inhalt.append(el('span', 'mvg-ticker__when', `ab ${kommt}`));
+  inhalt.append(el('span', 'mvg-ticker__title', m.title || m.description || '(ohne Titel)'));
+  kopf.append(inhalt);
   box.append(kopf);
 
   const text = (m.description || '').trim();
-  if (text && text !== (m.title || '').trim()) {
-    const p = document.createElement('p');
-    p.className = 'mvg-ticker__text';
-    p.textContent = text;
-    box.append(p);
-  } else {
+  const hatText = text !== '' && text !== (m.title || '').trim();
+  if (hatText) box.append(el('p', 'mvg-ticker__text', text));
+  if (/^https?:\/\//.test(m.url || '')) {
+    const a = el('a', 'mvg-ticker__link', 'Mehr beim Verkehrsbetrieb');
+    a.href = m.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    box.append(a);
+  } else if (!hatText) {
+    // Nichts zum Aufklappen: kein Haken, und ein Tipp tut nichts.
     box.classList.add('is-short');
+    kopf.addEventListener('click', (e) => e.preventDefault());
   }
   li.append(box);
   return li;
@@ -284,7 +312,7 @@ function isActiveNow(m, now = Date.now()) {
   return affectsWindow(m, now, now + 2 * 86_400_000);
 }
 
-/** Doppelte Linien-Labels entfernen, Reihenfolge stabil halten. */
+/** Jede Linie einmal, die gewichtigen zuerst: hinter "+23" darf keine Tram verschwinden. */
 function uniqueLineLabels(lines) {
   const seen = new Set();
   const out = [];
@@ -293,5 +321,6 @@ function uniqueLineLabels(lines) {
     seen.add(l.label);
     out.push(l);
   }
-  return out;
+  const rang = (l) => { const i = GROUPS.findIndex((g) => g.types.includes(l.transportType)); return i < 0 ? GROUPS.length : i; };
+  return out.sort((a, b) => rang(a) - rang(b));
 }
