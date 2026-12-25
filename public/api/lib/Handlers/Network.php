@@ -157,27 +157,41 @@ function handleWorks(Http $http, array $config, Cache $cache): void
     ok(['works' => $works, 'cached' => false]);
 }
 
+/** So lange darf eine alte Liste einspringen, wenn die Quelle nicht antwortet. */
+const DISRUPTIONS_STALE = 6 * 3600;
+
 /**
- * MVG-Störungsticker.
+ * Störungen im Stadtverkehr, je Stadt (?city=muenchen|stuttgart|wien|...).
  *
- * Aktive Meldungen der Münchner Verkehrsgesellschaft. Beste Aktualität ist
- * nicht das Ziel - die App zeigt einen Überblick, die Detailseite bleibt
- * die MVG-App. Deshalb kurz cachen (2 Minuten), das schützt auch die MVG.
+ * Ohne `city` ist es München: so fragen die App 2.0 und die Live-Verfolgung.
+ * Mit dabei ist die Liste aller Städte, damit das Frontend keine eigene
+ * führen muss.
  *
- * Bei ausgeschaltetem MVG-Provider oder Fehler wird eine leere Liste
- * zurückgegeben statt hart zu scheitern - der Ticker ist Beiwerk, kein
- * Kernfeature.
+ * Beste Aktualität ist nicht das Ziel - die App zeigt einen Überblick, die
+ * Detailseite bleibt der Verkehrsbetrieb. München zwei Minuten im Cache, die
+ * anderen fünf: ihre Antworten sind bis zu drei Megabyte groß.
+ *
+ * Bei Fehlern kommt eine leere Liste mit `error` statt eines harten Fehlers.
  */
 function handleDisruptions(Http $http, array $config, Cache $cache): void
 {
+    $city = (string) ($_GET['city'] ?? 'muenchen');
+    if (!CityAlerts::knows($city)) {
+        fail('Unbekannte Stadt.', 400);
+    }
+    if ($city !== 'muenchen') {
+        cityDisruptions($http, $cache, $city);
+        return;
+    }
+    $cities = CityAlerts::cities();
     if (($config['providers']['mvg']['enabled'] ?? false) !== true) {
-        ok(['disruptions' => [], 'note' => 'MVG-Provider ist in der Konfiguration deaktiviert.']);
+        ok(['cities' => $cities, 'disruptions' => [], 'note' => 'MVG-Provider ist in der Konfiguration deaktiviert.']);
     }
 
     $key    = 'mvg:disruptions3';
     $cached = $cache->get($key, (int) ($config['cache_ttl']['disruptions'] ?? 120));
     if ($cached !== null) {
-        ok(['disruptions' => $cached, 'cached' => true]);
+        ok(['cities' => $cities, 'disruptions' => $cached, 'cached' => true]);
     }
 
     // Beide gleichzeitig: die MVG für ihr Netz, die MVV-Auskunft für den
@@ -191,10 +205,31 @@ function handleDisruptions(Http $http, array $config, Cache $cache): void
     $res = $holen();
     if (!$res['mvg']['ok'] && !$res['mvv']['ok']) {
         // Fehler nicht durchreichen, damit ein Ausfall die UI nicht bricht.
-        ok(['disruptions' => [], 'error' => $res['mvg']['error'] ?? null]);
+        ok(['cities' => $cities, 'disruptions' => [], 'error' => $res['mvg']['error'] ?? null]);
     }
     $alle = array_merge($res['mvg']['data'] ?? [], $res['mvv']['data'] ?? []);
 
     $cache->set($key, $alle);
-    ok(['disruptions' => $alle, 'cached' => false]);
+    ok(['cities' => $cities, 'disruptions' => $alle, 'cached' => false]);
+}
+
+/** Die Städte außer München - siehe CityAlerts.php. */
+function cityDisruptions(Http $http, Cache $cache, string $city): void
+{
+    $cities = CityAlerts::cities();
+    $alt = $cache->get('stoerungen:' . $city, DISRUPTIONS_STALE);
+    if ($alt !== null && time() - (int) ($alt['t'] ?? 0) < 300) {
+        ok(['cities' => $cities, 'disruptions' => $alt['liste'], 'cached' => true]);
+    }
+    $res = (new CityAlerts($http))->messages($city);
+    if (!$res['ok']) {
+        // Lieber die Liste von vorhin als keine.
+        ok($alt !== null
+            ? ['cities' => $cities, 'disruptions' => $alt['liste'], 'cached' => true]
+            : ['cities' => $cities, 'disruptions' => [], 'error' => $res['error']]);
+    }
+    foreach ($res['data'] as $id => $liste) {
+        $cache->set('stoerungen:' . $id, ['t' => time(), 'liste' => $liste]);
+    }
+    ok(['cities' => $cities, 'disruptions' => $res['data'][$city] ?? [], 'cached' => false]);
 }
