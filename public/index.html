@@ -446,11 +446,10 @@
   <section id="view-map" class="map-view" role="tabpanel" aria-labelledby="tab-map" hidden>
   <div class="map-wrap">
     <div class="map-bar">
-      <!-- Drei Ansichten in einem Reiter: was fährt, wo gebaut wird, was im Stadtverkehr klemmt. -->
+      <!-- Zwei Karten in einem Reiter: was fährt, und wo gebaut wird. -->
       <div class="kartenwahl" role="group" aria-label="Was die Karte zeigt">
         <button type="button" data-karte="zuege" aria-pressed="true">Züge</button>
         <button type="button" data-karte="bau" aria-pressed="false">Baustellen</button>
-        <button type="button" data-karte="stoer" aria-pressed="false">Störungen</button>
       </div>
       <label class="check">
         <input type="checkbox" id="live-trains" checked>
@@ -502,15 +501,18 @@
     <!-- Baustellen: eigene Karte, Suche und Liste - siehe works.js. -->
     <section id="works" class="works" aria-label="Baustellen im Netz" hidden></section>
 
-    <!-- Störungen im Stadtverkehr, je Stadt - siehe mvgTicker.js. -->
-    <section id="stoerungen" class="stoer" aria-label="Störungen im Stadtverkehr" hidden></section>
-
   </div>
   </section>
 
   <!-- Abfahrtstafel. HAFAS für jeden Bahnhof in CH/DE/AT, in München dazu
        die MVG (U-Bahn, Tram, Bus). Siehe board.js. -->
   <section id="view-board" class="board" role="tabpanel" aria-labelledby="tab-board" hidden>
+    <!-- Zwei Ansichten: was hier abfährt, und was im Stadtverkehr klemmt. -->
+    <div class="kartenwahl board__wahl" role="group" aria-label="Was dieser Reiter zeigt">
+      <button type="button" data-tafel="abfahrten" aria-pressed="true">Abfahrten</button>
+      <button type="button" data-tafel="stoerungen" aria-pressed="false">Störungen</button>
+    </div>
+
     <form id="board-form" class="panel board__form" autocomplete="off">
       <div class="field">
         <div class="field__head">
@@ -548,6 +550,9 @@
     <button type="button" id="board-more" class="more" hidden>
       <span class="more__label">Spätere laden</span>
     </button>
+
+    <!-- Störungen im Stadtverkehr, je Stadt - siehe mvgTicker.js. -->
+    <section id="stoerungen" class="stoer" aria-label="Störungen im Stadtverkehr" hidden></section>
   </section>
 
 
