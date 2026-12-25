@@ -10,6 +10,7 @@ import { $, live, map, state } from './state.js';
 import { nextStopDelay } from './search.js';
 import { currentTab, showTab } from './tabs.js';
 import { initWorks } from '../works.js';
+import { initStoerungen } from '../mvgTicker.js';
 
 // ======================================================================
 // Live-Züge
@@ -48,10 +49,10 @@ export let liveRefresh = null;
  * so weit hineingezoomt, dass er passt.
  */
 export function openLiveMap() {
-  if (karte === 'bau') {
+  if (karte !== 'zuege') {
     map?.setActive(false);
     stopLiveRefresh();
-    baustellen.zeige();
+    andere[karte].zeige();
     return;
   }
   map?.setActive(true);
@@ -80,30 +81,31 @@ export function showLiveMap() {
   $('.tabs')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
-/** Der Reiter wird verlassen: beide Karten ruhen. */
+/** Der Reiter wird verlassen: alles darin ruht. */
 export function closeLiveMap() {
   map?.setActive(false);
-  baustellen?.verberge();
+  andere?.[karte]?.verberge();
   stopLiveRefresh();
 }
 
-/** Was der Reiter zeigt: 'zuege' oder 'bau'. */
+/** Was der Reiter zeigt: 'zuege', 'bau' oder 'stoer'. */
 let karte = 'zuege';
-let baustellen = null;
+/** Baustellen und Störungen, je mit zeige() und verberge(). */
+let andere = null;
 
 function waehleKarte(welche) {
-  if (karte === welche || !baustellen) return;
+  if (karte === welche || !andere) return;
+  andere[karte]?.verberge();
   karte = welche;
   for (const b of document.querySelectorAll('.kartenwahl button')) b.setAttribute('aria-pressed', String(b.dataset.karte === karte));
   // Das Übrige der Zugkarte (Filter, Zugsuche, Karte) blendet das Stylesheet aus.
-  $('.map-wrap').classList.toggle('is-bau', karte === 'bau');
-  if (karte === 'zuege') baustellen.verberge();
+  $('.map-wrap').classList.toggle('ohne-zuege', karte !== 'zuege');
   if (currentTab === 'map') openLiveMap();
 }
 
-/** Der Umschalter "Züge | Baustellen" über der Karte. */
+/** Der Umschalter "Züge | Baustellen | Störungen" über der Karte. */
 export function setupKartenwahl() {
-  baustellen = initWorks($('#works'));
+  andere = { bau: initWorks($('#works')), stoer: initStoerungen($('#stoerungen')) };
   for (const b of document.querySelectorAll('.kartenwahl button')) b.addEventListener('click', () => waehleKarte(b.dataset.karte));
 }
 
@@ -118,7 +120,7 @@ export async function fetchLiveTrains() {
   // die gemeldete Position des eigenen Zuges. Sonst würde für eine Karte
   // geladen, die niemand sieht.
   if (!state.liveTrains) return;
-  if ((currentTab !== 'map' || karte === 'bau') && !live?.journey) return;
+  if ((currentTab !== 'map' || karte !== 'zuege') && !live?.journey) return;
 
   if (liveAbort) liveAbort.abort();
   liveAbort = new AbortController();
