@@ -32,111 +32,100 @@ export const worksLayerMethods = {
     if (this.built) this.render();
   },
 
-  /** Auf einen Bauabschnitt zoomen. */
-  focusWork(w) {
+  /** Auf einen Bauabschnitt zoomen und ihn hervorheben. */
+  focusWork(w, { scroll = false } = {}) {
     // Der Verlauf, wenn er bekannt ist: er reicht oft weiter als die
     // Luftlinie zwischen den Endpunkten, und angeschnitten sähe er falsch aus.
-    const pts = (w?.geometry?.length > 1 ? w.geometry : [])
-      .map((p) => [p[0], p[1]])
-      .concat([w?.from, w?.to]
-        .filter((p) => p && p.lat != null && p.lon != null)
-        .map((p) => [p.lat, p.lon]));
-    if (pts.length === 0) return;
+    const pts = (w?.geometry?.length > 1 ? w.geometry : []).map((p) => [p[0], p[1]])
+      .concat([w?.from, w?.to].filter((p) => p && p.lat != null && p.lon != null).map((p) => [p.lat, p.lon]));
+    if (pts.length < 2) return;
 
     this.showWorks = true;
-    if (pts.length === 2) {
-      this.fitPoints(pts);
-      // Ein einzelner Abschnitt füllt sonst den ganzen Bildschirm.
-      this.zoom = Math.min(this.zoom, 11);
-    } else {
-      this.center = { lat: pts[0][0], lon: pts[0][1] };
-      this.zoom = 10;
-    }
+    this.workAktiv = w.id;
+    this.hideRoutePopup();
+    this.fitPoints(pts, 60);
+    // Ein kurzer Abschnitt füllt sonst den ganzen Bildschirm, und man sieht nicht mehr, wo er liegt.
+    this.zoom = Math.min(this.zoom, 11.5);
     this.render();
-    this.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (scroll) this.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     this.onViewChange && this.onViewChange();
   },
 
   /**
    * Bauarbeiten als markierte Abschnitte.
    *
-   * ZWEI DARSTELLUNGEN, je nachdem, was die Quelle hergibt:
+   * DURCHGEZOGEN, wo der Verlauf der Strecke bekannt ist (ÖBB liefert ihn
+   * mit, für Deutschland kommt er aus dem Netz der DB).
    *
-   *   Mit Streckenverlauf — die ÖBB liefert ihn mit, für die deutschen
-   *   Abschnitte kommt er aus OpenStreetMap. Dann folgt die Linie der
-   *   Schiene, und man sieht, welcher Bogen betroffen ist.
+   * GEPUNKTETER BOGEN, wo nur Anfang und Ende bekannt sind (Schweiz). Ein
+   * Bogen, weil eine Gerade sich wie ein Gleis quer durchs Gelände liest.
    *
-   *   Ohne — dann bleibt die gerade Verbindung der beiden Betriebsstellen.
-   *   Sie zeigt, WELCHER Abschnitt betroffen ist, nicht wie die Schiene dort
-   *   verläuft; gestrichelt, damit das auch so gelesen wird. Der Verlauf
-   *   wird nach und nach nachgeladen, die Linie also mit der Zeit genauer.
+   * EIN PUNKT, solange der Abschnitt im Ausschnitt nur ein paar Pixel misst:
+   * zwei Ringe und ein Strich übereinander sind nur ein Fleck.
+   *
+   * Alles auf einem Saum in Kartenfarbe, damit es sich von Straßen und
+   * Gleisen abhebt. Was noch nicht begonnen hat, ist blasser.
    */
   renderWorks(svg, w, h, toPx) {
     if (this.works.length === 0) return;
+    const neu = (name, attrs) => {
+      const n = document.createElementNS(NS, name);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      return n;
+    };
+    const saum = neu('g', { class: 'map__works-saum' });
+    const g = neu('g', { class: 'map__works' });
+    const treffer = neu('g', { class: 'map__works-hit' });
+    const nah = this.zoom >= 9;
+    const jetzt = Date.now();
 
-    const g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'map__works');
-    const off = (x, y) => x < -200 || y < -200 || x > w + 200 || y > h + 200;
-
-    this.works.forEach((item, idx) => {
+    // Der ausgewählte Abschnitt zuletzt, also obenauf.
+    const reihe = this.works.map((item, idx) => [item, idx])
+      .sort(([a], [b]) => (a.id === this.workAktiv) - (b.id === this.workAktiv));
+    for (const [item, idx] of reihe) {
       const a = item.from, b = item.to;
-      if (a?.lat == null || b?.lat == null) return;
-
-      const [x1, y1] = toPx([a.lat, a.lon]);
-      const [x2, y2] = toPx([b.lat, b.lon]);
-      // Außerhalb des Ausschnitts nichts zeichnen - bei hundert Abschnitten
-      // spart das spürbar Arbeit.
-      if (off(x1, y1) && off(x2, y2)) return;
-
+      if (a?.lat == null || b?.lat == null) continue;
       const verlauf = item.geometry?.length > 1 ? item.geometry : null;
-      let shape;
-      if (verlauf) {
-        const d = verlauf
-          .map((p, i) => `${i === 0 ? 'M' : 'L'}${toPx(p).map((v) => v.toFixed(1)).join(' ')}`)
-          .join(' ');
-        shape = document.createElementNS(NS, 'path');
-        shape.setAttribute('d', d);
-        shape.setAttribute('class', 'map__work-line is-exact');
+      const px = (verlauf || [[a.lat, a.lon], [b.lat, b.lon]]).map(toPx);
+      const xs = px.map((p) => p[0]), ys = px.map((p) => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      // Außerhalb des Ausschnitts nichts zeichnen.
+      if (x1 < -20 || y1 < -20 || x0 > w + 20 || y0 > h + 20) continue;
+
+      const aktiv = item.id === this.workAktiv;
+      const cls = (aktiv ? ' is-aktiv' : '') + (Date.parse(item.start || '') > jetzt ? ' is-geplant' : '');
+      const f = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+      let enden = [px[0], px[px.length - 1]];
+
+      if (Math.hypot(x1 - x0, y1 - y0) < 12) {
+        enden = [[(x0 + x1) / 2, (y0 + y1) / 2]];
+        treffer.append(neu('circle', { cx: enden[0][0].toFixed(1), cy: enden[0][1].toFixed(1), r: 13, class: 'map__work-hit is-punkt', 'data-work': idx }));
       } else {
-        shape = document.createElementNS(NS, 'line');
-        shape.setAttribute('x1', x1.toFixed(1));
-        shape.setAttribute('y1', y1.toFixed(1));
-        shape.setAttribute('x2', x2.toFixed(1));
-        shape.setAttribute('y2', y2.toFixed(1));
-        shape.setAttribute('class', 'map__work-line');
+        const [p, q] = enden;
+        const d = verlauf
+          ? 'M' + px.map(f).join('L')
+          : `M${f(p)}Q${f([(p[0] + q[0]) / 2 + (q[1] - p[1]) * 0.12, (p[1] + q[1]) / 2 - (q[0] - p[0]) * 0.12])} ${f(q)}`;
+        saum.append(neu('path', { d, class: 'map__work-saum' + cls }));
+        g.append(neu('path', { d, class: 'map__work-line' + (verlauf ? ' is-exact' : '') + cls }));
+        treffer.append(neu('path', { d, class: 'map__work-hit', 'data-work': idx }));
+        // Aus der Ferne genügt die Linie; die Enden erst, wenn Platz ist.
+        if (verlauf && !nah && !aktiv) enden = [];
       }
-      g.append(shape);
-
-      // ANTIPPBAR: eine breite, unsichtbare Linie darüber - die sichtbare
-      // ist auf dem Telefon kaum zu treffen. Der Tipp öffnet die Details.
-      const hit = shape.cloneNode();
-      hit.setAttribute('class', 'map__work-hit');
-      hit.dataset.work = String(idx);
-      g.append(hit);
-
-      // Ohne Verlauf als RINGE: die beiden Enden sind bekannt, der Weg
-      // dazwischen nicht - siehe .map__work-line im Stylesheet.
-      for (const [x, y] of [[x1, y1], [x2, y2]]) {
-        const dot = document.createElementNS(NS, 'circle');
-        dot.setAttribute('cx', x.toFixed(1));
-        dot.setAttribute('cy', y.toFixed(1));
-        dot.setAttribute('r', verlauf ? '3.5' : '4.5');
-        dot.setAttribute('class', 'map__work-dot' + (verlauf ? '' : ' is-ends'));
-        g.append(dot);
+      for (const [x, y] of enden) {
+        g.append(neu('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: aktiv ? 6 : enden.length === 1 ? 5 : 4, class: 'map__work-dot' + cls }));
       }
-
       const title = document.createElementNS(NS, 'title');
-      title.textContent = `${a.name} – ${b.name}: ${item.title}`
-        + (item.end ? ` (bis ${item.end})` : '');
-      hit.append(title);
-    });
-
-    svg.append(g);
+      title.textContent = `${a.name} – ${b.name}: ${item.title}`;
+      treffer.lastChild.append(title);
+    }
+    svg.append(saum, g, treffer);
   },
 
   /** Fenster zu einer angetippten Baustelle - wie bei den Routen. */
   showWorkPopup(item, x, y) {
     this.hideRoutePopup();
+    this.workAktiv = item.id;
+    this.render();
     const datum = (v) => {
       const d = v ? new Date(v) : null;
       return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : null;
@@ -148,7 +137,7 @@ export const worksLayerMethods = {
     const kopf = document.createElement('div');
     kopf.className = 'map__pop-head';
     const t = document.createElement('strong');
-    t.textContent = `${item.from?.name || '?'} – ${item.to?.name || '?'}`;
+    t.textContent = `${item.from?.name || '?'} – ${item.to?.name || '?'}`.replace(/\s+/g, ' ');
     const zu = document.createElement('button');
     zu.type = 'button';
     zu.className = 'map__pop-close';
