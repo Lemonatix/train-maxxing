@@ -1423,6 +1423,13 @@ console.log('\nReisen abgleichen - zusammenführen und verschlüsseln');
     JSON.stringify(mergePrefs(pa, pb)) === JSON.stringify(mergePrefs(pb, pa)), true);
   pruefe('ohne Einstellungen auf einer Seite: die andere bleibt',
     [mergePrefs(null, pa)?.discounts, mergePrefs(pa, null)?.discounts], [['ga'], ['ga']]);
+  const mit = (mehr) => ({ discounts: [], modelPrefs: {}, at: null, mehr });
+  const handy = mit({ mode: { v: 'nerd', at: '2026-12-25T10:00:00Z' }, currency: { v: 'EUR', at: '2026-12-20T10:00:00Z' } });
+  const laptop = mit({ mode: { v: 'normal', at: '2026-12-24T10:00:00Z' }, currency: { v: 'CHF', at: '2026-12-25T09:00:00Z' }, travelClass: { v: 1, at: '' } });
+  const werte = (p) => Object.fromEntries(Object.entries(p.mehr).map(([k, e]) => [k, e.v]).sort());
+  pruefe('Einstellungen: jede für sich, die neuere gilt', [werte(mergePrefs(handy, laptop)), werte(mergePrefs(laptop, handy))],
+    [{ currency: 'CHF', mode: 'nerd', travelClass: 1 }, { currency: 'CHF', mode: 'nerd', travelClass: 1 }]);
+  pruefe('Einstellungen: ein altes Gerät ohne sie löscht nichts', werte(mergePrefs(handy, { discounts: ['ga'], modelPrefs: {}, at: '2026-12-26T10:00:00Z' })), { currency: 'EUR', mode: 'nerd' });
 
   // ---- Pendelstrecken: Liste mit Löschungen wie die Favoriten --------
   const { mergeCommutes, commutesSignature } = await import('../public/assets/js/commutes.js');
@@ -1880,7 +1887,7 @@ console.log('\nBegleiter - der nächste Schritt');
   pruefe('ohne Züge nichts', naechsterSchritt({ zuege: [] }), null);
 }
 
-console.log('\nLogbuch, Rückblick, Abholen, Simulator, Reichweite, Zeitraffer');
+console.log('\nLogbuch, Rückblick, Abholen, Simulator, Reichweite, Baustellen');
 {
   const lb = await import('../public/assets/js/extras/logbuch.js');
   const { kodiere } = await import('../public/assets/js/extras/strecke.js');
@@ -1914,21 +1921,28 @@ console.log('\nLogbuch, Rückblick, Abholen, Simulator, Reichweite, Zeitraffer')
   pruefe('Losfahren: Ankunft minus Fahrt und Reserve', losfahren(t0 + 60 * min, 20, t0), { los: t0 + 35 * min, lage: 'warten', rest: 35 * min });
   pruefe('Losfahren: jetzt, zu spät, da', [34, 45, 60].map((m) => losfahren(t0 + 60 * min, 20, t0 + m * min).lage), ['jetzt', 'spaet', 'da']);
 
-  const { schwellen, ersatzNach } = await import('../public/assets/js/extras/simulator.js');
+  const { schwellen, naechsteDrei } = await import('../public/assets/js/extras/simulator.js');
   pruefe('Umstieg 11 min, Weg 4: ab +5 knapp, nach +7 weg', schwellen(11, 4), { knapp: 4, weg: 7 });
   pruefe('Zeit kürzer als der Weg: weg erst, wenn der Zug fort ist', schwellen(4, 6), { knapp: 0, weg: 4 });
-  const ang = [{ label: 'früh', ab: 10, an: 90 }, { label: 'spät', ab: 30, an: 95 }, { label: 'langsam', ab: 25, an: 200 }];
-  pruefe('Ersatz: der früheste an, den man noch erreicht', [ersatzNach(ang, 5)?.label, ersatzNach(ang, 20)?.label, ersatzNach(ang, 40)], ['früh', 'spät', null]);
+  const ang = [{ label: 'früh', ab: 10, an: 90 }, { label: 'spät', ab: 30, an: 95 }, { label: 'langsam', ab: 25, an: 200 }, { label: 'Bus', ab: 26, an: NaN }];
+  pruefe('Nächste drei: früheste Ankunft zuerst, nur was man noch erreicht', [5, 20, 40].map((b) => naechsteDrei(ang, b).map((a) => a.label)),
+    [['früh', 'spät', 'langsam'], ['spät', 'langsam', 'Bus'], []]);
+  pruefe('Nächste drei: dieselbe Fahrt von Tafel und Suche steht einmal da, mit der ganzen Verbindung',
+    naechsteDrei([{ label: 'S6', ab: 0, an: 5 }, { label: 'S6', ab: 1000, an: 5, conn: {} }], 0).map((a) => Boolean(a.conn)), [true]);
 
   const { aufgeraeumt } = await import('../public/assets/js/extras/reichweite.js');
   pruefe('Gleisteile zählen zum Bahnhof', aufgeraeumt([['1', 'München Hbf Gl.5-10', 48, 11, 164, 3], ['2', 'München Hbf', 48.1, 11.1, 170, 3]]), [['2', 'München Hbf', 48.1, 11.1, 164, 3]]);
 
-  const { fuegeEin, ortUm } = await import('../public/assets/js/extras/zeitraffer.js');
-  const film = new Map();
-  const std = { stations: [['A', 48, 9], ['B', 49, 10]], trains: [{ name: 'ICE 1', category: 'ICE', stops: [[0, 100, 100], [1, 200, 200]] }] };
-  fuegeEin(film, std); fuegeEin(film, std);
-  const zug = [...film.values()][0];
-  pruefe('Zeitraffer: ein Zug je Fahrt, dazwischen anteilig', [film.size, ortUm(zug, 150_000), ortUm(zug, 99_000), ortUm(zug, 201_000)], [1, [48.5, 9.5], null, null]);
+  const { sucheWorks, dauer, thema, ortsname } = await import('../public/assets/js/works.js');
+  const bau = [{ from: { name: 'Dresden-Pieschen' }, to: { name: 'Dresden-Neustadt' }, title: 'Gleiserneuerung', lines: ['6246'], country: 'de' },
+    { from: { name: 'Hägendorf' }, to: { name: 'Oensingen' }, title: 'Einschränkung', text: 'Betrifft: Linie S 20', country: 'ch' }];
+  pruefe('Baustellensuche: Ort ohne Umlaut, Streckennummer, Linie ohne Leerzeichen, Land',
+    ['hagendorf', '6246', 'S20', 'schweiz', 'dresden neustadt', 'xyz', ' '].map((q) => sucheWorks(bau, q).length), [1, 1, 1, 1, 1, 0, 2]);
+  const heute = Date.parse('2026-12-25T12:00:00Z');
+  pruefe('Baustelle: noch nicht begonnen heißt "ab", sonst die Restdauer',
+    [dauer({ start: '2027-01-11', end: '2027-01-11' }, heute), dauer({ start: '2026-12-01', end: '2027-01-04' }, heute)], ['ab 11. Jan.', 'noch 10 Tage']);
+  pruefe('Baustelle: Kopf und Ort ohne Beiwerk',
+    [thema('Unterbruch zwischen Bern und Zollikofen'), thema('Bauarbeiten - Ersatzverkehr/geänderte Zeiten'), ortsname('Dresden-Pieschen      (Abzw)')], ['Unterbruch', 'Bauarbeiten - Ersatzverkehr', 'Dresden-Pieschen']);
 }
 
 // ---------------------------------------------------------------------
