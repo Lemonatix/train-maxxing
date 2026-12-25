@@ -452,10 +452,12 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 
 /* ---------- 15. Umstieg: Einschätzung als Balken ---------------------- */
 
-/* Eine Zeile, kein Kasten: der steht gleich darunter ("Was, wenn …"). */
+/* Die Farbe trägt nur der Balken mit seiner Prozentzahl; Kasten und Text
+   bleiben neutral, wie "Was, wenn …" gleich darunter. */
 .leg__transfer, .leg__transfer:is(.leg__transfer--ok, .leg__transfer--maybe, .leg__transfer--tight, .leg__transfer--risky, .leg__transfer--frequent) {
-  font-family: var(--font-main); font-size: 0.8rem; border: 0; border-radius: 0; background: none; padding: 0.2rem 0 0.35rem; align-items: center;
+  font-family: var(--font-main); font-size: 0.8rem; border: 0; border-radius: 12px; background: var(--surface-inset); color: var(--text-dim); padding: 0.6rem 0.8rem; align-items: center;
 }
+.leg__transfer .leg__transfer-gap { color: var(--text); }
 .leg__transfer-gauge { flex: 1 0 100%; display: flex; align-items: center; gap: 0.6rem; }
 .leg__transfer-gauge b { flex: none; font-weight: 700; color: var(--text); }
 .leg__transfer-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--surface-raise); overflow: hidden; }
@@ -581,15 +583,15 @@ body[data-nav="links"] [role='tabpanel']:not([hidden]) { animation: v2-von-links
 
 /* AUSKLAPPER: der Haken steht vor dem Text, zeigt zugeklappt nach rechts und
    aufgeklappt nach unten. Überall derselbe - ganz rechts suchte ihn niemand. */
-:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau) > summary::before {
+:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau, .mvg-ticker__entry) > summary::before {
   content: ''; flex: none; display: inline-block; width: 7px; height: 7px; margin: 0 0.25rem 0 0.1rem;
   border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: 0.7;
   transform: rotate(-45deg); transition: transform var(--close-ms) var(--ease-expand);
 }
-:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau)[open] > summary::before {
+:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau, .mvg-ticker__entry)[open] > summary::before {
   transform: translateY(-2px) rotate(45deg); transition-duration: var(--open-ms);
 }
-details:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau).is-closing > summary::before { transform: rotate(-45deg) !important; }
+details:is(.journey__details, .opt-group, .section, .fares, .xfer, #datenschutz, .works__land, .works__bau, .mvg-ticker__entry).is-closing > summary::before { transform: rotate(-45deg) !important; }
 .section > summary { display: flex; align-items: center; gap: 0.5rem; list-style: none; }
 .xfer__summary::after, .xfer[open] .xfer__summary::after { content: none; }
 .journey__details > summary, .fares__summary, .xfer__summary {
@@ -1196,12 +1198,6 @@ details.journey__details { --open-ms: 680ms; --close-ms: 460ms; }
 .live__stop.has-board::after { top: calc(0.15em + 1.4rem + 0.8em - 5px); }
 .live__stop.has-board:first-child::after, .live__stop.has-board:last-child::after { top: calc(0.15em + 1.4rem + 0.8em - 7px); }
 .live__stop.has-board:first-child::before { top: calc(0.15em + 1.4rem + 0.8em); }
-
-/* ---------- 45. Störungen und Baustellen erst nach den Verbindungen ------ */
-/* Solange die Suche läuft (Platzhalter-Karten), stehen sie nicht zwischen
-   Formular und Ergebnissen - sonst erscheinen sie oben und springen nach
-   unten, sobald die Verbindungen da sind. */
-#view-search:has(.journey--skeleton) > #mvg-ticker { display: none; }
 
 /* ---------- 46. Ortsnamen auf der Karte: lesbar, ohne Überlappung ------- */
 /* Inter statt der schmalen Mono-Schrift und dazu der dunkle Rand: bei 9 px
