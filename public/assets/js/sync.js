@@ -24,7 +24,8 @@
  *   - Abos und Lieblingszüge sind Einstellungen. Dort gewinnt die zuletzt
  *     geänderte Fassung als Ganzes (mergePrefs) - zwei Abo-Listen zu
  *     vereinigen wäre falsch: wer die BahnCard kündigt, will sie auf allen
- *     Geräten los sein.
+ *     Geräten los sein. Die übrigen Einstellungen (Ansicht, Klasse,
+ *     Währung, Vorlauf der Mitteilungen …) gleichen sich einzeln ab.
  *
  * FORMAT: Die Reisen stehen weiter oben im Block (trips, removed), wo
  * Version 1 sie erwartet; Lieblingsorte, Pendelstrecken und Einstellungen kommen als eigene
@@ -260,6 +261,24 @@ async function takeDevices(key, list) {
 
 // --- Einstellungen ---------------------------------------------------------
 
+/**
+ * Die übrigen Einstellungen (Ansicht, Klasse, Währung, Vorlauf … siehe
+ * persistence.js): Schlüssel -> {v, at}, jeder für sich - der neuere Wert
+ * gewinnt, bei gleicher Zeit entscheidet der Inhalt, damit beide Geräte
+ * dasselbe wählen. Ältere Fassungen kennen `mehr` nicht: dann bleibt, was
+ * die andere Seite hat.
+ */
+export function mergeMehr(a, b) {
+  const out = { ...(a || {}) };
+  for (const [k, e] of Object.entries(b || {})) {
+    const da = out[k];
+    const [ta, tb] = [Date.parse(da?.at || 0) || 0, Date.parse(e?.at || 0) || 0];
+    if (!da || tb > ta || (tb === ta && JSON.stringify(e.v) > JSON.stringify(da.v))) out[k] = e;
+  }
+  return out;
+}
+const mehrInhalt = (p) => Object.entries(p?.mehr || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, e]) => [k, e?.v, e?.at || '']);
+
 /** Abos und Lieblingszüge, ohne Zeitstempel - für den Vergleich. */
 const prefsInhalt = (p) => JSON.stringify([
   [...(p?.discounts || [])].sort(),
@@ -279,6 +298,11 @@ const leer = (p) => !(p?.discounts?.length) && !Object.values(p?.modelPrefs || {
 export function mergePrefs(a, b) {
   if (!a) return b || null;
   if (!b) return a;
+  const p = neuere(a, b);
+  return a.mehr || b.mehr ? { ...p, mehr: mergeMehr(a.mehr, b.mehr) } : p;
+}
+
+function neuere(a, b) {
   const ta = Date.parse(a.at || 0) || 0;
   const tb = Date.parse(b.at || 0) || 0;
   if (ta !== tb) return ta > tb ? a : b;
@@ -287,7 +311,7 @@ export function mergePrefs(a, b) {
 }
 
 export function prefsSignature(p) {
-  return p ? `${p.at || ''}|${prefsInhalt(p)}` : '';
+  return p ? `${p.at || ''}|${prefsInhalt(p)}|${JSON.stringify(mehrInhalt(p))}` : '';
 }
 
 /**
