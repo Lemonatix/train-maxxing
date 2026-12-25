@@ -97,10 +97,11 @@ function chanceGauge(risiko) {
   return g;
 }
 
-export function transferOk(risiko) {
+export function transferOk(risiko, leg = null) {
   const d = risiko.days;
   // Grün nur, wenn es fast immer gereicht hätte - "6 von 8" ist kein Grün.
   const box = el('div', 'leg__transfer leg__transfer--' + (risiko.chance < 0.12 ? 'ok' : 'maybe'));
+  if (leg?.transferMin != null) box.append(el('span', 'leg__transfer-gap', `${leg.transferMinLive ?? leg.transferMin} min zum Umsteigen`));
   box.append(chanceGauge(risiko));
   box.append(el('span', 'leg__transfer-next',
     `${trainLabel(risiko.feeder)}: Umstieg hätte an ${d.ok} von ${d.n} Tagen gereicht`));
@@ -111,7 +112,8 @@ export function transferOk(risiko) {
   return box;
 }
 
-export function renderTransferWarning(leg, risiko = null) {
+/** @param {boolean} mitSim der Regler darunter nennt die nächsten Fahrten - dann hier nur die Zeit */
+export function renderTransferWarning(leg, risiko = null, mitSim = false) {
   const n = leg.nextOnLine;
   const stufe = risiko
     ? (risiko.chance >= RISK_HIGH ? 'risky' : 'tight')
@@ -121,6 +123,12 @@ export function renderTransferWarning(leg, risiko = null) {
   // steht das da - zusammen mit der Fahrt, die einen auffängt.
   const g = typeof leg.transferMinLive === 'number' ? leg.transferMinLive : leg.transferMin;
   const taktMinuten = g < 0 ? 'Umstieg laut Echtzeit verpasst' : `${g} min zum Umsteigen`;
+
+  if (mitSim && taktAuffang(leg)) {
+    const box = el('div', 'leg__transfer leg__transfer--frequent');
+    box.append(el('span', 'leg__transfer-gap', taktMinuten));
+    return box;
+  }
 
   // Die nächste Fahrt steht fest: das ist die ganze Antwort, und sie ist
   // keine Warnung.
