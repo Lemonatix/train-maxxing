@@ -299,7 +299,8 @@ export const viewMethods = {
         : this.offline ? `offline${stand ? ' · ' + stand : ''}`
         : stand);
     if (this.offline) stamp.classList.add('is-offline');
-    ctl.append(stamp);
+    // Steht unter "Wichtig für deine Reise" - render() setzt ihn dorthin.
+    if (stamp.textContent) head.append(stamp);
 
     const stern = this.renderStern();
     if (stern) title.append(stern);
