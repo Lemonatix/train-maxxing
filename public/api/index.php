@@ -22,7 +22,7 @@
  *   ?action=trainline&from=..&to=..&num=..&dep=..  Streckenverlauf eines DB-Abschnitts über die ÖBB
  *   ?action=trainsearch&q=RJ+80             Züge nach Namen oder Nummer finden (heute)
  *   ?action=works                           Bauarbeiten im Netz, mit Abschnitt und Zeitraum
- *   ?action=disruptions                     MVG-Störungsticker München
+ *   ?action=disruptions[&city=…]             Störungen im Stadtverkehr (ohne city: München)
  *   ?action=walkroute&from=lat,lon&to=lat,lon  Fußweg auf der Straße (Linie, Länge, Gehzeit)
  *   ?action=strecke&l=..                    Höhen und Tunnel entlang einer Strecke (Begleiter)
  *   ?action=sehenswert&f=47,7;48,7          Sehenswertes in Feldern von einem Grad (Begleiter)
@@ -151,6 +151,7 @@ require __DIR__ . '/lib/Providers/DbVendo.php';
 require __DIR__ . '/lib/Providers/CoachSequence.php';
 require __DIR__ . '/lib/Providers/Mvg.php';
 require __DIR__ . '/lib/Providers/MvvEfa.php';
+require __DIR__ . '/lib/Providers/CityAlerts.php';
 require __DIR__ . '/lib/Providers/Overpass.php';
 require __DIR__ . '/lib/Mvt.php';
 require __DIR__ . '/lib/Providers/StreckenInfo.php';
