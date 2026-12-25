@@ -39,9 +39,12 @@ export function notifyLead() {
   return null;
 }
 
-function setLead(v) {
+export function setLead(v) {
   try { localStorage.setItem(LEAD_KEY, JSON.stringify(v)); } catch { /* privat */ }
 }
+
+/** Währung oder Vorlauf geändert: app.js gibt es an die anderen Geräte weiter. */
+const geaendert = () => document.dispatchEvent(new CustomEvent('train-maxxing:prefs'));
 
 function seit(sek) {
   const min = Math.round((Date.now() / 1000 - sek) / 60);
@@ -147,6 +150,7 @@ function build() {
   }
   sel.addEventListener('change', () => {
     setDisplayCurrency(sel.value);
+    geaendert();
     document.dispatchEvent(new CustomEvent('train-maxxing:currency'));
   });
   wahl.append(sel);
@@ -169,8 +173,17 @@ function build() {
   const lead = notifyLead();
   const jetzt = lead || LEAD_DEFAULT;
   mit.append(el('p', 'settings__hint', 'Gilt für Fahrten, bei denen „Benachrichtigen“ an ist – ab dem nächsten Einschalten.'));
-  mit.append(auswahl('Erinnerung vor der Abfahrt', START_WAHL, jetzt.start, (v) => setLead({ ...(notifyLead() || LEAD_DEFAULT), start: v })));
-  mit.append(auswahl('Vor dem Aussteigen und Umsteigen', ALIGHT_WAHL, jetzt.alight, (v) => setLead({ ...(notifyLead() || LEAD_DEFAULT), alight: v })));
+  const vorlauf = (teil) => { setLead({ ...(notifyLead() || LEAD_DEFAULT), ...teil }); geaendert(); };
+  const start = auswahl('Erinnerung vor der Abfahrt', START_WAHL, jetzt.start, (v) => vorlauf({ start: v }));
+  const alight = auswahl('Vor dem Aussteigen und Umsteigen', ALIGHT_WAHL, jetzt.alight, (v) => vorlauf({ alight: v }));
+  mit.append(start, alight);
+  // Ein anderes Gerät hat etwas geändert: die Felder hier nachziehen.
+  document.addEventListener('train-maxxing:prefs-neu', () => {
+    const l = notifyLead() || LEAD_DEFAULT;
+    sel.value = displayCurrency();
+    start.querySelector('select').value = String(l.start);
+    alight.querySelector('select').value = String(l.alight);
+  });
   if (!lead) {
     mit.append(el('p', 'settings__hint', 'Voreinstellung: 15 min vor der Abfahrt; 5 min vor dem Aussteigen im Fernverkehr, 2 min im Nahverkehr.'));
   }
