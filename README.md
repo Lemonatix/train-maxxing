@@ -1115,13 +1115,38 @@ Gemeinschaftsdienst, ungefragte Abfragen für jeden sichtbaren Umstieg wären
 unfair. Die Bahnsteige eines Bahnhofs werden sieben Tage gecacht.
 
 
+### Störungen im Stadtverkehr
+
+Live-Karte, dritter Knopf „Störungen“ (`mvgTicker.js`): Stadt wählen, nach Linie
+oder Haltestelle suchen, nach Verkehrsmittel filtern. Die Stadt bleibt auf dem
+Gerät gemerkt. München kommt von MVG und MVV, der Rest aus `CityAlerts.php`:
+
+| Quelle | Städte |
+|---|---|
+| EFA `XML_ADDINFO_REQUEST`, ohne Schlüssel | Stuttgart, Karlsruhe, Freiburg, Mannheim/Heidelberg, Ulm, Augsburg, Nürnberg, Dresden, Linz |
+| dieselbe beim VRR, eine Antwort für alle | Düsseldorf, Duisburg, Essen, Bochum, Dortmund, Wuppertal |
+| Wiener Linien, `ogd_realtime` | Wien |
+
+- **Was zur Stadt gehört**, entscheidet der Herausgeber der Meldung: Die Auskunft
+  des VRR reicht bis ins Münsterland, die von Baden-Württemberg über das Land.
+- **Das Verkehrsmittel kommt aus dem Liniennamen,** nicht aus der EFA-Klasse:
+  Klasse 3 ist beim VVS die Stadtbahn, beim VRN der Bus.
+- **KVV und VGN liefern nur Überschriften.** Dort führt ein Link zur
+  Meldungsseite des Verbunds.
+- **Aufzüge** bleiben weg, sie halten keine Bahn auf.
+- **Es fehlen** Berlin, Hamburg, Köln, Frankfurt, Leipzig und Hannover: Für sie
+  ist keine Quelle ohne Schlüssel bekannt. Zürich, Basel und Bern kommen im
+  Schweizer Datensatz kaum vor; eine fast leere Liste sähe aus wie „alles läuft“.
+- Fünf Minuten Cache. Antwortet eine Quelle nicht, gilt die letzte Liste bis zu
+  sechs Stunden weiter; ohne sie steht da, dass nichts zu erreichen war.
+
 ### Große Baustellen im Netz
 
 `?action=works` liefert Bauarbeiten mit **betroffenem Abschnitt** (von Bahnhof
 A bis Bahnhof B), Zeitraum und — soweit ermittelbar — dem tatsächlichen
 Streckenverlauf.
 
-**Zu sehen im Reiter Live-Karte, Umschalter „Züge | Baustellen“** (`works.js`,
+**Zu sehen im Reiter Live-Karte, Umschalter „Züge | Baustellen | Störungen“** (`works.js`,
 `map/worksLayer.js`). Bis 2.0 lag ein Kasten ganz unten unter der Trefferliste.
 
 **Eine eigene Karte, nicht die mit den Zügen.** Baustellen und Züge beantworten
@@ -2647,10 +2672,11 @@ Für München gibt es **zwei Lücken**, die die MVG-Web-API schließt:
    [Stadtfahrten](#stadtfahrten-und-zubringer-in-münchen).
 
 2. **Aktuelle Störungsmeldungen** (`?action=disruptions`) — Baustellen,
-   Ausfälle, Umleitungen für U-Bahn, Tram, Bus, S-Bahn. Das Frontend blendet
-   sie als kollabierbaren Ticker unter den Suchergebnissen ein, wenn welche
-   vorliegen. Zwei Minuten Cache serverseitig, alle 120 Sekunden erneutes
-   Nachladen im Browser.
+   Ausfälle, Umleitungen für U-Bahn, Tram, Bus, S-Bahn. Zu sehen auf der
+   Live-Karte unter „Störungen“, zusammen mit
+   [sechzehn anderen Städten](#störungen-im-stadtverkehr). Zwei Minuten Cache
+   serverseitig, alle 120 Sekunden erneutes Nachladen, solange der Reiter
+   offen ist.
 
 Die MVG-API läuft ohne Auth und ist ausdrücklich für die MVG-Web-App gedacht;
 wir identifizieren uns per `User-Agent` (konfigurierbar in `config.php`).
@@ -3585,6 +3611,7 @@ public/
             ├── DbVendo.php       Echtpreise, alle Tarife, Auslastung, Ausstattung
             ├── Mvg.php           Münchner Nahverkehr: Orte, Verbindungen, Abfahrten
             ├── MvvEfa.php        Echtzeit U-Bahn/Tram/Bus über die MVV-Auskunft (EFA)
+            ├── CityAlerts.php    Störungen im Stadtverkehr der anderen Städte (EFA, Wiener Linien)
             ├── SwissOpenData.php Schweizer Prognosen (transport.opendata.ch)
             ├── SwissOjp.php      Schweizer Echtzeit über OJP 2.0 (Schlüssel)
             ├── SwissFormation.php SBB-Wagenreihung und Baureihe (Schlüssel)
@@ -3618,7 +3645,7 @@ Alles per GET auf `api/`:
 | `?action=fxrate` | EZB-Tageskurse, für den Gegenwert in Franken |
 | `?action=platforms&lat=…&lon=…&from=…&to=…` | Bahnsteige, Treppen, Rolltreppen und Aufzüge eines Bahnhofs aus OpenStreetMap (`from`/`to` = die beiden Gleise des Umstiegs) |
 | `?action=works` | Bauarbeiten im Netz, mit Abschnitt und Zeitraum |
-| `?action=disruptions` | Aktive Störungsmeldungen der MVG München |
+| `?action=disruptions&city=stuttgart` | Störungen im Stadtverkehr, 17 Städte (ohne `city`: München). Mit dabei die Liste der Städte |
 | `?action=walkroute&from=lat,lon&to=lat,lon` | Fußweg auf der Straße: Linie, Länge, Gehzeit (höchstens 10 km) |
 | `?action=pushkey` | Öffentlicher VAPID-Schlüssel und ob der Minutentakt läuft |
 | `POST ?action=pushsubscribe` | `{subscription, journey, confirm}` — Fahrt für Push anmelden |
