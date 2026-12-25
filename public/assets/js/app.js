@@ -9,7 +9,6 @@
 import { RouteMap, TRACKED_JID } from './map.js';
 import { initMvgTicker } from './mvgTicker.js';
 import { checkForUpdate, confirmStart } from './update.js';
-import { initWorks } from './works.js';
 import { LiveTracker } from './live.js';
 import { setupInfoButton } from './info.js';
 import { settings } from './settings.js';
@@ -20,16 +19,15 @@ import { $, live, map, setLive, setMap, state } from './app/state.js';
 import { applyStateToForm, draw, runSearch, setupForm } from './app/search.js';
 import { select } from './app/selection.js';
 import { currentTab, setupTabs, showTab, tripsView } from './app/tabs.js';
-import { adoptPrefs, loadOutbound, loadSettings, openSharedFahrt, prefsListeners, prefsSnapshot, restoreTracked, saveTracked } from './app/persistence.js';
+import { adoptPrefs, mehrMerken, mehrPruefen, loadOutbound, loadSettings, openSharedFahrt, prefsListeners, prefsSnapshot, restoreTracked, saveTracked } from './app/persistence.js';
 import { setupLiveToggle, setupMode, setupNightValue, setupResize, setupSort, setupTheme, setupTripTabs } from './app/controls.js';
 import { dbLinkId, formSummary, loadCatalogue, loadFxRates, openDbLink, prefillLocation, saveTrackedTrip, setupDbLinkPaste, setupStationInputs } from './app/form.js';
-import { scheduleLiveTrains, showLiveMap } from './app/livemap.js';
+import { scheduleLiveTrains, setupKartenwahl, showLiveMap } from './app/livemap.js';
 import { setupTrainSearch, showTrainDetails } from './app/trainpanel.js';
 import { applyShareUrl, setupShare } from './app/share.js';
 import { setupBegleiter } from './extras/begleiter.js';
 import { setupAbholen } from './extras/abholen.js';
 import { setupReichweite } from './extras/reichweite.js';
-import { setupZeitraffer } from './extras/zeitraffer.js';
 import { logbuch } from './extras/logbuch.js';
 import { geldZurueck } from './extras/geldzurueck.js';
 import { tracked } from './tracked.js';
@@ -149,6 +147,8 @@ document.addEventListener('DOMContentLoaded', () => {
   settings.setup();
   // Eine geteilte Suche aus der URL hat Vorrang vor gespeicherten Werten.
   const shared = applyShareUrl();
+  mehrMerken();
+  document.addEventListener('train-maxxing:prefs', mehrPruefen);
   setMap(new RouteMap($('#map')));
   // Die Karte liegt im Tab "Live-Karte" und zeichnet erst, wenn er offen
   // ist - siehe setActive() in map.js und setupTabs().
@@ -219,11 +219,11 @@ document.addEventListener('DOMContentLoaded', () => {
   formSummary();
   setupResize();
   setupShare();
-  // v2.0: Begleiter am Rand, Abholmodus, "Wie weit komme ich?", Zeitraffer.
+  // v2.0: Begleiter am Rand, Abholmodus, "Wie weit komme ich?", Baustellenkarte.
   setupBegleiter();
   setupAbholen();
   setupReichweite();
-  setupZeitraffer();
+  setupKartenwahl();
   // Für den Rückblick: gemerkte Reisen von früher und jede angekommene Fahrt.
   logbuch.sammle();
   geldZurueck.sammle();
@@ -235,15 +235,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initMvgTicker(document.getElementById('mvg-ticker'));
   // In der App: gibt es eine neuere Version? Hinweis oben auf der Seite.
   checkForUpdate(document.querySelector('.wrap'));
-  // Bauarbeiten im Netz: Liste plus eigene Karte, ganz unten in der Suche.
-  // Die Baustellen gehören nicht auf die Routenkarte, siehe works.js.
-  initWorks(document.getElementById('works'));
 
   // Eine geteilte Fahrt (?live=…) hat Vorrang; sonst überlebt die eigene
   // Verfolgung Neuladen und neue Suchen.
   if (!openSharedFahrt()) restoreTracked();
   setupOffline();
-  // Gemerkte Reisen, Lieblingsorte, Abos und Lieblingszüge mit den anderen
+  // Gemerkte Reisen, Lieblingsorte und Einstellungen mit den anderen
   // Geräten abgleichen, falls verbunden.
   sync.usePrefs({ snapshot: prefsSnapshot, adopt: adoptPrefs, onChange: (fn) => prefsListeners.add(fn) });
   // Die verfolgte Fahrt vom anderen Gerät. Wer gerade eine geteilte Fahrt
