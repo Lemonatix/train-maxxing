@@ -6,10 +6,14 @@
  */
 import { api } from '../api.js';
 import { TRAIN_MODELS } from '../data/trains.js';
+import { displayCurrency, setDisplayCurrency } from '../scoring.js';
+import { notifyLead, setLead } from '../settings.js';
 import { $, OUTBOUND_KEY, STORAGE_KEY, live, state } from './state.js';
 import { TRACK_GRACE_MS, ankunftVon, tracked } from '../tracked.js';
 import { logbuch } from '../extras/logbuch.js';
-import { rerankSoon } from './search.js';
+import { applyProfileToForm, rerankSoon } from './search.js';
+import { formSummary } from './form.js';
+import { applyMode } from './controls.js';
 import { currentTab, showTab } from './tabs.js';
 
 // ======================================================================
@@ -40,6 +44,8 @@ export function loadSettings() {
     if (state.minChange == null) state.minChange = 1;
   } catch {
     // Defekter oder gesperrter Storage darf das Tool nicht blockieren.
+  } finally {
+    mehrLaden();
   }
 }
 
@@ -66,7 +72,115 @@ export function prefsChanged() {
 export function prefsSnapshot() {
   let at = null;
   try { at = localStorage.getItem(PREFS_AT_KEY); } catch { /* bleibt null */ }
-  return { discounts: [...state.discounts], modelPrefs: { ...state.modelPrefs }, at };
+  return { discounts: [...state.discounts], modelPrefs: { ...state.modelPrefs }, at, mehr: { ...mehr } };
+}
+
+/**
+ * WAS SONST NOCH AUF ALLEN GERÄTEN GLEICH SEIN SOLL. Jeder Wert trägt seine
+ * eigene Zeit: Wer am Handy die Währung und am Laptop die Klasse ändert,
+ * behält beides.
+ *
+ * Nicht dabei, weil es zum Gerät gehört: Hell/Dunkel, Sortierung, der Filter
+ * der Live-Karte und Start und Ziel. Preisalarme auch nicht - die Mitteilung
+ * geht an das Gerät, auf dem sie eingeschaltet wurden.
+ *
+ * Schlüssel -> [Voreinstellung, lesen, schreiben]
+ */
+const ausState = (k, sonst) => [sonst, () => state[k], (v) => { state[k] = v; }];
+const MEHR = {
+  mode: ausState('mode', 'normal'),
+  travelClass: ausState('travelClass', 2),
+  ageGroup: ausState('ageGroup', ''),
+  minChange: ausState('minChange', 1),
+  walkPace: ausState('walkPace', 'normal'),
+  products: ausState('products', []),
+  routePrefs: ausState('routePrefs', {}),
+  speedWeight: ausState('speedWeight', 0),
+  nightValue: ausState('nightValue', 0),
+  currency: ['EUR', displayCurrency, setDisplayCurrency],
+  notifyLead: [null, notifyLead, setLead],
+};
+const MEHR_KEY = 'train-maxxing:prefs-mehr';
+/** Schlüssel -> {v, at}: was je eingestellt wurde, und wann. */
+let mehr = {};
+/** Der zuletzt gesehene Stand je Schlüssel, als Text zum Vergleichen. */
+const zuletzt = {};
+const alsText = (k) => JSON.stringify(MEHR[k][1]() ?? null);
+
+function mehrSpeichern() {
+  try { localStorage.setItem(MEHR_KEY, JSON.stringify(mehr)); } catch { /* privat */ }
+}
+
+function mehrLaden() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MEHR_KEY) || 'null');
+    if (v && typeof v === 'object' && !Array.isArray(v)) mehr = v;
+  } catch { /* dann von vorn */ }
+  for (const k of Object.keys(MEHR)) {
+    // Eingestellt, bevor es den Abgleich dafür gab: gilt, bis jemand etwas ändert.
+    if (!mehr[k] && alsText(k) !== JSON.stringify(MEHR[k][0])) mehr[k] = { v: MEHR[k][1](), at: '' };
+  }
+  mehrMerken();
+}
+
+/** Den jetzigen Stand als "schon bekannt" nehmen - beim Start, auch nach einem geteilten Link: der gilt nur für diese Suche. */
+export function mehrMerken() {
+  for (const k of Object.keys(MEHR)) zuletzt[k] = alsText(k);
+}
+
+/** Hat jemand etwas davon geändert? Dann Zeit festhalten und abgleichen. */
+export function mehrPruefen() {
+  if (prefsAdopting) return;
+  let neu = false;
+  for (const k of Object.keys(MEHR)) {
+    const t = alsText(k);
+    if (t === zuletzt[k]) continue;
+    zuletzt[k] = t;
+    mehr = { ...mehr, [k]: { v: JSON.parse(t), at: new Date().toISOString() } };
+    neu = true;
+  }
+  if (!neu) return;
+  mehrSpeichern();
+  for (const fn of prefsListeners) fn();
+}
+
+/** Die Werte vom anderen Gerät übernehmen. @returns {boolean} ob sich hier etwas geändert hat */
+function mehrUebernehmen(p) {
+  if (!p || typeof p !== 'object') return false;
+  let neu = false;
+  for (const [k, e] of Object.entries(p)) {
+    if (!e || !('v' in e)) continue;
+    const vorher = mehr[k];
+    mehr = { ...mehr, [k]: e };
+    const def = MEHR[k];
+    // Ein Schlüssel, den erst eine neuere Fassung kennt, wird nur weitergereicht.
+    if (!def || JSON.stringify(vorher?.v) === JSON.stringify(e.v)) continue;
+    const passt = def[0] === null || e.v === null ? typeof e.v === 'object' : typeof e.v === typeof def[0] && Array.isArray(e.v) === Array.isArray(def[0]);
+    if (!passt || JSON.stringify(e.v) === alsText(k)) continue;
+    def[2](JSON.parse(JSON.stringify(e.v)));
+    zuletzt[k] = alsText(k);
+    neu = true;
+  }
+  mehrSpeichern();
+  return neu;
+}
+
+/** Alles, was die übernommenen Werte zeigt, auf den neuen Stand bringen. */
+function mehrZeigen() {
+  applyMode();
+  applyProfileToForm();
+  for (const cb of document.querySelectorAll('#products input')) cb.checked = !state.products.length || state.products.includes(cb.value);
+  const setze = (regler, wert) => {
+    if (!regler || Number(regler.value) === Number(wert)) return;
+    regler.value = String(wert);
+    regler.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  for (const r of document.querySelectorAll('input[type="range"][id^="route-"]')) setze(r, state.routePrefs[r.id.slice(6)] ?? 0);
+  setze($('#speed-weight'), state.speedWeight);
+  setze($('#night-value'), state.nightValue);
+  formSummary();
+  document.dispatchEvent(new CustomEvent('train-maxxing:currency'));
+  document.dispatchEvent(new CustomEvent('train-maxxing:prefs-neu'));
 }
 
 /** Die Fassung vom anderen Gerät übernehmen - samt Häkchen und Reglern. */
@@ -90,6 +204,7 @@ export function adoptPrefs(p) {
       regler.value = String(state.modelPrefs[m.id] ?? 0);
       regler.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    if (mehrUebernehmen(p.mehr)) mehrZeigen();
     saveSettings();
     if (state.lastPayload) rerankSoon();
   } finally {
@@ -98,6 +213,7 @@ export function adoptPrefs(p) {
 }
 
 export function saveSettings() {
+  mehrPruefen();
   try {
     localStorage.setItem(
       STORAGE_KEY,
