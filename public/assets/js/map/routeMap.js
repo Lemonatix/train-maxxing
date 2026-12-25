@@ -231,14 +231,9 @@ export class RouteMap {
       return 'Ziehen und zoomen. Mit ▲ ▼ die Ebene wechseln — was woanders liegt, ist blass.';
     }
     if (this.mode === 'works') {
-      if (this.works.length === 0) return 'Zurzeit sind keine größeren Baustellen gemeldet.';
-      // Zwei Darstellungen, zwei Aussagen — das gehört dazugesagt, sonst
-      // liest man die dünne Verbindung als Streckenverlauf.
-      const exakt = this.works.filter((w) => w.geometry?.length > 1).length;
-      return exakt === 0
-        ? 'Ringe: Anfang und Ende des gesperrten Abschnitts — der Verlauf dazwischen ist nicht bekannt.'
-        : 'Kräftige Linie: der gesperrte Abschnitt auf der Strecke. Ringe: Anfang und Ende, '
-          + 'wo der Verlauf nicht bekannt ist.';
+      if (this.works.length === 0) return '';
+      return 'Durchgezogen: der betroffene Abschnitt. Gepunktet: nur Anfang und Ende sind bekannt. '
+        + 'Blass: beginnt erst noch. Antippen zeigt die Meldung.';
     }
     return this.ranked.length === 0
       ? 'Start und Ziel wählen — die Routen erscheinen hier.'
