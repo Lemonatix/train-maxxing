@@ -723,7 +723,8 @@ function seiteGegen(now, l) {
       if (x.t > now) continue;
       const k = `${x.zug.name}|${x.zug.direction}`;
       if (gesehen.some((g) => g.k === k)) continue;
-      gesehen.unshift({ k, t: x.t, name: x.zug.name, direction: x.zug.direction });
+      const { name, category, line, trainNumber, direction } = x.zug;
+      gesehen.unshift({ k, t: x.t, name, category, line, trainNumber, direction });
       merke(sessionStorage, GESEHEN_KEY, { reise: live.journey?.id ?? null, tag: new Date().toDateString(), liste: gesehen = gesehen.slice(0, 40) });
     }
   }
@@ -738,7 +739,8 @@ function seiteGegen(now, l) {
 
 function zugZeile(t, zug) {
   const li = el('li');
-  li.append(el('b', null, uhr(t)), el('span', null, `${zug.name}${zug.direction ? ` nach ${zug.direction}` : ''}`));
+  // trainLabel: "RB26" statt "RB RB26", "S1" statt "DBS S1".
+  li.append(el('b', null, uhr(t)), el('span', null, `${trainLabel(zug)}${zug.direction ? ` nach ${zug.direction}` : ''}`));
   return li;
 }
 
