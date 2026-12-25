@@ -390,7 +390,8 @@ export class LiveTracker {
     const head = this.renderHead();
     kopf.append(...[head.querySelector(':scope > .live__title'), this.renderEta(),
       this.renderRideTrack(), head.querySelector(':scope > .live__ctl'),
-      head.querySelector(':scope > .live__notify-note'), this.renderAlerts()].filter(Boolean));
+      head.querySelector(':scope > .live__notify-note'), this.renderAlerts(),
+      head.querySelector(':scope > .live__stamp')].filter(Boolean));
     p.append(kopf);
     this.renderDeskMap();
     const koerper = el('div', 'live__card live__card--body');
