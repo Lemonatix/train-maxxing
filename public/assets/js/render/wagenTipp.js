@@ -3,11 +3,10 @@
  *
  * Gerechnet wird auf dem Server (lib/WagenTipp.php), aus der Wagenreihung
  * und der Lage der Treppen. Hier: wann sich die Frage lohnt, und die Antwort
- * in einem Satz. Gefragt wird erst, wenn die Zeile auf dem Bildschirm
- * erscheint - jede Antwort kostet eine Abfrage bei DB, SBB oder NS.
+ * in einem Satz. Zu sehen ist sie im Reisebegleiter - in den Verbindungen
+ * stand sie auch, dort war sie zu viel.
  */
 import { api } from '../api.js';
-import { el } from './util.js';
 import { isUBahn } from './platform.js';
 import { hatReihung } from './sequence.js';
 
@@ -98,39 +97,4 @@ export function holeTipp(p) {
     }));
   }
   return laeuft.get(key);
-}
-
-let beobachter = null;
-const wartend = new WeakMap();
-function wennSichtbar(node, fn) {
-  if (!('IntersectionObserver' in window)) { fn(); return; }
-  beobachter ??= new IntersectionObserver((liste) => {
-    for (const e of liste) {
-      if (!e.isIntersecting) continue;
-      beobachter.unobserve(e.target);
-      wartend.get(e.target)?.();
-    }
-  }, { rootMargin: '120px' });
-  wartend.set(node, fn);
-  beobachter.observe(node);
-}
-
-/** Die Zeile im Streckenverlauf. Bleibt leer, solange es keinen Tipp gibt. */
-export function renderWagenTipp(journey, leg, state) {
-  const p = tippFrage(journey, leg, state?.travelClass === 1 ? 1 : 2);
-  if (!p) return null;
-  const box = el('p', 'leg__tipp');
-  const zeigen = (tip) => {
-    const s = tippSatz(tip, Boolean(p.to));
-    if (!s) { box.remove(); return; }
-    box.replaceChildren(el('b', null, s.titel), document.createTextNode(` ${s.text}`));
-    box.title = `Wagen-Tipp für den Ausstieg in ${leg.to?.name || ''}. ${tip.exact
-      ? 'Aus der Wagenreihung und der Lage der Treppen am Bahnsteig.'
-      : 'Die Lage am Bahnsteig ist geschätzt, es kann einen Wagen daneben liegen.'}`;
-  };
-  const da = tippGemerkt(p);
-  if (da === null) return null;
-  if (da) zeigen(da);
-  else wennSichtbar(box, () => holeTipp(p).then(zeigen));
-  return box;
 }
