@@ -1043,15 +1043,12 @@ function handleSequence(Http $http, array $config, Cache $cache): void
         || !preg_match('/^\d{1,6}$/', $num) || strtotime($time) === false) {
         fail('Parameter "eva", "cat", "num" und "time" sind erforderlich.', 400);
     }
-    // Schweiz: Train Formation Service (mit Schlüssel). Nur für heute - so
-    // weit reicht der Dienst.
+    // Schweiz: Train Formation Service (mit Schlüssel) - oder die DB, siehe
+    // swissSequence().
+    $dbFehlt = false;
     if (str_starts_with($eva, '85')) {
-        $sf = new SwissFormation($http, $config['providers']['swiss'] ?? []);
-        $tag = (new DateTimeImmutable($time))->setTimezone(new DateTimeZone('Europe/Zurich'))->format('Y-m-d');
-        if (!$sf->isConfigured() || $tag !== (new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich')))->format('Y-m-d')) {
-            ok(['sequence' => null]);
-        }
-        ok(['sequence' => swissFormation($sf, $cache, $num, $tag, $eva)]);
+        $seq = swissSequence($http, $config, $cache, $eva, $cat, $num, $time, $dbFehlt);
+        ok(['sequence' => $seq] + ($seq === null && $dbFehlt ? ['failed' => true] : []));
     }
 
     // Niederlande und Belgien: nur der laufende Tag.
@@ -1126,10 +1123,7 @@ function handleWagenTipp(Http $http, array $config, Cache $cache): void
 
     $lese = static function (string $e, string $t) use ($http, $config, $cache, $cat, $num): ?array {
         if (str_starts_with($e, '85')) {
-            $sf = new SwissFormation($http, $config['providers']['swiss'] ?? []);
-            $tag = (new DateTimeImmutable($t))->setTimezone(new DateTimeZone('Europe/Zurich'))->format('Y-m-d');
-            return $sf->isConfigured() && $tag === (new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich')))->format('Y-m-d')
-                ? swissFormation($sf, $cache, $num, $tag, $e) : null;
+            return swissSequence($http, $config, $cache, $e, $cat, $num, $t);
         }
         $wr = $config['providers']['wagenreihung'] ?? [];
         return ($wr['enabled'] ?? false) === true && str_starts_with($e, '80') && in_array($cat, ['ICE', 'IC', 'EC', 'ECE'], true)
@@ -1304,6 +1298,38 @@ function sectorGeo(string $eva, string $platform, array $sectors): ?array
     }
     $abstand = hypot(($a[0] - $z[0]) * 111320, ($a[1] - $z[1]) * 111320 * cos(deg2rad($a[0])));
     return $abstand >= 60 ? ['first' => [round($a[0], 6), round($a[1], 6)], 'last' => [round($z[0], 6), round($z[1], 6)]] : null;
+}
+
+/**
+ * Die Reihung an einem Schweizer Halt.
+ *
+ * ZWEI QUELLEN: Der Train Formation Service kennt die Züge der Schweizer
+ * Bahnen, aber keinen ICE der DB. Die DB dagegen nennt ihre Züge auch in
+ * Basel SBB und Zürich HB, samt Triebzugnummer (nachgesehen am 25.12.2026
+ * an ICE 100 und ICE 272). Ein ICE fragt deshalb zuerst die DB, IC, EC und
+ * ECE fragen sie, wenn die Schweiz nichts weiß.
+ */
+function swissSequence(Http $http, array $config, Cache $cache, string $eva, string $cat, string $num, string $time, bool &$dbFehlt = false): ?array
+{
+    $db = static function () use ($http, $config, $cache, $eva, $cat, $num, $time, &$dbFehlt): ?array {
+        $wr = $config['providers']['wagenreihung'] ?? [];
+        if (($wr['enabled'] ?? false) !== true || !in_array($cat, ['ICE', 'IC', 'EC', 'ECE'], true)) {
+            return null;
+        }
+        $cs = new CoachSequence($http, $wr, $cache);
+        $seq = $cs->sequence($eva, $num, $cat, $time);
+        $dbFehlt = $cs->failed;
+        return $seq;
+    };
+    // Der Schweizer Dienst reicht nur für heute.
+    $schweiz = static function () use ($http, $config, $cache, $eva, $num, $time): ?array {
+        $zone = new DateTimeZone('Europe/Zurich');
+        $sf = new SwissFormation($http, $config['providers']['swiss'] ?? []);
+        $tag = (new DateTimeImmutable($time))->setTimezone($zone)->format('Y-m-d');
+        return $sf->isConfigured() && $tag === (new DateTimeImmutable('now', $zone))->format('Y-m-d')
+            ? swissFormation($sf, $cache, $num, $tag, $eva) : null;
+    };
+    return $cat === 'ICE' ? $db() ?? $schweiz() : $schweiz() ?? $db();
 }
 
 /**
