@@ -1516,6 +1516,12 @@ console.log('\nStörungen im Stadtverkehr - nach Verkehrsmittel');
   pruefe('U-Bahn zuerst, Doppelte weg, nächste Woche noch nicht, morgen schon',
     liste.map((m) => m.title), ['Reduzierte Taktung', 'Morgen früh', 'Volkstrauertag in Grafing', 'Haltestellenausfall']);
   pruefe('Ohne Linien: Allgemein, nicht Regionalbus', groupOf(meldung('Fahrplanwechsel')), 'allgemein');
+  const { stadtVon } = await import('../public/assets/js/mvgTicker.js');
+  const orte = [{ id: 'ulm', name: 'Ulm' }, { id: 'freiburg', name: 'Freiburg' }, { id: 'linz', name: 'Linz' },
+    { id: 'mannheim', name: 'Mannheim und Heidelberg' }, { id: 'muenchen', name: 'München' }];
+  pruefe('Die Stadt zum Bahnhof der Tafel',
+    ['München Hbf', 'München, Marienplatz', 'Freiburg(Breisgau) Hbf', 'Heidelberg Hbf', 'Ulmen', 'Linz(Rhein)', 'Berlin Hbf'].map((n) => stadtVon(n, orte)),
+    ['muenchen', 'muenchen', 'freiburg', 'mannheim', null, null, null]);
   const suchbar = [
     { title: 'Haltestelle Nastplatz verlegt', description: 'bis 5. März', lines: [{ label: '56' }] },
     { title: 'Umleitung', description: 'Grund: Straßenbau', lines: [{ label: 'U6' }, { label: '5' }] },
