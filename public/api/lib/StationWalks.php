@@ -35,7 +35,7 @@ final class StationWalks
     /** Gehgeschwindigkeit mit Gepäck im Gedränge, in m/s. */
     private const SPEED = 1.1;
     /** Zuschlag je Ebenenwechsel, in Sekunden: Warten am Aufzug, Treppe hoch. */
-    private const LEVEL_CHANGE_S = ['steps' => 25, 'escalator' => 20, 'elevator' => 60];
+    private const LEVEL_CHANGE_S = ['steps' => 25, 'escalator' => 20, 'elevator' => 60, 'ramp' => 25];
 
     private array $data;
     /** Gleisrichtung und Bahnsteigseite je Gleis (exit_sides.json): [Grad, L|R|B]. */
@@ -263,9 +263,9 @@ final class StationWalks
             $punkte[] = [(float) $nach[0], (float) $nach[1], $nach[2]];
             $laenge = $this->length($e);
             $meter += $laenge;
-            if (($e['kind'] ?? 'walk') !== 'walk' && $von[2] !== $nach[2]) {
-                $wechsel[] = ['kind' => $e['kind'], 'from' => $von[2], 'to' => $nach[2]];
-                $schritte[] = ['kind' => $e['kind'], 'from' => $von[2], 'to' => $nach[2]];
+            if ($von[2] !== $nach[2]) {
+                $art = ($e['kind'] ?? 'walk') === 'walk' ? 'ramp' : $e['kind'];
+                self::merkeWechsel($wechsel, $schritte, $art, $von[2], $nach[2]);
             } else {
                 // Gehen auf einer Ebene: an den vorigen Gehschritt anhängen.
                 $letzter = count($schritte) - 1;
@@ -390,6 +390,30 @@ final class StationWalks
             'reviewed' => $alleGeprueft,
             'trial'    => $probe,
         ];
+    }
+
+    /**
+     * Einen Ebenenwechsel notieren. EINE TREPPE IN STÜCKEN ist ein Wechsel:
+     * Folgt dieselbe Art in derselben Richtung auf einen Absatz von wenigen
+     * Metern, geht der vorige weiter - sonst stünde in Köln dreimal "Treppe
+     * runter" untereinander, und jede zählte bei den Minuten.
+     */
+    private static function merkeWechsel(array &$wechsel, array &$schritte, string $art, int|float $von, int|float $nach): void
+    {
+        $n = count($schritte) - 1;
+        $absatz = $n >= 1 && $schritte[$n]['kind'] === 'walk' && $schritte[$n]['m'] < 6 ? 1 : 0;
+        $vor = $schritte[$n - $absatz] ?? null;
+        if ($vor !== null && $vor['kind'] === $art && $vor['to'] == $von && ($vor['to'] <=> $vor['from']) === ($nach <=> $von)
+            // Nur Teilstücke: zwei ganze Stockwerke bleiben zwei Treppen.
+            && (abs($vor['to'] - $vor['from']) < 1 || abs($nach - $von) < 1)) {
+            if ($absatz) {
+                array_pop($schritte);
+            }
+            $schritte[count($schritte) - 1]['to'] = $nach;
+            $wechsel[count($wechsel) - 1]['to'] = $nach;
+            return;
+        }
+        $wechsel[] = $schritte[] = ['kind' => $art, 'from' => $von, 'to' => $nach];
     }
 
     /**
@@ -1290,7 +1314,17 @@ final class StationWalks
             return 0.5 * $this->length($e) / self::SPEED;
         }
         $s = $this->length($e) / self::SPEED;
-        return $s + (self::LEVEL_CHANGE_S[$e['kind'] ?? 'walk'] ?? 0);
+        // EINE TREPPE IN STÜCKEN ist eine Treppe: OSM zerlegt manche an jedem
+        // Absatz (Köln Hbf: Ebene 1 → 0,7 → 0,3 → 0). Jedes Stück zählte wie
+        // ein ganzes Stockwerk, und der Weg ging lieber den Bahnsteig hinunter
+        // zur Rolltreppe und unten wieder zurück.
+        $hoehe = abs((float) $this->data['nodes'][$e['a']][2] - (float) $this->data['nodes'][$e['b']][2]);
+        $anteil = $hoehe > 0 && $hoehe < 1 ? $hoehe : 1;
+        // EINE RAMPE (Fußweg über zwei Ebenen) kostet so viel wie eine Treppe.
+        // Ohne Aufschlag lief der Weg in Fulda 30 m weiter, nur um die Rampe
+        // statt der Treppe zu nehmen.
+        $art = ($e['kind'] ?? 'walk') === 'walk' && $hoehe > 0 ? 'ramp' : ($e['kind'] ?? 'walk');
+        return $s + (self::LEVEL_CHANGE_S[$art] ?? 0) * $anteil;
     }
 
     private function length(array $e): float
