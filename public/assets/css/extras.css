@@ -247,7 +247,7 @@ button.sim__weiter:hover .sim__weiter-nimm { text-decoration: underline; }
 .reich-knopf svg { width: 20px; flex: none; }
 dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
 .reich__buehne { position: relative; }
-.reich__karte .map__viewport { height: min(52dvh, 480px); }
+.reich__karte .map__viewport { height: min(52svh, 480px); }
 .reich__karte .map__hint { display: none; }
 .reich__flaeche { fill: color-mix(in srgb, var(--accent) calc(var(--stufe) * 100%), var(--amber)); opacity: calc(0.16 + var(--stufe) * 0.2); }
 .reich__punkt { fill: var(--accent); }
@@ -317,7 +317,7 @@ dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
 .works__body { padding: 0 0 0.7rem 1.45rem; font-size: 0.86rem; line-height: 1.5; }
 .works__body p { margin: 0; overflow-wrap: anywhere; }
 .works__body .works__meta { font-size: 0.8rem; color: var(--text-dim); }
-.map-view .works__map .map__viewport { height: 46dvh; min-height: 280px; }
+.map-view .works__map .map__viewport { height: 46svh; min-height: 280px; } /* svh: siehe v2.css, #view-map */
 /* Am Handy steht die Suche über der Karte, sonst fände man sie erst nach dem Scrollen. */
 @media (max-width: 899px) {
   .works:not([hidden]) { gap: 0.7rem; }
@@ -326,7 +326,7 @@ dialog.extra--weit { width: min(860px, calc(100vw - 24px)); }
 }
 @media (min-width: 900px) {
   .works:not([hidden]) { grid-template-columns: minmax(0, 1fr) 390px; align-items: stretch; }
-  .map-view .works__map .map__viewport { height: calc(100dvh - 15rem); min-height: 420px; }
+  .map-view .works__map .map__viewport { height: calc(100svh - 15rem); min-height: 420px; }
   /* Die Liste rollt neben der Karte, die dabei stehen bleibt. */
   .works__seite { position: relative; }
   .works__liste { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.5rem; }
