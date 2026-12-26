@@ -93,7 +93,7 @@ export const WALK_PACES = {
   zuegig: { mps: 1.4, factor: 0.8, label: 'zügigem Tempo' },
 };
 /** Zuschlag je Ebenenwechsel in Sekunden, wie StationWalks::LEVEL_CHANGE_S. */
-export const LEVEL_CHANGE_S = { steps: 25, escalator: 20, elevator: 60 };
+export const LEVEL_CHANGE_S = { steps: 25, escalator: 20, elevator: 60, ramp: 25 };
 export let walkPace = 'normal';
 
 export function setWalkPace(p) {
@@ -127,7 +127,7 @@ export function walkMinutes(walk, pace = walkPace) {
  */
 export function walkSteps(walk, teile, fromTrack, toTrack) {
   const ol = el('ol', 'xfer__steps');
-  const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug' };
+  const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug', ramp: 'Rampe' };
   const ebene = (lv) => (lv < 0 ? 'durch die Unterführung' : lv > 0 ? 'über die Passage' : 'auf Gleisebene');
   const TEIL = { vorne: 'im vorderen Zugteil', mitte: 'in der Zugmitte', hinten: 'im hinteren Zugteil' };
   const zeilen = [];
@@ -239,7 +239,7 @@ export function transferPlanBody(res, fromTrack, toTrack, stationName, neuZeichn
   const walk = res?.walk;
   let schritte = null;
   if (walk && !res?.samePlatform) {
-    const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug' };
+    const NAMEN = { steps: 'Treppe', escalator: 'Rolltreppe', elevator: 'Aufzug', ramp: 'Rampe' };
     const wechsel = (walk.changes || []).map((c) => `${NAMEN[c.kind] || 'Treppe'} ${c.to > c.from ? 'hoch' : 'runter'}`);
     line.textContent = `Etwa ${walkMeters(walk)} m zu Fuß, gut ${walkMinutes(walk)} min bei ${WALK_PACES[walkPace].label}`
       + (wechsel.length ? ` · ${wechsel.join(', ')}` : '');
