@@ -9,7 +9,7 @@
  * nachgemessen). Also:
  *
  *   1. OJPTripRequest (ojp20, Schlüssel `token`) für den Schweizer Teil,
- *      ab dessen erster Abfahrt;
+ *      ab dessen erster Abfahrt, ohne Echtzeit (siehe findTrip);
  *   2. die passende Fahrt unverändert in eine OJPFareRequest (ojpfare,
  *      Schlüssel `fare_token`).
  *
@@ -81,7 +81,10 @@ final class SwissFare
             . '<Origin><PlaceRef><siri:StopPointRef>' . self::uic($from) . '</siri:StopPointRef><Name><Text>Start</Text></Name></PlaceRef>'
             . '<DepArrTime>' . gmdate('Y-m-d\TH:i:s\Z', $ab - 60) . '</DepArrTime></Origin>'
             . '<Destination><PlaceRef><siri:StopPointRef>' . self::uic($to) . '</siri:StopPointRef><Name><Text>Ziel</Text></Name></PlaceRef></Destination>'
-            . '<Params><NumberOfResults>3</NumberOfResults><IncludeIntermediateStops>true</IncludeIntermediateStops></Params>'
+            // OHNE ECHTZEIT: Die Fahrt geht unverändert an die Preisauskunft, und
+            // die nimmt nur den reinen Fahrplan. Sonst HTTP 400, sobald ein Zug
+            // Verspätung meldet. Die Reihenfolge der Felder schreibt das Schema vor.
+            . '<Params><NumberOfResults>3</NumberOfResults><UseRealtimeData>none</UseRealtimeData><IncludeIntermediateStops>true</IncludeIntermediateStops></Params>'
             . '</OJPTripRequest></siri:ServiceRequest></OJPRequest></OJP>';
         $res = $this->post(rtrim((string) ($this->cfg['ojp_endpoint'] ?? self::OJP), '/'), (string) $this->cfg['token'], $xml);
         if (!$res['ok']) {
