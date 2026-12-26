@@ -67,12 +67,18 @@ const UMRISS = {
   staumauer: '<path d="M-60 0 L-46 -34 H46 L60 0Z"/>',
   kraftwerk: '<path d="M-34 0 Q-24 -26 -30 -48 H-6 Q-12 -26 -2 0Z M6 0 Q16 -26 10 -48 H34 Q28 -26 38 0Z"/>',
   bruecke: '<path d="M-64 -20 H64 V-14 H46 V0 H40 V-14 Q20 -2 3 -14 V0 H-3 V-14 Q-20 -2 -40 -14 V0 H-46 V-14 H-64Z"/>',
+  wasserfall: '<path d="M-84 0 V-34 Q-60 -44 -30 -38 H34 Q62 -46 84 -32 V0Z"/><path d="M-32 -38 H36 L42 0 H-40Z" fill="#cfe6f1"/>'
+    + '<path d="M-20 -36 L-25 -3 M-4 -36 V-3 M12 -36 L14 -3 M27 -36 L32 -3" stroke="#8fbdd3" stroke-width="2.4" fill="none"/><path d="M-9 -38 L-7 -54 L1 -58 L7 -50 L8 -38Z M-56 0 Q-44 -10 -30 -4 Q-14 -11 2 -4 Q20 -11 34 -4 Q48 -10 60 0Z" fill-opacity=".9"/>',
+  denkmal: '<path d="M-34 0 V-8 H-24 V-20 H-17 V-46 Q-15 -62 0 -66 Q15 -62 17 -46 V-20 H24 V-8 H34 V0Z M-2 -66 V-74 H2 V-66Z"/>',
+  insel: '<path d="M-80 -3 Q0 -15 80 -3 Q0 5 -80 -3Z" fill="#9cc7dd"/><path d="M-44 -5 Q-30 -17 -16 -18 Q-12 -27 -5 -22 Q2 -32 10 -22 Q18 -26 21 -17 Q36 -14 46 -5Z"/>',
+  industrie: '<path d="M-52 0 V-20 L-38 -30 V-20 L-24 -30 V-20 L-10 -30 V0Z M-6 0 L-3 -62 H4 L7 0Z M12 0 L15 -50 H22 L25 0Z M28 0 V-24 H54 V0Z"/>',
   ort: '<path d="M-40 0 V-14 L-30 -22 L-20 -14 V-20 L-8 -30 L4 -20 V-12 L14 -20 L24 -12 V0Z"/>',
 };
 
 /** Die Spitze jedes Umrisses, dort sitzt der Punkt des Namensschilds. */
 const SPITZE = {
   berg: [0, -57], burg: [15, -60], schloss: [0, -44], kirche: [0, -76], kloster: [-10, -42], turm: [0, -80], see: [0, -6],
+  wasserfall: [0, -58], denkmal: [0, -74], insel: [4, -28], industrie: [0, -62],
   stadion: [0, -31], staumauer: [0, -34], kraftwerk: [-18, -48], bruecke: [0, -20], ort: [-8, -30],
 };
 const mitteVon = (seite) => (seite === 'links' ? 100 : 180);
