@@ -45,6 +45,7 @@ require $lib . '/CityTrips.php';
 require $lib . '/Inbound.php';
 require $lib . '/Providers/Overpass.php';
 require $lib . '/Cache.php';
+require $lib . '/TrackLine.php';
 require $lib . '/Providers/CoachSequence.php';
 require $lib . '/Providers/SwissOpenData.php';
 require $lib . '/Providers/BelgiumIrail.php';
@@ -1210,6 +1211,25 @@ pruefe('EFA: der ganze Lauf - Fröttmaning vor Freimann, Marienplatz danach',
 pruefe('EFA: ohne mitgelieferten Lauf keine Halteliste', $efa[0]['seq'], []);
 
 // ---------------------------------------------------------------------
+echo "\nGrobe Streckenlinien auf die Gleise legen\n";
+
+// Zwei Orte auf 48,0 Nord; das Gleis macht dazwischen einen Bogen nach Norden.
+$gleis = static fn(array $ids, array $pkt): array => ['nodes' => $ids, 'geometry' => array_map(static fn($p) => ['lat' => $p[0], 'lon' => $p[1]], $pkt)];
+$bogen = [$gleis([1, 2, 3], [[48.0, 9.0], [48.01, 9.02], [48.012, 9.05]]), $gleis([3, 4, 5], [[48.012, 9.05], [48.01, 9.08], [48.0, 9.1]])];
+$netz = TrackLine::graph($bogen);
+pruefe('der Weg folgt dem Bogen, ohne die Enden doppelt',
+    TrackLine::path($netz, [48.0, 9.0], [48.0, 9.1]), [[48.01, 9.02], [48.012, 9.05], [48.01, 9.08]]);
+pruefe('rückwärts genauso', TrackLine::path($netz, [48.0, 9.1], [48.0, 9.0]), [[48.01, 9.08], [48.012, 9.05], [48.01, 9.02]]);
+pruefe('Lücke im Gleis oder Punkt daneben: kein Weg, die Gerade bleibt',
+    [TrackLine::path(TrackLine::graph([$bogen[0]]), [48.0, 9.0], [48.0, 9.1]), TrackLine::path($netz, [48.0, 9.0], [47.9, 9.1])], [null, null]);
+$umweg = TrackLine::graph([$gleis([1, 2, 3], [[48.0, 9.0], [48.2, 9.05], [48.0, 9.1]])]);
+pruefe('ein großer Umweg ist nicht die Strecke', TrackLine::path($umweg, [48.0, 9.0], [48.0, 9.1]), null);
+$langes = TrackLine::graph([$gleis([1, 2], [[48.0, 9.0], [48.0, 9.1]])]);
+pruefe('beide auf demselben geraden Stück: nichts einzufügen', TrackLine::path($langes, [48.0, 9.02], [48.0, 9.06]), null);
+pruefe('Abfrage: eine für alle Lücken, ohne Abstellgleise',
+    [substr_count(TrackLine::query([[[48.0, 9.0], [48.0, 9.1]], [[48.1, 9.0], [48.2, 9.1]]]), 'around:'), str_contains(TrackLine::query([[[48.0, 9.0], [48.0, 9.1]]]), 'yard|spur|siding')], [2, true]);
+
+// ---------------------------------------------------------------------
 echo "\nStörungen im Stadtverkehr, je Stadt\n";
 
 $linie = static fn (string $nr, string $name, int $klasse, string $von = '') =>
@@ -1317,6 +1337,28 @@ pruefe('kein Weg durch einen fremden Bahnsteig hindurch (200 m, nicht 0)',
     StationWalks::load($wdir, '8000003')->route('1', '2')['meters'], 200);
 pruefe('unbekanntes Gleis oder Bahnhof ohne Netz: null',
     [$netz->route('1', '77'), StationWalks::load($wdir, '8000002')], [null, null]);
+// Eine Treppe in drei Stücken (Köln), daneben eine Rampe, ein Entwurf als Abkürzung.
+$treppe = static fn(bool $lift) => json_encode([
+    'nodes' => ['G1@0' => [48.0, 11.0, 0], 'a@0' => [48.0, 11.0005, 0], 'b@-0.3' => [48.0, 11.00055, -0.3], 'c@-0.3' => [48.0, 11.00057, -0.3],
+        'd@-0.7' => [48.0, 11.00062, -0.7], 'e@-1' => [48.0, 11.00067, -1], 'f@-1' => [48.0, 11.0010, -1], 'g@0' => [48.0, 11.0014, 0], 'G2@0' => [48.0, 11.0019, 0]],
+    'tracks' => ['1' => 'G1@0', '2' => 'G2@0'],
+    'edges' => [
+        ['a' => 'G1@0', 'b' => 'a@0', 'kind' => 'board', 'reviewed' => true], ['a' => 'G2@0', 'b' => 'g@0', 'kind' => 'board', 'reviewed' => true],
+        ['a' => 'a@0', 'b' => 'b@-0.3', 'kind' => 'steps', 'reviewed' => true], ['a' => 'b@-0.3', 'b' => 'c@-0.3', 'kind' => 'walk', 'reviewed' => true],
+        ['a' => 'c@-0.3', 'b' => 'd@-0.7', 'kind' => 'steps', 'reviewed' => true], ['a' => 'd@-0.7', 'b' => 'e@-1', 'kind' => 'steps', 'reviewed' => true],
+        ['a' => 'e@-1', 'b' => 'f@-1', 'kind' => 'walk', 'reviewed' => true], ['a' => 'f@-1', 'b' => 'g@0', 'kind' => 'walk', 'reviewed' => true],
+        ['a' => 'a@0', 'b' => 'g@0', 'kind' => 'walk', 'reviewed' => false, 'note' => 'abgang'],
+        ...($lift ? [['a' => 'a@0', 'b' => 'e@-1', 'kind' => 'elevator', 'reviewed' => true]] : []),
+    ],
+]);
+file_put_contents("$wdir/8000004.json", $treppe(false));
+file_put_contents("$wdir/8000005.json", $treppe(true));
+$stueck = StationWalks::load($wdir, '8000004')->route('1', '2');
+pruefe('Treppe in drei Stücken ist ein Wechsel, eine Rampe steht als Rampe da',
+    array_map(static fn($c) => [$c['kind'], (float) $c['from'], (float) $c['to']], $stueck['changes']), [['steps', 0.0, -1.0], ['ramp', -1.0, 0.0]]);
+pruefe('sie kostet auch nur eine Treppe: der Aufzug daneben lohnt nicht', array_column(StationWalks::load($wdir, '8000005')->route('1', '2')['changes'], 'kind'), ['steps', 'ramp']);
+pruefe('ohne Treppen: Aufzug und Rampe', array_column(StationWalks::load($wdir, '8000005')->route('1', '2', false, true)['changes'], 'kind'), ['elevator', 'ramp']);
+pruefe('ein ergänzter Abgang gilt erst nach der Freigabe', [count($stueck['changes']), StationWalks::load($wdir, '8000004')->route('1', '2', true)['changes']], [2, []]);
 
 // ---------------------------------------------------------------------
 echo "\nOverpass - welche Instanz zuerst\n";
@@ -1493,6 +1535,9 @@ $w = $zh->route('16', '41');
 pruefe('Zürich 16 -> 41 (Museumstrasse): unter 150 m', $w !== null && $w['meters'] < 150, true);
 $w = $zh->route('31', '43');
 pruefe('Zürich 31 -> 43: unter 250 m', $w !== null && $w['meters'] < 250, true);
+// Der südliche Abgang von Gleis 4/5 ist eine Rampe; beide Enden lagen im Netz
+// unten, der Weg lief 25 m weiter zur Treppe und oben zurück.
+pruefe('Baden 1 -> 4: Treppe runter, die Rampe hoch', array_column(StationWalks::load($wd, '8503504')->route('1', '4')['changes'], 'kind'), ['steps', 'ramp']);
 
 // ---------------------------------------------------------------------
 echo "\nWegenetze - kein Umweg über 700 m in irgendeinem Bahnhof\n";
