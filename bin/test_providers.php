@@ -1538,6 +1538,9 @@ pruefe('Zürich 31 -> 43: unter 250 m', $w !== null && $w['meters'] < 250, true)
 // Der südliche Abgang von Gleis 4/5 ist eine Rampe; beide Enden lagen im Netz
 // unten, der Weg lief 25 m weiter zur Treppe und oben zurück.
 pruefe('Baden 1 -> 4: Treppe runter, die Rampe hoch', array_column(StationWalks::load($wd, '8503504')->route('1', '4')['changes'], 'kind'), ['steps', 'ramp']);
+// Beide Enden jeder Treppe lagen unten: Es ging nur über die Aufzüge.
+pruefe('Wörgl 6 -> 5: über die Treppen', array_column(StationWalks::load($wd, '8100099')->route('6', '5')['changes'], 'kind'), ['steps', 'steps']);
+pruefe('Fulda 3 -> 7: ohne Treppen über die Rampen', array_unique(array_column(StationWalks::load($wd, '8000115')->route('3', '7', false, true)['changes'] ?? [], 'kind')), ['ramp']);
 
 // ---------------------------------------------------------------------
 echo "\nWegenetze - kein Umweg über 700 m in irgendeinem Bahnhof\n";
