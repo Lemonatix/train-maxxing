@@ -10,6 +10,7 @@ import { geoErrorText } from '../map.js';
 import { setupAutocomplete, renderFavoriteChips } from '../autocomplete.js';
 import { places } from '../favorites.js';
 import { trips, tripKey } from '../trips.js';
+import { ladeUmstiegstage } from '../umstiegstage.js';
 import { $, state } from './state.js';
 import { applyStateToForm, draw, runSearch } from './search.js';
 import { showTab } from './tabs.js';
@@ -267,12 +268,15 @@ export function saveTrip(journey) {
   const benennen = (loc, leg) => (loc?.here
     ? { ...loc, here: false, name: `Standort bei ${leg?.from?.name || leg?.to?.name || '?'}` } : loc);
   const zuege = (journey.legs || []).filter((l) => l.mode !== 'walk');
-  return trips.toggle(journey, {
+  const gemerkt = trips.toggle(journey, {
     from: benennen(state.from, zuege[0]),
     to: benennen(state.to, zuege[zuege.length - 1] && { from: zuege[zuege.length - 1].to }),
     travelClass: state.travelClass,
     discounts: state.discounts,
   });
+  // Damit "hätte an 13 von 14 Tagen gereicht" auch unterwegs ohne Netz dasteht.
+  if (gemerkt) ladeUmstiegstage(journey).then(() => trips.noteHistory(tripKey(journey), journey));
+  return gemerkt;
 }
 
 /** Was zuletzt am Live-Fenster abgewählt wurde: ein zweiter Tipp holt es unverändert zurück. */
