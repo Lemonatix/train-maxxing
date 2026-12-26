@@ -20,6 +20,7 @@
  *   ?action=fxrate                          EZB-Tageskurse (für CHF neben EUR)
  *   ?action=platforms&lat=..&lon=..         Bahnsteiglage aus OSM für den Umstiegsplan
  *   ?action=trainline&from=..&to=..&num=..&dep=..  Streckenverlauf eines DB-Abschnitts über die ÖBB
+ *   ?action=gleisweg&p=lat,lon;lat,lon;..  Eine grobe Linie auf die Gleise legen (OpenStreetMap)
  *   ?action=umstiegstage&z=ICE|618|8000013  Verspätung am Umstieg an den letzten 14 Tagen
  *   ?action=trainsearch&q=RJ+80             Züge nach Namen oder Nummer finden (heute)
  *   ?action=works                           Bauarbeiten im Netz, mit Abschnitt und Zeitraum
@@ -178,6 +179,7 @@ require __DIR__ . '/lib/Providers/SwissSiriSx.php';
 require __DIR__ . '/lib/Providers/SwissFormation.php';
 require __DIR__ . '/lib/Providers/DbApi.php';
 require __DIR__ . '/lib/RailGeometry.php';
+require __DIR__ . '/lib/TrackLine.php';
 require __DIR__ . '/lib/CityTrips.php';
 require __DIR__ . '/lib/Inbound.php';
 require __DIR__ . '/lib/TripSync.php';
@@ -262,6 +264,8 @@ const RATE_COST = [
     'trainline'      => 2,
     // Bis zu 24 Abschnitte auf einmal, gecacht wie trainline.
     'lines'          => 4,
+    // Eine Abfrage bei Overpass, danach 30 Tage gemerkt.
+    'gleisweg'       => 4,
     'trainsearch'    => 2,
     'works'          => 4,
     'platforms'      => 4,
@@ -376,6 +380,9 @@ try {
             break;
         case 'livetrains':
             handleLiveTrains($http, $config, $cache);
+            break;
+        case 'gleisweg':
+            handleTrackLine($http, $config, $cache);
             break;
         case 'umstiegstage':
             handleTransferDays($http, $config, $cache);
