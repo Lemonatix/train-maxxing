@@ -15,6 +15,7 @@ import { trips, tripKey } from '../trips.js';
 import { $, PAGE_SIZE, live, map, state } from './state.js';
 import { showTab } from './tabs.js';
 import { passeNamenEin, tippbar } from './felder.js';
+import { feineLinien } from '../feinlinie.js';
 import { addRouteStubs, hideRoutePreview, previewJourney, routePreview, select, showRoutePreview } from './selection.js';
 import { saveSettings } from './persistence.js';
 import { applyMode, drawTripTabs, showSortBar } from './controls.js';
@@ -512,7 +513,6 @@ export async function loadLines(journeys) {
     && /^\d{7}$/.test(l.from?.id || '') && /^\d{7}$/.test(l.to?.id || '') && l.departure;
   const offen = liste.flatMap((j) => j.legs || []).filter((l) => l.mode === 'train'
     && (l.jid || perNummer(l)) && !(l.geometry?.length > 1) && !l.lineTried);
-  if (offen.length === 0) return false;
   offen.forEach((l) => { l.lineTried = true; });
 
   // Derselbe Zug kommt in mehreren Treffern vor: einmal fragen, allen geben.
@@ -556,6 +556,9 @@ export async function loadLines(journeys) {
       // Dann bleibt es bei den Geraden zwischen den Halten.
     }
   }));
+
+  // Und wo der Verlauf zwar da ist, ihm aber Punkte fehlen: auf die Gleise legen.
+  if (await feineLinien(liste.flatMap((j) => j.legs || []))) geaendert = true;
 
   if (geaendert) {
     map.render();
