@@ -28,13 +28,24 @@ final class Extras
         'Q12323' => ['staumauer', 5], 'Q134447' => ['kraftwerk', 10], 'Q200141' => ['kraftwerk', 6],
         'Q12280' => ['bruecke', 2], 'Q537127' => ['bruecke', 2], 'Q1068842' => ['bruecke', 2], 'Q12570' => ['bruecke', 3],
         'Q181348' => ['bruecke', 2], 'Q976622' => ['bruecke', 2], self::RAIL_BRIDGE => ['bruecke', 2], 'Q570116' => ['ort', 2],
+        // Rheinfall, Völkerschlachtdenkmal, Walhalla, Mainau, Grossmünster,
+        // Völklinger Hütte, Bastei, Holstentor, Reichstag - sie fehlten lange,
+        // weil ihre Art hier nicht stand.
+        'Q34038' => ['wasserfall', 2.5],
+        'Q4989906' => ['denkmal', 4], 'Q575759' => ['denkmal', 4], 'Q1516079' => ['denkmal', 3],
+        'Q1721546' => ['denkmal', 10], 'Q1046088' => ['denkmal', 6],
+        'Q23442' => ['insel', 4], 'Q202199' => ['insel', 4],
+        'Q56242063' => ['kirche', 4], 'Q56242235' => ['kirche', 7],
+        'Q10832530' => ['industrie', 3], 'Q962715' => ['industrie', 4], 'Q1569871' => ['industrie', 3],
+        'Q631305' => ['berg', 6], 'Q3618634' => ['berg', 25], 'Q12059057' => ['berg', 25],
+        'Q82117' => ['burg', 1.5], 'Q7138926' => ['schloss', 2], 'Q14908' => ['staumauer', 4],
     ];
 
     /**
-     * Orte des NS-Terrors stehen in Wikidata auch als "Schloss" oder "Burg".
-     * Neben "Burg Teck, in 4 Minuten rechts" haben sie nichts verloren.
+     * Orte des NS-Terrors stehen in Wikidata auch als "Schloss" oder "Burg",
+     * Mahnmale als "Denkmal". Neben "Burg Teck, in 4 Minuten rechts" haben sie nichts verloren.
      */
-    private const NOT_A_SIGHT = '/t(ö|oe)tungsanstalt|konzentrationslager|vernichtungslager|\bKZ\b|gefängnis|justizvollzug|hinrichtung|massaker/iu';
+    private const NOT_A_SIGHT = '/t(ö|oe)tungsanstalt|konzentrationslager|vernichtungslager|\bKZ\b|gefängnis|justizvollzug|hinrichtung|massaker|mahnmal|ermordet|holocaust|scho?ah?\b|deport|stolperstein|stalin-?denkmal|opfer (?:des|der|von)/iu';
 
     /**
      * Eisenbahnbrücken haben eigene Regeln: Die Filstalbrücke, 85 m hoch,
@@ -53,6 +64,8 @@ final class Extras
     /** Eine Kirche in drei Sprachen ist noch keine Sehenswürdigkeit. */
     private const MIN_LINKS = 8;
     private const MIN_LINKS_CHURCH = 14;
+    /** Ein Goethe-Denkmal im Park sieht vom Zug aus niemand. */
+    private const MIN_LINKS_MONUMENT = 15;
 
     /**
      * Sehenswertes in einem Feld von einem Grad Breite und Länge.
@@ -66,7 +79,7 @@ final class Extras
         // OHNE OPTIMIERER, in dieser Reihenfolge: erst das Feld, dann die
         // Bekanntheit, dann die Art. Wikidata selbst fing bei den Arten an
         // (alle Kirchen der Welt) und brauchte 23 statt einer Sekunde.
-        return 'SELECT ?i ?n ?c ?s ?h ?t ?hoch ?lang WHERE { hint:Query hint:optimizer "None" .'
+        return 'SELECT ?i ?n ?c ?s ?h ?t ?hoch ?lang ?ende WHERE { hint:Query hint:optimizer "None" .'
             . ' SERVICE wikibase:box { ?i wdt:P625 ?c .'
             . " bd:serviceParam wikibase:cornerSouthWest \"Point($lon $lat)\"^^geo:wktLiteral ."
             . ' bd:serviceParam wikibase:cornerNorthEast "Point(' . ($lon + 1) . ' ' . ($lat + 1) . ')"^^geo:wktLiteral . }'
@@ -75,8 +88,20 @@ final class Extras
             . ' FILTER(?s >= ' . self::MIN_LINKS . ' || ?t = wd:' . self::RAIL_BRIDGE . ')'
             . ' ?i rdfs:label ?n FILTER(LANG(?n) = "de")'
             . ' OPTIONAL { ?i schema:description ?h FILTER(LANG(?h) = "de") }'
-            . ' OPTIONAL { ?i wdt:P2048 ?hoch } OPTIONAL { ?i wdt:P2043 ?lang }'
+            . ' OPTIONAL { ?i wdt:P2048 ?hoch } OPTIONAL { ?i wdt:P2043 ?lang } OPTIONAL { ?i wdt:P576 ?ende }'
             . '} LIMIT 900';
+    }
+
+    /**
+     * Der Name, wie man ihn sagt - ohne Zusätze in Klammern und ohne Land:
+     * "Filstalbrücke (Neubaustrecke Wendlingen–Ulm)", "Benediktinerkloster
+     * Rheinau, Schweiz" oder "Ehemalige Benediktinerabtei Allerheiligen
+     * (Kloster/Klosterkirche, Erhard- und Michaeliskapelle, ...)".
+     */
+    public static function shortName(string $name): string
+    {
+        $kurz = trim((string) preg_replace(['/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/u', '/,\s*(?:Schweiz|Deutschland|Österreich)$/u'], '', $name));
+        return $kurz !== '' ? $kurz : $name;
     }
 
     /**
@@ -97,8 +122,14 @@ final class Extras
             if (preg_match(self::NOT_A_SIGHT, $name . ' ' . ($b['h']['value'] ?? ''))) {
                 continue;
             }
+            $name = self::shortName($name);
             $rang = (int) ($b['s']['value'] ?? 0);
             if ($art[0] === 'kirche' && $art[1] < 7 && $rang < self::MIN_LINKS_CHURCH) {
+                continue;
+            }
+            // Abgerissen sind Stalin- und Lenindenkmal. Nur hier geprüft: ein
+            // aufgelöstes Kloster steht meist noch.
+            if ($art[0] === 'denkmal' && (isset($b['ende']) || ($art[1] <= 4 && $rang < self::MIN_LINKS_MONUMENT))) {
                 continue;
             }
             $text = trim((string) ($b['h']['value'] ?? ''));
@@ -116,8 +147,6 @@ final class Extras
                 if (basename((string) $b['t']['value']) === self::RAIL_BRIDGE) {
                     $over = $hoch >= 25 ? self::ON_LINE_HIGH_KM : self::ON_LINE_KM;
                 }
-                // "Filstalbrücke (Neubaustrecke Wendlingen–Ulm)"
-                $name = trim((string) preg_replace('/\s*\([^)]*\)$/u', '', $name));
                 $masse = array_filter([$hoch >= 10 && $hoch < 400 ? round($hoch) . ' m hoch' : '', $lang >= 50 && $lang < 20000 ? round($lang) . ' m lang' : '']);
                 // Teilen sich Bahn und Autobahn einen Eintrag, passt dessen Text nicht zum Zug.
                 $text = implode(', ', $masse) ?: ($over > 0 && preg_match('/autobahn|straßen/iu', $text) ? '' : $text);
