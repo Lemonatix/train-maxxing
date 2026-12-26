@@ -271,8 +271,18 @@ export function begegnungen(weg, daten, now = Date.now(), bis = now + 45 * 60_00
       break;
     }
   }
-  return out.sort((p, q) => p.t - q.t);
+  // DERSELBE ZUG MEHRFACH: Die ÖBB führt manche Züge je Zugteil einzeln, die
+  // S3 nach Karlsruhe stand dreimal um 18:31 da. Zwei Züge derselben Linie
+  // zum selben Ziel im Abstand von weniger als 90 Sekunden gibt es nicht.
+  const einmal = [];
+  for (const x of out.sort((p, q) => p.t - q.t)) {
+    if (!einmal.some((y) => x.t - y.t < 90_000 && zugKennung(x.zug) === zugKennung(y.zug))) einmal.push(x);
+  }
+  return einmal;
 }
+
+/** Linie (sonst Name) und Ziel - die Zugnummer unterscheidet nur die Zugteile. */
+const zugKennung = (z) => `${z.line || z.name || ''}|${z.direction || ''}`;
 
 /**
  * Auf welcher Seite kommt der Gegenzug? In Deutschland und Österreich fahren
