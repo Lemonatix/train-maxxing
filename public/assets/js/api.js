@@ -283,6 +283,9 @@ export const api = {
     call('gbfare', { from: params.from, to: params.to }, opts),
 
   /** Ankunftsverspätung eines Zuges je Tag, bis 31 Tage zurück: {days: [{d, v?, r?, x?}]}. */
+  /** Eine grobe Linie auf die Gleise legen: 'lat,lon;lat,lon;…' - siehe feinlinie.js. */
+  gleisweg: (p, opts) => call('gleisweg', { p }, opts),
+
   /** Verspätung am Umstiegsbahnhof an den letzten 14 Tagen: [{cat, num, eva}]. */
   umstiegstage: (z, opts) => call('umstiegstage', { z: z.map((w) => `${w.cat}|${w.num}|${w.eva}`).join(';') }, opts),
 
