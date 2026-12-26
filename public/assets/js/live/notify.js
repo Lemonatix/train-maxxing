@@ -9,7 +9,7 @@ import { api } from '../api.js';
 import { siteUrl } from '../site.js';
 import { trainLabel } from '../map.js';
 import { gleisWort } from '../render/platform.js';
-import { DELAY_STEP_MIN, fmtTime, nativePush, nativeToken, writeNotifyPref } from './util.js';
+import { DELAY_STEP_MIN, IS_IOS, fmtTime, nativePush, nativeToken, writeNotifyPref } from './util.js';
 import { pushAnmelden, pushErlaubnis } from './pushAnmeldung.js';
 import { LiveTracker } from './liveTracker.js';
 
@@ -150,7 +150,10 @@ ${url.href}`);
       return;
     }
     if (!LiveTracker.canNotify()) {
-      this.error = 'Dieser Browser kann nicht benachrichtigen (oder die Seite läuft nicht über HTTPS).';
+      // Auf dem iPhone steht die Anleitung im Kopf (view.js) und bleibt dort:
+      // `error` löscht schon die nächste Auffrischung.
+      if (IS_IOS) this.iosHinweis = !this.iosHinweis;
+      else this.error = 'Dieser Browser kann nicht benachrichtigen (oder die Seite läuft nicht über HTTPS).';
       this.render();
       return;
     }
