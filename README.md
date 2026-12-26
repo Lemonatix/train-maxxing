@@ -617,7 +617,7 @@ herum, in Wörgl und Heidelberg an vielen Gleisen nur über die Aufzüge.
 `bin/build_walks.py` liest Rampen jetzt wie Treppen. `bin/check_walk_exits.py`
 vergleicht jeden Abgang am Bahnsteig mit OSM (rund 2 360 an 110 Bahnhöfen) und
 trägt mit `--ergaenzen` ein, was eindeutig ist, als Entwurf mit
-`note: "abgang"`. Eine Rampe muss dafür mindestens 15 m je Stockwerk haben.
+`note: "abgang"` (66 an 21 Bahnhöfen, freigegeben am 26. Dezember 2026). Eine Rampe muss dafür mindestens 15 m je Stockwerk haben.
 Eine Treppe in Stücken (Köln: 1 → 0,7 → 0,3 → 0) kostet zusammen so viel wie
 eine ganze, eine Rampe so viel wie eine Treppe (`StationWalks::seconds`).
 
