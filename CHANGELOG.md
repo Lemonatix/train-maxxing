@@ -20,7 +20,8 @@
   Heidelberg führten viele Wege nur über die Aufzüge; „Ohne Treppen“ gibt es
   jetzt auch in Fulda, Ingolstadt, Klagenfurt, Villach, Brig, Thun und weiteren.
 - **Schweizer Preise**: Die Anfrage an die Preisauskunft ist berichtigt („OJP
-  Fare: HTTP 400“).
+  Fare: HTTP 400“). Bei Fahrten ganz in der Schweiz steht der Preis der SBB jetzt
+  in Franken beim Tarif der DB, statt als zweiter Bereich mit anderem Betrag.
 
 ## 2.0.1 (Dezember 2026)
 
