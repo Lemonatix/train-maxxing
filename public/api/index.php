@@ -20,6 +20,7 @@
  *   ?action=fxrate                          EZB-Tageskurse (für CHF neben EUR)
  *   ?action=platforms&lat=..&lon=..         Bahnsteiglage aus OSM für den Umstiegsplan
  *   ?action=trainline&from=..&to=..&num=..&dep=..  Streckenverlauf eines DB-Abschnitts über die ÖBB
+ *   ?action=umstiegstage&z=ICE|618|8000013  Verspätung am Umstieg an den letzten 14 Tagen
  *   ?action=trainsearch&q=RJ+80             Züge nach Namen oder Nummer finden (heute)
  *   ?action=works                           Bauarbeiten im Netz, mit Abschnitt und Zeitraum
  *   ?action=disruptions[&city=…]             Störungen im Stadtverkehr (ohne city: München)
@@ -374,6 +375,9 @@ try {
             break;
         case 'livetrains':
             handleLiveTrains($http, $config, $cache);
+            break;
+        case 'umstiegstage':
+            handleTransferDays($http, $config, $cache);
             break;
         case 'punctuality':
             handlePunctuality($http, $config, $cache);
