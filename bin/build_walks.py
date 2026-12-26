@@ -154,7 +154,9 @@ for w in ways:
     # nur level=-1 (dazu incline), nicht level=-1;0. Beide Enden landeten so
     # in der Unterführung, kein Bahnsteig hing am Netz. Liegt das andere Ende
     # an einem Weg einer anderen Ebene, verbindet die Treppe beide.
-    if k in ('steps', 'escalator') and len(lv) == 1:
+    # Ebenso eine Rampe: ein Fußweg mit Gefälle und nur level=-1. Ohne sie fehlte
+    # in Baden der südliche Abgang von Gleis 4/5, der Weg lief außen herum.
+    if (k in ('steps', 'escalator') or (k == 'walk' and t.get('incline') in ('up', 'down'))) and len(lv) == 1:
         andere = (node_lv.get(ns[0], set()) | node_lv.get(ns[-1], set())) - set(lv)
         if len(andere) == 1:
             lv = sorted(set(lv) | andere)
