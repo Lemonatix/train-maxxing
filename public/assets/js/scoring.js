@@ -577,6 +577,11 @@ export function money(v, cur) {
   return `${from === wanted ? '' : '≈ '}${zahl(conv)} ${SIGN[wanted]}`;
 }
 
+/** Betrag in der Währung des Anbieters, nicht umgerechnet: "25,80 CHF". */
+export function originalMoney(v, cur) {
+  return `${zahl(Number(v))} ${SIGN[cur || 'EUR'] || cur}`;
+}
+
 /** Originalbetrag als Tooltip, wenn umgerechnet wurde - sonst null. */
 export function priceTitle(price) {
   if (!price || typeof price.amount !== 'number' || price.covered) return null;
