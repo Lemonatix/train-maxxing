@@ -15,6 +15,7 @@ import { naechste, nurTaktGekappt, taktAuffang } from './transfers.js';
 import { journeyBar, kmLabel, modeOf } from './walk.js';
 import { appendDayShift, readyLine } from './stops.js';
 import { renderLegs } from './legs.js';
+import { bekannteUmstiegstage, ladeUmstiegstage, wartetAufTage } from '../umstiegstage.js';
 
 export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   const j = entry.journey;
@@ -135,6 +136,7 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   card.append(head);
 
   // --- Badges ---
+  bekannteUmstiegstage(j);
   const badges = el('div', 'badges');
   // Gibt das Abzeichen zurück, damit der Aufrufer noch einen Titel
   // dranhängen kann. Die meisten brauchen ihn nicht.
@@ -297,8 +299,10 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
 
   // KLAPPT DIE REISE? Eine Zahl für alle Anschlüsse und Ausfälle zusammen
   // (reliabilityOf in prefetch.js). Ein Tipp klappt auf, woraus sie besteht.
-  const sicher = reliabilityOf(j, taktAuffang);
-  if (sicher && !j.legs.some((l) => l.cancelled)) {
+  let klappt = null;
+  const klapptZeigen = () => {
+    const sicher = reliabilityOf(j, taktAuffang);
+    if (!sicher || j.legs.some((l) => l.cancelled)) return;
     const pz = Math.max(0, Math.min(99, Math.floor(sicher.p * 100)));
     const b = el('button', 'badge badge--fact badge--reliab');
     b.type = 'button';
@@ -317,8 +321,11 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
       badges.after(p);
       b.setAttribute('aria-expanded', 'true');
     });
-    badges.append(b);
-  }
+    if (klappt) klappt.replaceWith(b); else badges.append(b);
+    klappt = b;
+    card.querySelector('.reliab__detail')?.remove();
+  };
+  klapptZeigen();
 
   // PÜNKTLICHKEIT AUF DIE KARTE. Die Statistik sammelt sich mit jeder
   // Nutzung und stand bisher nur im aufgeklappten Detailbereich — also genau
@@ -484,7 +491,10 @@ export function renderCard(entry, index, marks, state, onSelect, liveCtl) {
   const bauen = () => {
     if (gebaut) return;
     gebaut = true;
+    const kommt = wartetAufTage(j);
     details.append(renderLegs(j, entry, state, liveCtl));
+    // Oben und unten dieselbe Zahl: "x % klappt" zieht mit den Tagen nach.
+    if (kommt) ladeUmstiegstage(j).then(() => klapptZeigen());
   };
   details.open = Boolean(j._detailsOpen);
   if (details.open) bauen();
