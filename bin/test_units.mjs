@@ -1292,6 +1292,17 @@ console.log('\nSchweizer Teil einer Verbindung');
       fromName: 'St. Margrethen SG', toName: 'Zürich HB', whole: false });
   const ic = { mode: 'train', from: { id: '8503000', name: 'Zürich HB' }, to: { id: '8507000', name: 'Bern' }, departure: '2026-12-07T09:02:00+01:00', stops: [] };
   pruefe('ganz in der Schweiz: ganze Fahrt', swissPart({ legs: [ic] })?.whole, true);
+  const { sbbBeiTarifen, mitSbb } = await import('../public/assets/js/render.js');
+  const fragen = { loadOffers() {}, loadSwissFare() {} };
+  pruefe('SBB-Preis bei den Tarifen: nur ganz in der Schweiz und mit Tarifen der DB',
+    [[ic], [ec]].map((legs) => Boolean(sbbBeiTarifen({ dbRecon: 'x', legs }, fragen))).concat(Boolean(sbbBeiTarifen({ legs: [ic] }, fragen))), [true, false, false]);
+  const db = [{ class: 2, name: 'Z-Pass', amount: 27.4, currency: 'EUR' }, { class: 1, name: 'Z-Pass', amount: 46.6, currency: 'EUR' }];
+  const s = (klasse, name, amount, card = null) => ({ class: klasse, name, amount, currency: 'CHF', card });
+  pruefe('dasselbe Billett steht einmal da, Halbtax und Sparbillett extra',
+    mitSbb(db, [s(2, 'Z-Pass', 25.8), s(1, 'Z-Pass', 44), s(2, 'Z-Pass', 13, 'HTA'), s(2, 'Sparbillett', 19)])
+      .map((f) => [f.class, f.name, f.amount, f.sbb?.amount ?? null, Boolean(f.nurSbb)]),
+    [[2, 'Z-Pass', 27.4, 25.8, false], [1, 'Z-Pass', 46.6, 44, false], [2, 'Z-Pass', 13, 13, true], [2, 'Sparbillett', 19, 19, true]]);
+  pruefe('ohne Preis der SBB bleiben die Tarife der DB unverändert', mitSbb(db, []), db);
   pruefe('ohne Schweiz: nichts', swissPart({ legs: [{ ...ec, to: { id: '8000105' }, stops: [] }] }), null);
 }
 
