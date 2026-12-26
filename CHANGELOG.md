@@ -15,6 +15,10 @@
   Fahrplan (ÖBB) und Preise (DB) werden jetzt gleichzeitig gefragt.
 - **Weniger Daten**: Suchergebnisse, CSS und JavaScript kommen gepackt an –
   beim ersten Laden rund 0,5 statt 1,5 MB.
+- **Aus dem Fenster**: Der Rheinfall fehlte, wie alle Wasserfälle. Neu sind auch
+  Denkmäler, Inseln, Industriedenkmäler, Felsen, Stadttore und evangelische
+  Kirchen, etwa das Völkerschlachtdenkmal, die Mainau und das Grossmünster.
+  Überlange Namen sind gekürzt.
 - **Umstieg**: Der Kasten ist neutral, Farbe hat nur noch der Balken.
 - **„Was, wenn der Zug später kommt?“** nennt bis zu drei nächste Verbindungen
   mit allen Zügen und Zielen, jede übernehmbar. Gesucht wird ab der verspäteten
