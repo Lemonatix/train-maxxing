@@ -96,6 +96,7 @@ register_shutdown_function(static function (): void {
     }
     if (!headers_sent()) {
         header('Content-Type: application/json; charset=utf-8');
+        header_remove('Content-Encoding'); // war die Antwort schon gepackt: diese hier ist es nicht
         http_response_code(500);
     }
     echo json_encode(
