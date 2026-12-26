@@ -653,6 +653,29 @@ function withTransferStopDays(Http $http, Cache $cache, array $config, array $jo
 }
 
 /**
+ * Dieselben Tage für einzelne Umstiege, wenn jemand die Verbindung öffnet:
+ * ?z=ICE|618|8000013;RE|4711|8000105 (Gattung, Nummer, EVA des Umstiegs).
+ *
+ * Antwort: {stops: {"ICE 618": {"8000013": [{d, v}, ...]}}}
+ */
+function handleTransferDays(Http $http, array $config, Cache $cache): void
+{
+    $wuensche = [];
+    foreach (array_slice(explode(';', (string) ($_GET['z'] ?? '')), 0, 8) as $teil) {
+        [$cat, $num, $eva] = array_pad(array_map('trim', explode('|', $teil)), 3, '');
+        if (!preg_match('/^[\p{L}\d ]{1,12}$/u', $cat) || !preg_match('/^[0-9A-Za-z]{1,8}$/', $num) || !preg_match('/^80\d{5}$/', $eva)) {
+            fail('Parameter "z": Gattung|Nummer|EVA, mehrere mit ";" getrennt.', 400);
+        }
+        $wuensche[] = [$cat, $num, $eva];
+    }
+    if (($config['providers']['delayarchive']['enabled'] ?? true) !== true) {
+        ok(['stops' => new stdClass()]);
+    }
+    $tage = (new DbDelayArchive($http, $cache, $config['providers']['delayarchive'] ?? []))->stopDays($wuensche, 14);
+    ok(['stops' => $tage ?: new stdClass()]);
+}
+
+/**
  * Pünktlichkeit für Abschnitte, die erst nach Schritt 5 dazukommen: die
  * MVG-Zubringer und Stadtfahrten in München. Ohne das trug dieselbe U6 von
  * der DB eine Schätzung und von der MVG keine. Vorhandenes bleibt.
@@ -1069,7 +1092,12 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     // es beim Fahrplan.
     $realtime = isNearNow($date, $time);
 
-    $cacheKey = 'jny:' . implode('|', [
+    // Die Verspätungen am Umstiegsbahnhof holt die Seite seit v178 erst beim
+    // Öffnen einer Verbindung (action=umstiegstage). Ohne den Parameter - die
+    // App 2.0 - kommen sie wie bisher mit.
+    $ohneTage = ($_GET['umstieg'] ?? '') === 'spaeter';
+
+    $cacheKey = 'jny:' . ($ohneTage ? 'o:' : '') . implode('|', [
         $realtime ? 'rt' : 'plan',
         $from, $to, $date, $time, $arrival ? 'a' : 'd',
         $travelClass, $results, implode('+', $discounts), implode('+', $viaIds),
@@ -1397,7 +1425,9 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
                 $journeys[$i]['history'] = $h;
             }
         }
-        $journeys = withTransferStopDays($http, $cache, $config, $journeys);
+        if (!$ohneTage) {
+            $journeys = withTransferStopDays($http, $cache, $config, $journeys);
+        }
     }
 
     // Die Züge dieser Suche zwei Wochen lang täglich messen - das DB-Archiv
