@@ -1,6 +1,12 @@
 {
-  "version": "2.0",
-  "build": 18,
-  "released": "2026-12-23",
-  "download": "https://mika-riesterer.de/downloads/#train-maxxing"
+  "version": "2.0.1",
+  "build": 19,
+  "released": "2026-12-26",
+  "download": "https://mika-riesterer.de/downloads/#train-maxxing",
+  "web": {
+    "version": "2.0.1",
+    "url": "https://mika-riesterer.de/downloads/files/train-maxxing-web-2.0.1.zip",
+    "checksum": "5b93ed1c9ae52fdc761294bf5ad29e36fe3ec836029405f67065164363079b53",
+    "minBuild": 17
+  }
 }
