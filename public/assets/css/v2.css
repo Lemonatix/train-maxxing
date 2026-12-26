@@ -508,7 +508,9 @@ button:active, .btn:active, .live-btn:active { transform: scale(0.97); }
 .map-bar__note { flex: 1 1 100%; font-size: 0.74rem; color: var(--text-muted); }
 @media (max-width: 640px) {
   /* Die Karte füllt, was zwischen Leiste und Reiterleiste bleibt */
-  #view-map #map .map__viewport { height: calc(100dvh - 21rem); min-height: 320px; }
+  /* svh, nicht dvh: sonst wächst und schrumpft die Karte beim Scrollen mit
+     der Adressleiste des Browsers. */
+  #view-map #map .map__viewport { height: calc(100svh - 21rem); min-height: 320px; }
 }
 /* Zugsuche in einer Zeile: Feld wächst, Datum und Knopf daneben */
 .train-search { flex-wrap: nowrap; }
