@@ -12,7 +12,7 @@
 export { renderTripPair, renderJourneyCard, renderResults } from './render/results.js';
 export { exitSideBadge, platformLabel, gleisNr, gleisWort, isBus, platformText, isUBahn, stationsLine } from './render/platform.js';
 export { wxSymbol, weatherPoints, legWeatherPoints } from './render/weather.js';
-export { swissPart, britishPart, britishFareBody } from './render/fares.js';
+export { swissPart, sbbBeiTarifen, mitSbb, faresBody, britishPart, britishFareBody } from './render/fares.js';
 export { taktAuffang } from './render/transfers.js';
 export { sectorRange, travelDirection } from './render/sequence.js';
 export { modeOf, journeyBar, kmLabel, WALK_PACES, setWalkPace, walkMeters, walkMinutes } from './render/walk.js';
