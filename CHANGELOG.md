@@ -16,6 +16,9 @@
 - **Laufwege**: Baden (CH) nimmt die Rampe am südlichen Ende von Gleis 4/5 und
   läuft nicht mehr außen herum. Eine Treppe mit Absätzen zählt als eine Treppe,
   das ändert Wege in Köln, Berlin, Darmstadt und weiteren. Rampen heißen „Rampe“.
+- **Fehlende Treppen, Rampen und Aufzüge** an 21 Bahnhöfen ergänzt. In Wörgl und
+  Heidelberg führten viele Wege nur über die Aufzüge; „Ohne Treppen“ gibt es
+  jetzt auch in Fulda, Ingolstadt, Klagenfurt, Villach, Brig, Thun und weiteren.
 - **Schweizer Preise**: Die Anfrage an die Preisauskunft ist berichtigt („OJP
   Fare: HTTP 400“).
 
