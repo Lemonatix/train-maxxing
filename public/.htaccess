@@ -31,3 +31,20 @@
     AddType application/manifest+json .webmanifest
     AddType application/vnd.android.package-archive .apk
 </IfModule>
+
+# CSS und JavaScript gepackt ausliefern: beim ersten Laden rund 0,5 statt
+# 1,5 MB. HTML packt der Webspace schon selbst, die Antworten der API packt PHP
+# (ok() in api/lib/Handlers/Helpers.php).
+#
+# DAZU GEHÖRT DIE ZEILE MIT If-None-Match: Apache hängt der Kennung einer
+# gepackten Datei "-gzip" an und erkennt sie bei der nächsten Nachfrage nicht
+# wieder. Dann käme statt "304, nichts Neues" jedes Mal die ganze Datei - und
+# das wäre schlechter als vorher.
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        <IfModule mod_headers.c>
+            RequestHeader edit* If-None-Match '-gzip"' '"'
+            AddOutputFilterByType DEFLATE text/css text/javascript application/javascript application/x-javascript application/json application/manifest+json image/svg+xml
+        </IfModule>
+    </IfModule>
+</IfModule>
