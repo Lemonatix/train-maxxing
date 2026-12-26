@@ -22,6 +22,7 @@
 - **Schweizer Preise**: Die Anfrage an die Preisauskunft ist berichtigt („OJP
   Fare: HTTP 400“). Bei Fahrten ganz in der Schweiz steht der Preis der SBB jetzt
   in Franken beim Tarif der DB, statt als zweiter Bereich mit anderem Betrag.
+- Die Preise klappen beim Antippen der Zeile auf, ohne Haken davor.
 
 ## 2.0.1 (Dezember 2026)
 
