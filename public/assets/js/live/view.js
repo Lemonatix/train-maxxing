@@ -248,9 +248,12 @@ export const viewMethods = {
     gpsBtn.addEventListener('click', () => this.toggleGps());
     ctl.append(gpsBtn);
 
-    // Nur anbieten, wo es auch geht - über HTTP oder in Safari ohne
-    // Startbildschirm-App gibt es keine Benachrichtigungen.
-    if (LiveTracker.canNotify()) {
+    // Nur anbieten, wo es auch geht - über HTTP gibt es keine
+    // Benachrichtigungen. AUF DEM IPHONE STEHT DER KNOPF IMMER DA: In Safari
+    // selbst geht es nicht, nur als App vom Home-Bildschirm. Ein Knopf, der
+    // wortlos fehlt, sah nach dem Umzug auf die neue Adresse wie ein Fehler
+    // aus; so sagt er beim Antippen, was zu tun ist (toggleNotify).
+    if (LiveTracker.canNotify() || IS_IOS) {
       const bell = el('button', 'live__gps live__notify', this.notify ? 'Hinweise an' : 'Benachrichtigen');
       bell.type = 'button';
       if (this.notify) bell.classList.add('is-on');
@@ -328,6 +331,12 @@ export const viewMethods = {
         text = 'Hinweise, solange diese Seite offen ist.';
       }
       head.append(el('p', 'live__notify-note', text));
+    }
+    if (this.iosHinweis && !LiveTracker.canNotify()) {
+      head.append(el('p', 'live__notify-note', IS_STANDALONE ? 'Benachrichtigungen brauchen iOS 16.4 oder neuer.'
+        : 'Auf dem iPhone gehen Benachrichtigungen nur als App: In Safari auf Teilen, dann „Zum Home-Bildschirm“. '
+          + 'Öffne train-maxxing von dort und tippe hier noch einmal auf „Benachrichtigen“. '
+          + 'Deine Reisen nimmst du mit dem Sync-Code aus den Einstellungen mit.'));
     }
     return head;
   },
