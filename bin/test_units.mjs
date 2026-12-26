@@ -1128,6 +1128,23 @@ console.log('\nUmstieg - Risiko nach der Pünktlichkeit des Zubringers');
     [mc(mitHalt({ 8000013: haltSchlecht })).days, mc(mitHalt({})).days],
     [{ n: 4, ok: 1, atStop: true }, { n: 4, ok: 4, atStop: false }]);
 
+  // Die Tage kommen erst beim Öffnen: gefragt wird je Zubringer mit Statistik, einmal.
+  const { fehlendeUmstiegstage, ladeUmstiegstage } = await import('../public/assets/js/umstiegstage.js');
+  const { api } = await import('../public/assets/js/api.js');
+  pruefe('Umstiegstage: fehlen für deutsche Umstiege mit Statistik, sonst nicht',
+    [mitHalt(undefined), mitHalt({ 8000013: haltSchlecht }), { ...mitHalt(undefined), history: {} }]
+      .map((j) => fehlendeUmstiegstage(j).map((w) => `${w.zug} ${w.eva}`)),
+    [['EC 98 8000013'], [], []]);
+  let anfragen = 0;
+  const echt = api.umstiegstage;
+  api.umstiegstage = async () => { anfragen++; if (anfragen === 1) throw new Error('weg'); return { stops: { 'EC 98': { 8000013: haltSchlecht } } }; };
+  const a = mitHalt(undefined);
+  const b = mitHalt(undefined);
+  const dazu = [await ladeUmstiegstage(a), await ladeUmstiegstage(a), await ladeUmstiegstage(b)];
+  api.umstiegstage = echt;
+  pruefe('Umstiegstage: nach einem Fehler noch einmal, danach aus dem Speicher',
+    [dazu, anfragen, mc(b).days], [[false, true, true], 2, { n: 4, ok: 1, atStop: true }]);
+
   // Weg laut Wegenetz des Bahnhofs (DELFI) statt pauschal zwei Minuten.
   const { setTransferPace } = await import('../public/assets/js/prefetch.js');
   const weit = ir(8, { transferWalkSec: 375 }); // 5 min, wenn man eilt
