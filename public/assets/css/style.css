@@ -88,6 +88,7 @@
   /* Karten-Elemente, damit sie sich zwischen den Themes anpassen ohne
      Extra-Selektoren pro Regel schreiben zu müssen. */
   --map-line: #334155;
+  --map-netz: rgba(51, 65, 85, 0.46);
   --map-line-opacity: 0.55;
   --map-stop-fill: #ffffff;
   --map-stop-ring: #ffffff;
@@ -147,6 +148,7 @@
   --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35);
 
   --map-line: #94a3b8;
+  --map-netz: rgba(203, 213, 225, 0.42);
   --map-line-opacity: 0.45;
   --map-stop-fill: #030508;
   --map-stop-ring: #030508;
@@ -1360,6 +1362,19 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   height: 100%;
   pointer-events: none;        /* nur die Routen fangen Klicks */
 }
+
+/* Hauptstrecken, die man nicht fährt: gerade so viel, dass sie sich vom
+   Untergrund abheben. Farbe und Breite gehören der eigenen Route. */
+.map__netz {
+  fill: none;
+  stroke: var(--map-netz);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+/* Liegen andere Verbindungen auf der Karte, sind auch die grau: dann tritt
+   das Netz zurück, sonst verwechselt man beides. */
+.map__netz.is-leise { stroke-width: 0.9; stroke-opacity: 0.45; }
 
 .map__route { pointer-events: auto; }
 
