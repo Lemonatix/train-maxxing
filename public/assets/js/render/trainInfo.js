@@ -36,6 +36,20 @@ import { accessInto, accessNotes, historyOf, punctualityInto, trainFacts } from 
 export const offeneInfo = new Map(); // halteKey -> Reiter
 export const laeufe = new Map();     // halteKey -> {at, promise}
 export const LAUF_TTL_MS = 60_000;
+/** halteKey -> wie weit die Reiterleiste nach rechts geschoben ist. */
+const leistenLage = new Map();
+
+/**
+ * Den aktiven Reiter ganz ins Bild holen, nur waagrecht. scrollIntoView
+ * würde auch die Seite verschieben.
+ */
+function reiterZeigen(leiste, t) {
+  if (!t) return;
+  const l = leiste.getBoundingClientRect();
+  const r = t.getBoundingClientRect();
+  if (r.left < l.left) leiste.scrollLeft -= l.left - r.left + 8;
+  else if (r.right > l.right) leiste.scrollLeft += r.right - l.right + 8;
+}
 
 export function loadRunCached(leg, actions) {
   const key = halteKey(leg);
@@ -82,6 +96,28 @@ export function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   button.type = 'button';
   button.setAttribute('aria-expanded', 'false');
 
+  // DIE LEISTE BLEIBT STEHEN, getauscht wird nur der Inhalt. Vorher baute
+  // jeder Tipp sie neu; auf dem Handy sprang sie dabei ganz nach links und
+  // der gerade gewählte Reiter (Wetter, Karte) war aus dem Bild.
+  const leiste = el('div', 'fahrt__tabs');
+  leiste.setAttribute('role', 'tablist');
+  const knoepfe = new Map();
+  for (const [id, label] of reiter) {
+    const t = el('button', 'fahrt__tab', label);
+    t.type = 'button';
+    t.setAttribute('role', 'tab');
+    t.addEventListener('click', (e) => {
+      e.stopPropagation();
+      offeneInfo.set(key, id);
+      zeichne();
+    });
+    knoepfe.set(id, t);
+    leiste.append(t);
+  }
+  leiste.addEventListener('scroll', () => {
+    if (leiste.isConnected) leistenLage.set(key, leiste.scrollLeft);
+  }, { passive: true });
+
   const zeichne = () => {
     const offen = offeneInfo.get(key);
     button.textContent = offen ? 'Infos ▴' : 'Infos ▾';
@@ -92,23 +128,26 @@ export function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
       return;
     }
     const aktiv = reiter.some(([id]) => id === offen) ? offen : reiter[0][0];
-    const leiste = el('div', 'fahrt__tabs');
-    leiste.setAttribute('role', 'tablist');
-    for (const [id, label] of reiter) {
-      const t = el('button', 'fahrt__tab' + (id === aktiv ? ' is-active' : ''), label);
-      t.type = 'button';
-      t.setAttribute('role', 'tab');
+    for (const [id, t] of knoepfe) {
+      t.classList.toggle('is-active', id === aktiv);
       t.setAttribute('aria-selected', String(id === aktiv));
-      t.addEventListener('click', (e) => {
-        e.stopPropagation();
-        offeneInfo.set(key, id);
-        zeichne();
-      });
-      leiste.append(t);
     }
     const body = el('div', 'fahrt__body');
     body.setAttribute('role', 'tabpanel');
-    panel.replaceChildren(leiste, body);
+    if (leiste.parentNode === panel) {
+      // Nicht herausnehmen und wieder einsetzen: auch das setzt sie zurück.
+      panel.lastChild.replaceWith(body);
+      reiterZeigen(leiste, knoepfe.get(aktiv));
+    } else {
+      panel.replaceChildren(leiste, body);
+      // Die ganze Karte wurde neu gezeichnet: Lage von vorher. Erst im
+      // Dokument, vorher hat die Leiste keine Breite.
+      queueMicrotask(() => {
+        if (!leiste.isConnected) return;
+        leiste.scrollLeft = leistenLage.get(key) || 0;
+        reiterZeigen(leiste, knoepfe.get(aktiv));
+      });
+    }
     if (aktiv === 'reihung') sequenceInto(body, leg, actions);
     else if (aktiv === 'puenktlich') punctualityInto(body, journey, leg, actions);
     else if (aktiv === 'wetter') weatherInto(body, leg, actions);
@@ -127,7 +166,10 @@ export function renderTrainInfo(journey, leg, comfortEntry, state, actions) {
   button.addEventListener('click', (e) => {
     // Die Karte reagiert sonst auf den Klick und wählt die Verbindung neu.
     e.stopPropagation();
-    if (offeneInfo.has(key)) offeneInfo.delete(key);
+    if (offeneInfo.has(key)) {
+      offeneInfo.delete(key);
+      leistenLage.delete(key);
+    }
     else offeneInfo.set(key, reiter[0][0]);
     zeichne();
   });
