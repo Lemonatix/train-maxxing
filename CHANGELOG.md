@@ -1,6 +1,14 @@
 # Änderungen
 
-## Nächste Version
+## 2.0.1 (Dezember 2026)
+
+Das erste Update, das sich die App ab 2.0 selbst holt: Beim Start lädt sie die
+neue Oberfläche im Hintergrund und zeigt sie nach dem nächsten Wechsel in den
+Hintergrund. Eine neue APK braucht es nicht, es gibt sie trotzdem.
+
+Vom Server und damit schon in 2.0: die gleichzeitige Abfrage von Fahrplan und
+Preisen, die gepackten Suchergebnisse, die Wagenreihung ab Basel SBB und Zürich
+HB und die neuen Orte aus dem Fenster. Der Rest kommt mit dem Update.
 
 - **Baustellen auf der Live-Karte**: eigener Umschalter „Züge | Baustellen“ mit
   Karte, vollständiger Liste je Land und Suche. Der Kasten unter den
