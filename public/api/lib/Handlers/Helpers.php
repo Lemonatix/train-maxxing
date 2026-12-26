@@ -144,7 +144,7 @@ function ok(array $data): void
         $zip = gzencode($json, 5);
         if ($zip !== false) {
             header('Content-Encoding: gzip');
-            header('Vary: Accept-Encoding');
+            header('Vary: Accept-Encoding', false); // dazu, nicht statt "Vary: Origin" (index.php)
             $json = $zip;
         }
     }
