@@ -610,6 +610,17 @@ Netz). Zwei Dinge, die die Abnahme dabei gefunden hat: die Suche darf nicht
 durch einen fremden Bahnsteig hindurch (sonst wurden aus 300 m Gang 30 m), und
 kleine Haken an den Bahnsteigköpfen werden geglättet.
 
+**Fehlende Abgänge (26. Dezember 2026).** Trägt eine Treppe oder Rampe in OSM
+nur eine Ebene (`level=-1` mit `incline`), lagen beide Enden im Netz unten und
+der Abgang war vom Bahnsteig getrennt. In Baden (CH) lief der Weg deshalb außen
+herum, in Wörgl und Heidelberg an vielen Gleisen nur über die Aufzüge.
+`bin/build_walks.py` liest Rampen jetzt wie Treppen. `bin/check_walk_exits.py`
+vergleicht jeden Abgang am Bahnsteig mit OSM (rund 2 360 an 110 Bahnhöfen) und
+trägt mit `--ergaenzen` ein, was eindeutig ist, als Entwurf mit
+`note: "abgang"`. Eine Rampe muss dafür mindestens 15 m je Stockwerk haben.
+Eine Treppe in Stücken (Köln: 1 → 0,7 → 0,3 → 0) kostet zusammen so viel wie
+eine ganze, eine Rampe so viel wie eine Treppe (`StationWalks::seconds`).
+
 **U-Bahn und S-Bahn tief (München Hbf, Entwurf vom 14. November 2026).**
 `bin/add_walk_platforms.py` hängt weitere Bahnsteige an ein abgenommenes Netz,
 ohne es neu zu rechnen: S-Bahn Gleis 1/2 (Ebene −2, eigene Nummer 8098263 über
@@ -1884,6 +1895,7 @@ alles ohne zusätzlichen Schlüssel.
 | Aktion | Quelle | wofür |
 |---|---|---|
 | `strecke` | Open-Meteo (Copernicus), OpenStreetMap über Overpass | Höhenprofil und Tunnel |
+| `gleisweg` | OpenStreetMap über Overpass, 30 Tage zwischengespeichert | grobe Linien auf die Gleise legen (`TrackLine.php`, `feinlinie.js`): nur, wo die Auskunft weniger als 0,4 Punkte je km nennt |
 | `sehenswert` | Wikidata, in Feldern von einem Grad, 60 Tage zwischengespeichert | was am Fenster vorbeizieht |
 | `begegnungen` | ÖBB HAFAS (JourneyGeoPos) | Gegenzüge |
 | `reichweite` | ÖBB HAFAS (LocGeoReach) | „Wie weit komme ich?“ |
@@ -3596,7 +3608,7 @@ public/
     ├── push_worker.php           Minutentakt für Push (Cronjob, nur Kommandozeile)
     ├── data/mvg_rail.json        U-Bahn/Tram-Fahrplan (bin/build_mvg_rail.php)
     ├── data/platforms/           Bahnsteige der großen Bahnhöfe für den Umstiegsplan (bin/build_platforms.php)
-    ├── data/walks/               Wegenetze für Laufwege im Bahnhof (bin/build_walks.py, von Hand abgenommen)
+    ├── data/walks/               Wegenetze für Laufwege im Bahnhof (bin/build_walks.py, bin/check_walk_exits.py, von Hand abgenommen)
     └── lib/
         ├── Http.php              cURL-Wrapper inkl. Browser-TLS-Profil
         ├── Cache.php             Dateicache, degradiert still
@@ -3614,6 +3626,7 @@ public/
         ├── TripSync.php          Verschlüsselte Reisen-Blöcke für den Abgleich
         ├── MvgRail.php           U-Bahn/Tram-Positionen München aus dem Fahrplan
         ├── StationWalks.php      Laufwege im Bahnhof aus abgenommenen Wegenetzen
+        ├── TrackLine.php         grobe Streckenlinien auf die Gleise aus OpenStreetMap legen
         ├── Mvt.php               Vektorkacheln lesen (Streckenverlauf der Baustellen)
         └── Providers/
             ├── OebbHafas.php     Fahrplan, Zuggattungen, Ländercodes, Geometrie, Tafel
