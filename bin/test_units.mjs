@@ -1896,6 +1896,27 @@ console.log('\nBegleiter - Rechnen entlang der Strecke');
     ['8000096', '8500010', '5400014'].map((id) => st.gegenzugSeite({ id })), ['links', 'rechts', null]);
 }
 
+console.log('\nGrobe Streckenlinien');
+{
+  const { istGrob, feineLinien } = await import('../public/assets/js/feinlinie.js');
+  const { api } = await import('../public/assets/js/api.js');
+  const gerade = (n, km) => Array.from({ length: n }, (_, i) => [48 + (i * km) / 111.2 / (n - 1), 9]);
+  pruefe('18 Punkte auf 102 km sind grob, einer je Kilometer nicht, kurze Stücke auch nicht',
+    [istGrob(gerade(18, 102)), istGrob(gerade(100, 100)), istGrob(gerade(2, 4)), istGrob(null)], [true, false, false, false]);
+  let fragen = 0;
+  const echt = api.gleisweg;
+  api.gleisweg = async () => { fragen++; return { line: gerade(300, 102), found: 17, open: 0 }; };
+  const grob = () => ({ mode: 'train', geometry: gerade(18, 102) });
+  const [a, b, fein] = [grob(), grob(), { mode: 'train', geometry: gerade(100, 100) }];
+  const neu = [await feineLinien([a, b, fein]), await feineLinien([a])];
+  api.gleisweg = async () => ({ line: gerade(18, 50), found: 0, open: 17 });
+  const c = { mode: 'train', geometry: gerade(18, 50) };
+  const ohne = await feineLinien([c]);
+  api.gleisweg = echt;
+  pruefe('nur die groben, dieselbe Strecke einmal gefragt; ohne Antwort bleibt sie',
+    [neu, fragen, a.geometry.length, b.geometry.length, fein.geometry.length, ohne, c.geometry.length], [[true, false], 1, 300, 300, 100, false, 18]);
+}
+
 console.log('\nBegleiter - der nächste Schritt');
 {
   const { naechsterSchritt } = await import('../public/assets/js/extras/assistent.js');
