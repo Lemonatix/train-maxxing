@@ -161,9 +161,10 @@ export function legMapInto(body, journey, leg, actions) {
     karte.setData([eintrag], 0, null);
     karte.fit();
     karte.render();
-    if (actions?.loadLines && !(leg.geometry?.length > 1)) {
-      await actions.loadLines({ legs: [leg] }).catch(() => {});
-      if (box.isConnected && leg.geometry?.length > 1) karte.render();
+    // Fragt nur, wenn der Verlauf fehlt oder grob ist (search.js).
+    if (actions?.loadLines) {
+      const neu = await actions.loadLines({ legs: [leg] }).catch(() => false);
+      if (neu && box.isConnected) karte.render();
     }
   });
 }
