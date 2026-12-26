@@ -1188,7 +1188,28 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
 
     // --- 1. Fahrplan von der ÖBB -------------------------------------
     $oebb = new OebbHafas($http, $config['providers']['oebb']);
+    $dbEnabled = ($config['providers']['db']['enabled'] ?? false) === true && !$mvgOnly;
+    $db        = $dbEnabled ? new DbVendo($http, $config['providers']['db']) : null;
     $hScroll = $scroll === '' || $mvgScroll !== null ? null : $scroll;
+
+    // BEIDE GLEICHZEITIG: Fahrplan (ÖBB) und Preise (DB) fragen nach
+    // demselben Zeitpunkt, keine wartet auf die andere. Das spart die
+    // Antwortzeit der schnelleren, meist die der DB: 0,6 bis 2 Sekunden.
+    // Unten finden beide ihre Antwort schon vor (Http::record). Beim Blättern
+    // geht es nur nacheinander: da sagt erst der Fahrplan, wann.
+    if ($db !== null && $scroll === '') {
+        Http::prefetch(Http::record(static function () use (
+            $oebb, $db, $hFrom, $hTo, $hDate, $hTime, $arrival, $results, $travelClass,
+            $viaIds, $products, $minChange, $realtime, $discounts
+        ): void {
+            $oebb->journeys(
+                $hFrom, $hTo, $hDate, $hTime, $arrival, $results, $travelClass, $viaIds,
+                Products::bitmask($products), $minChange, null, $realtime
+            );
+            $db->journeys($hFrom, $hTo, $hDate, $hTime, $arrival, $travelClass, $discounts, true, $products, $minChange);
+        }));
+    }
+
     if ($mvgOnly) {
         // Reiner MVG-Halt oder MVG-Blätterkontext: HAFAS kann damit nichts.
         $sched = ['ok' => true, 'error' => null, 'data' => [], 'scrollF' => null, 'scrollB' => null];
@@ -1243,8 +1264,6 @@ function handleJourneys(Http $http, array $config, Cache $cache): void
     }
 
     $priceSource = 'estimate';
-    $dbEnabled   = ($config['providers']['db']['enabled'] ?? false) === true && !$mvgOnly;
-    $db          = $dbEnabled ? new DbVendo($http, $config['providers']['db']) : null;
 
     // --- 2. Preise von der DB, notfalls auch den Fahrplan --------------
     //
