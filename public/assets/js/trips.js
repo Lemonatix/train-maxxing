@@ -336,6 +336,15 @@ export const trips = {
     if (neu) write(list);
   },
 
+  /** Die Umstiegstage nachtragen, die erst nach dem Merken kamen (umstiegstage.js). */
+  noteHistory(key, journey) {
+    const list = read();
+    const t = list.find((x) => x.key === key);
+    if (!t || !Object.values(journey?.history || {}).some((h) => h.stops)) return;
+    t.journey.history = structuredClone(journey.history);
+    write(list);
+  },
+
   noteArrival(key, iso, now = Date.now()) {
     if (!key || !Number.isFinite(Date.parse(iso || ''))) return;
     const list = read();
