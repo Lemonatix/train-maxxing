@@ -4,7 +4,7 @@
  * Teil von render.js, aufgeteilt in v2.0. Der Code ist derselbe wie vorher;
  * was mehrere Teile brauchen, wird importiert.
  */
-import { money } from '../scoring.js';
+import { money, originalMoney } from '../scoring.js';
 import { el } from './util.js';
 
 /**
@@ -39,6 +39,37 @@ export function swissPart(journey) {
 }
 
 /**
+ * Gehören die Preise der SBB mit in "Tarife und Bedingungen"? Nur bei einer
+ * Fahrt ganz in der Schweiz, für die auch die DB Tarife nennt. Die DB
+ * verkauft dort dasselbe Billett in Euro - in zwei Bereichen standen 27,40 €
+ * und "≈ 27,03 €" (Franken zum EZB-Kurs) wie zwei Angebote untereinander.
+ *
+ * @returns {?object} der Schweizer Teil (swissPart) oder null
+ */
+export function sbbBeiTarifen(journey, actions) {
+  if (!journey?.dbRecon || !actions?.loadOffers || !actions?.loadSwissFare) return null;
+  const teil = swissPart(journey);
+  return teil?.whole ? teil : null;
+}
+
+/**
+ * Tarife der DB und der SBB in einer Liste. Dasselbe Billett (Name und
+ * Klasse gleich) steht einmal da und trägt den Preis der SBB als `sbb`; was
+ * nur die SBB hat (Sparbillett, Preis mit Halbtax), kommt als eigene Zeile.
+ */
+export function mitSbb(fares, sbb) {
+  const out = (fares || []).map((f) => ({ ...f }));
+  const db = out.length;
+  for (const s of sbb || []) {
+    const gleich = s.card === 'HTA' ? null
+      : out.slice(0, db).find((f) => !f.sbb && f.class === s.class && f.name === s.name);
+    if (gleich) gleich.sbb = s;
+    else out.push({ ...s, sbb: s, nurSbb: true });
+  }
+  return out;
+}
+
+/**
  * "Preis in der Schweiz": was die Schweizer Preisauskunft (NOVA, über
  * OJP Fare) für den Schweizer Teil verlangt. Erst beim Aufklappen gefragt.
  * Mit GA ist der Teil frei - dann wird gar nicht gefragt.
@@ -46,7 +77,8 @@ export function swissPart(journey) {
 export function renderSwissFare(journey, state, actions) {
   if (!actions?.loadSwissFare) return null;
   const teil = swissPart(journey);
-  if (!teil) return null;
+  // Ganz in der Schweiz stehen die Preise der SBB bei den Tarifen (renderFares).
+  if (!teil || sbbBeiTarifen(journey, actions)) return null;
 
   const box = el('details', 'fares fares--ch');
   const sum = el('summary', 'fares__summary');
@@ -219,7 +251,8 @@ export function renderFares(journey, state, actions) {
   const box = el('details', 'fares');
   const sum = el('summary', 'fares__summary');
   sum.append(el('span', 'fares__title', 'Tarife und Bedingungen'));
-  sum.append(el('span', 'fares__hint', 'Spar-, Flexpreis, Reservierung'));
+  const schweiz = sbbBeiTarifen(journey, actions);
+  sum.append(el('span', 'fares__hint', schweiz ? 'DB und SBB' : 'Spar-, Flexpreis, Reservierung'));
   box.append(sum);
   const body = el('div', 'fares__body', 'Lade Tarife …');
   box.append(body);
@@ -228,11 +261,25 @@ export function renderFares(journey, state, actions) {
   const laden = async () => {
     if (geladen) return;
     geladen = true;
+    // Beide zugleich fragen; die DB ist meist schneller und steht schon da.
+    let sbb = null;
+    const ga = (state.discounts || []).includes('ga');
+    const sbbFrage = !schweiz ? null : ga ? Promise.resolve({ fares: [], ga: true })
+      : Promise.resolve(actions.loadSwissFare(schweiz)).catch((err) => ({ fares: [], error: err.message }));
+    if (sbbFrage) sbb = { laedt: true };
     try {
-      const res = await actions.loadOffers(journey);
-      body.replaceChildren(...faresBody(res, state, journey));
+      const res = await actions.loadOffers(journey).catch((err) => {
+        // Nennt die SBB einen Preis, soll ein Fehler der DB ihn nicht verdecken.
+        if (!sbbFrage) throw err;
+        return { fares: [], error: err.message };
+      });
+      body.replaceChildren(...faresBody(res, state, journey, sbb));
+      if (sbbFrage) {
+        sbb = await sbbFrage;
+        body.replaceChildren(...faresBody(res, state, journey, sbb));
+      }
       // Leer: beim nächsten Aufklappen neu fragen.
-      if (!(res?.fares?.length)) geladen = false;
+      if (!(res?.fares?.length) || sbb?.error) geladen = false;
     } catch (err) {
       geladen = false; // beim nächsten Aufklappen neu versuchen
       body.replaceChildren(el('p', 'fares__note',
@@ -249,16 +296,21 @@ export function renderFares(journey, state, actions) {
   return box;
 }
 
-export function faresBody(res, state, journey) {
+/** @param {?object} sbb Antwort der Schweizer Preisauskunft, `laedt` solange sie fehlt; null = gehört nicht hierher */
+export function faresBody(res, state, journey, sbb = null) {
   const out = [];
   const geld = (v, cur) => money(v, cur || 'EUR');
-  const fares = res?.fares || [];
+  const fares = mitSbb(res?.fares, sbb?.fares);
 
-  if (fares.length === 0) {
-    out.push(el('p', 'fares__note', 'Die DB nennt für diese Verbindung gerade keine Tarife. '
+  if (!(res?.fares?.length)) {
+    out.push(el('p', 'fares__note', res?.error ? `Die DB liefert die Tarife gerade nicht (${res.error}).`
+      : 'Die DB nennt für diese Verbindung gerade keine Tarife. '
       + 'Oft ist das nur eine leere Antwort – zuklappen und wieder aufklappen fragt neu. '
       + 'Bleibt es leer, verkauft die DB diese Verbindung wohl nicht selbst.'));
-    return out;
+    if (!fares.length) {
+      out.push(...sbbHinweis(sbb));
+      return out;
+    }
   }
 
   // Die gewählte Klasse zuerst, die andere als Vergleich darunter.
@@ -272,6 +324,10 @@ export function faresBody(res, state, journey) {
       const li = el('li', 'fares__row');
       li.append(el('span', 'fares__name', f.name));
       li.append(el('span', 'fares__price', geld(f.amount, f.currency)));
+      // In Franken, wie die SBB ihn verlangt - umgerechnet sähe er wie ein
+      // zweiter Preis für dasselbe Billett aus.
+      if (f.sbb) li.append(el('span', 'fares__cond fares__cond--sbb', `bei der SBB ${originalMoney(f.sbb.amount, f.sbb.currency || 'CHF')}`));
+      if (f.nurSbb && f.card === 'HTA') li.append(el('span', 'fares__disc', 'mit Halbtax'));
       const bed = (f.conditions || []).map((c) => c.text).filter(Boolean);
       if (bed.length) li.append(el('span', 'fares__cond', bed.join(' · ')));
       if (f.discountNote) li.append(el('span', 'fares__disc', f.discountNote));
@@ -279,6 +335,8 @@ export function faresBody(res, state, journey) {
     }
     out.push(list);
   }
+
+  out.push(...sbbHinweis(sbb));
 
   const seat = res.seat;
   if (seat) {
@@ -303,7 +361,17 @@ export function faresBody(res, state, journey) {
   // Info-Dialog (v2.0). Nur der Hinweis auf eigene Abos bleibt kurz hier,
   // weil er die Zahlen darüber direkt betrifft.
   if (journey.price?.source === 'db+abo') {
-    out.push(el('p', 'fares__source', 'Halbtax, GA, Vorteilscard und KlimaTicket sind hier nicht eingerechnet.'));
+    out.push(el('p', 'fares__source', sbb
+      ? 'In den Preisen der DB sind Halbtax, GA, Vorteilscard und KlimaTicket nicht eingerechnet.'
+      : 'Halbtax, GA, Vorteilscard und KlimaTicket sind hier nicht eingerechnet.'));
   }
   return out;
+}
+
+/** Was zur SBB zu sagen ist, wenn unter den Tarifen kein Preis von ihr steht. */
+function sbbHinweis(sbb) {
+  if (!sbb || sbb.fares?.length) return [];
+  return [el('p', 'fares__source', sbb.laedt ? 'Lade Preis der SBB …'
+    : sbb.ga ? 'Mit dem GA ist diese Fahrt frei.'
+      : `Die Schweizer Preisauskunft nennt hierfür gerade keinen Preis${sbb.error ? ` (${sbb.error})` : ''}.`)];
 }
