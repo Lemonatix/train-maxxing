@@ -123,7 +123,8 @@ function handleSwissFare(Http $http, array $config, Cache $cache): void
     if (!$sf->isConfigured()) {
         ok(['fares' => [], 'note' => 'Schweizer Preise sind auf diesem Server nicht eingerichtet.']);
     }
-    $key = 'chfare:' . sha1("$from|$to|" . date('c', (int) strtotime($dep)) . '|' . ($halbtax ? 'hta' : '-'));
+    // chfare2: unter dem alten Schlüssel liegen noch die Fehler von vorher.
+    $key = 'chfare2:' . sha1("$from|$to|" . date('c', (int) strtotime($dep)) . '|' . ($halbtax ? 'hta' : '-'));
     $hit = $cache->get($key, 6 * 3600);
     if (is_array($hit) && ($hit['fares'] ?? []) !== []) {
         ok($hit + ['cached' => true]);
