@@ -2232,6 +2232,15 @@ pruefe('Eisenbahnbrücken: hohe weithin, übrige nur von oben, unbekannte gar ni
         $bruecke('Filstalbrücke (Neubaustrecke Wendlingen–Ulm)', '2', '85', 'Q976622'), $bruecke('Filstalbrücke (Neubaustrecke Wendlingen–Ulm)', '2', '85'),
         $bruecke('Kapellbrücke', '33', '', 'Q1068842'), $bruecke('Neckarbrücke', '2'), $bruecke('Brücke B3', '1')]]])),
     [['Filstalbrücke', 2, 0.4, '85 m hoch'], ['Kapellbrücke', 2, 0, ''], ['Neckarbrücke', 0.15, 0.15, '']]);
+$ort = static fn(string $n, string $t, string $h = ''): array => array_filter([
+    'i' => ['value' => 'http://www.wikidata.org/entity/' . md5($n)], 't' => ['value' => 'http://www.wikidata.org/entity/' . $t], 'n' => ['value' => $n],
+    's' => ['value' => '48'], 'c' => ['value' => 'Point(8.6158 47.6772)'], 'h' => $h === '' ? null : ['value' => $h]]);
+pruefe('Sehenswertes: Wasserfall und Denkmal dabei, Mahnmale nicht, Namen ohne Anhängsel',
+    array_map(static fn($o) => [$o['name'], $o['kind']], Extras::parseSights(['results' => ['bindings' => [
+        $ort('Rheinfall', 'Q34038'), $ort('Völkerschlachtdenkmal', 'Q1516079'), $ort('Denkmal für die ermordeten Juden Europas', 'Q4989906'),
+        $ort('Benediktinerkloster Rheinau, Schweiz', 'Q44613'),
+        $ort('Ehemalige Benediktinerabtei Allerheiligen (Kloster/Klosterkirche, Erhard- und Michaeliskapelle, Vorgängerbauten I-III)', 'Q44613')]]])),
+    [['Rheinfall', 'wasserfall'], ['Völkerschlachtdenkmal', 'denkmal'], ['Benediktinerkloster Rheinau', 'kloster'], ['Ehemalige Benediktinerabtei Allerheiligen', 'kloster']]);
 pruefe('Sehenswertes: leere Antwort', Extras::parseSights([]), []);
 
 // ---------------------------------------------------------------------
