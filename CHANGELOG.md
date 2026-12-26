@@ -23,6 +23,8 @@
   Fare: HTTP 400“). Bei Fahrten ganz in der Schweiz steht der Preis der SBB jetzt
   in Franken beim Tarif der DB, statt als zweiter Bereich mit anderem Betrag.
 - Die Preise klappen beim Antippen der Zeile auf, ohne Haken davor.
+- **Infos zum Zug**: Die Reiterleiste springt auf dem Handy nicht mehr nach ganz
+  links, wenn man „Wetter“ oder „Karte“ antippt.
 
 ## 2.0.1 (Dezember 2026)
 
