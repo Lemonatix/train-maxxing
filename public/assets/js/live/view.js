@@ -336,6 +336,7 @@ export const viewMethods = {
       head.append(el('p', 'live__notify-note', IS_STANDALONE ? 'Benachrichtigungen brauchen iOS 16.4 oder neuer.'
         : 'Auf dem iPhone gehen Benachrichtigungen nur als App: In Safari auf Teilen, dann „Zum Home-Bildschirm“. '
           + 'Öffne train-maxxing von dort und tippe hier noch einmal auf „Benachrichtigen“. '
+          + 'GPS geht dort auch: Fragt das iPhone nach dem Standort, tippe auf „Erlauben“, ein Nein merkt es sich. '
           + 'Deine Reisen nimmst du mit dem Sync-Code aus den Einstellungen mit.'));
     }
     return head;
