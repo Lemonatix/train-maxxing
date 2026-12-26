@@ -14,6 +14,7 @@ import { positionMethods, positionStatics } from './position.js';
 import { glideMethods } from './glide.js';
 import { viewMethods, viewStatics } from './view.js';
 import { ladeUmstiegstage } from '../umstiegstage.js';
+import { feineLinien } from '../feinlinie.js';
 
 export class LiveTracker {
   /**
@@ -270,6 +271,13 @@ export class LiveTracker {
 
     await Promise.allSettled(offen);
     if (!this.journey) { this.loading = false; return; }
+    // Grobe Verläufe auf die Gleise legen; der Zug fährt dann auch darauf.
+    const fahrt = this.journey;
+    feineLinien(this.legs.map((e) => e.leg)).then((neu) => {
+      if (!neu || this.journey !== fahrt) return;
+      this.pushToMap();
+      this.render();
+    });
 
     // Alles fehlgeschlagen ist ein echter Fehler; einzelne Ausfälle nicht.
     this.error = nachladbar.length > 0 && fehler === nachladbar.length
