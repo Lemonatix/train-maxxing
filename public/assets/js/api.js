@@ -283,6 +283,9 @@ export const api = {
     call('gbfare', { from: params.from, to: params.to }, opts),
 
   /** Ankunftsverspätung eines Zuges je Tag, bis 31 Tage zurück: {days: [{d, v?, r?, x?}]}. */
+  /** Verspätung am Umstiegsbahnhof an den letzten 14 Tagen: [{cat, num, eva}]. */
+  umstiegstage: (z, opts) => call('umstiegstage', { z: z.map((w) => `${w.cat}|${w.num}|${w.eva}`).join(';') }, opts),
+
   punctuality: (cat, num, days, opts) => call('punctuality', { cat, num, days }, opts),
 
   /** Wetter und DWD-Warnungen an bis zu sechs Orten: [{lat, lon, time (Unix)}]. */
@@ -394,6 +397,8 @@ export const api = {
         minchange: params.minChange || '',
         // Blätter-Kontext der vorigen Antwort; leer = erste Seite.
         scroll: params.scroll || '',
+        // Die Umstiegstage kommen erst beim Öffnen - siehe umstiegstage.js.
+        umstieg: 'spaeter',
         // Koordinaten der beiden Enden. Damit erkennt der Server Stadtfahrten
         // in München, ohne jeden Bahnhof erst nachschlagen zu müssen.
         fromLat: coord(params.fromLat), fromLon: coord(params.fromLon),
