@@ -1,5 +1,11 @@
 # Änderungen
 
+## Nächste Version
+
+- **Karten bleiben beim Scrollen gleich groß.** Im Handybrowser wuchs und
+  schrumpfte die Live-Karte, wenn die Adressleiste ein- oder ausklappte. In der
+  App gibt es die Leiste nicht, dort war es nie zu sehen.
+
 ## 2.0.1 (Dezember 2026)
 
 Das erste Update, das sich die App ab 2.0 selbst holt: Beim Start lädt sie die
