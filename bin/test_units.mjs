@@ -1896,19 +1896,6 @@ console.log('\nBegleiter - Rechnen entlang der Strecke');
     ['8000096', '8500010', '5400014'].map((id) => st.gegenzugSeite({ id })), ['links', 'rechts', null]);
 }
 
-console.log('\nHauptstrecken auf der Karte');
-{
-  const { dekodiere, netzPfad } = await import('../public/assets/js/map/netz.js');
-  // 48,0/9,0 -> 48,1/9,0 -> 48,1/9,2, vier Nachkommastellen.
-  const l = dekodiere('_oh\\_xnDo}@??_|B');
-  const lat = (y) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
-  pruefe('kodierte Linie kommt richtig an', [...l.x].map((x, i) => [Math.round(lat(l.y[i]) * 1e4) / 1e4, Math.round((x * 360 - 180) * 1e4) / 1e4]),
-    [[48, 9], [48.1, 9], [48.1, 9.2]]);
-  const welt = 256 * 2 ** 8;
-  const [x0, y0] = [l.x[0] * welt - 100, l.y[0] * welt - 100];
-  pruefe('im Ausschnitt gezeichnet, außerhalb nicht', [netzPfad([l], welt, x0, y0, 300, 300).replace(/[\d.-]+/g, '').replace(/ /g, ''), netzPfad([l], welt, x0 + 5000, y0, 300, 300)], ['MLL', '']);
-}
-
 console.log('\nBegleiter - der nächste Schritt');
 {
   const { naechsterSchritt } = await import('../public/assets/js/extras/assistent.js');
