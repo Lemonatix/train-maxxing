@@ -1123,6 +1123,27 @@ Gemeinschaftsdienst, ungefragte Abfragen für jeden sichtbaren Umstieg wären
 unfair. Die Bahnsteige eines Bahnhofs werden sieben Tage gecacht.
 
 
+### Hauptstrecken auf der Karte
+
+Unter Routen und Zügen liegt das Netz der Hauptbahnen als dünne Linie
+(`map/netz.js`), auf allen Karten außer Baustellen und Bahnhofsplan. Ab Zoom 11
+laufen die Linien aus, dort zeigt die Karte selbst jedes Gleis. Liegen mehrere
+Verbindungen einer Suche auf der Karte, tritt das Netz zurück (`is-leise`): Die
+nicht gewählten sind auch grau.
+
+Die Daten sind eine Datei, `public/assets/data/hauptstrecken.json`, gebaut aus
+OpenStreetMap (`usage=main`, ohne reine Güterstrecken; Deutschland, Schweiz,
+Österreich und die Ränder der Nachbarländer):
+
+```bash
+python3 bin/fetch_main_lines.py /tmp/netz    # Overpass, etwa zehn Minuten
+python3 bin/build_main_lines.py /tmp/netz
+```
+
+OSM kennt jedes Gleis einzeln. Das Skript hängt sie zu Ketten und lässt weg, was
+neben einer schon gezeichneten Strecke herläuft. Neu bauen lohnt sich, wenn eine
+Strecke dazukommt – Schienen ziehen selten um.
+
 ### Störungen im Stadtverkehr
 
 Reiter Abfahrten, Umschalter „Abfahrten | Störungen“ (`mvgTicker.js`): Stadt
