@@ -13,7 +13,7 @@ const ABSCHNITTE = [
     'Wo die DB einen Preis für genau diese Verbindung nennt, steht er so da. Das ist meist der günstigste Sparpreis mit Zugbindung; alle Tarife stehen unter „Tarife und Bedingungen“.',
     'Ohne Echtpreis (ÖBB-, SBB- oder Stadtfahrten) wird geschätzt: aus den Kilometern je Land und dem Kilometerpreis des jeweiligen Normaltarifs. Deine Abos ziehen ihren Rabatt auf dem Teil der Strecke ab, für den sie gelten.',
     'Das Deutschlandticket deckt Nahverkehr in Deutschland und einzelne IC-Strecken, auf denen es anerkannt ist (etwa den IC 87 Stuttgart–Singen).',
-    'Für den Schweizer Teil fragt „Preis der SBB“ beim Aufklappen die Schweizer Preisauskunft (NOVA über opentransportdata.swiss, Beta): das günstigste Billett für genau diesen Zug, mit Halbtax, wenn du es angehakt hast. Mit GA ist der Teil frei.',
+    'Für den Schweizer Teil fragt „Preis der SBB“ beim Aufklappen die Schweizer Preisauskunft (NOVA über opentransportdata.swiss, Beta): das günstigste Billett für genau diesen Zug, mit Halbtax, wenn du es angehakt hast. Mit GA ist der Teil frei. Liegt die ganze Fahrt in der Schweiz, steht er unter „Tarife und Bedingungen“: Die DB verkauft dort oft dasselbe Billett in Euro, mit ihrem eigenen Umrechnungskurs.',
     'Spar- und Super Sparpreise sind kontingentiert und können beim Buchen schon weg sein. Abos, die die DB nicht kennt (Halbtax, GA, Vorteilscard, KlimaTicket), stecken in ihren Tarifen nicht.',
     'Sparbillette der SBB gelten nur für den gewählten Zug. In Großbritannien kommen die Tarife von der Rail Delivery Group: Off-Peak und Super Off-Peak gelten nicht zu allen Zeiten, Advance-Tickets und Railcards sind nicht eingerechnet.',
     'Verbindlich ist immer der Preis im Ticketshop.',
