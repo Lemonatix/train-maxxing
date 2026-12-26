@@ -466,6 +466,12 @@ erreicht diese Importe nie — `app.js` käme frisch vom Server, `api.js` weiter
 aus dem Cache. Damit laufen zwei Stände gleichzeitig, und das ist schlimmer
 als gar kein Cache-Busting.
 
+Dieselbe Datei packt CSS und JavaScript (`mod_deflate`), rund 1,5 auf 0,5 MB.
+Die Zeile mit `If-None-Match` gehört dazu: Ohne sie erkennt Apache gepackte
+Dateien bei der Nachfrage nicht wieder und schickt sie jedes Mal ganz. Die
+Antworten der API packt PHP selbst (`ok()` in `Handlers/Helpers.php`), das geht
+unabhängig vom Webserver.
+
 Voraussetzung ist Apache mit `mod_headers`. Fehlt beides, hilft weiterhin nur
 einmal hart neu laden (`Strg`+`Shift`+`R`) — die nginx-Fassung steht unten.
 
@@ -510,6 +516,8 @@ direktem Zugriff und regeln den Browser-Cache. Unter nginx wirken sie
 ```nginx
 location ~ ^/train/api/(cache|lib)/ { deny all; }
 location ~* \.(html|js|css)$ { add_header Cache-Control "no-cache, must-revalidate"; }
+gzip on;
+gzip_types text/css application/javascript text/javascript application/manifest+json image/svg+xml;
 ```
 
 ---
