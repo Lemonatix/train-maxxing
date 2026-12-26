@@ -233,9 +233,6 @@ export const layersMethods = {
       return;
     }
 
-    // Ganz unten das Netz der Hauptstrecken, blass - siehe netz.js.
-    this.renderNetz(svg, w, h);
-
     // Aktive Route zuletzt zeichnen, damit sie obenauf liegt.
     const order = this.ranked
       .map((_, i) => i)
