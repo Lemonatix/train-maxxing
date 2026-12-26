@@ -13,6 +13,7 @@ import { optionsMethods, optionsStatics } from './options.js';
 import { positionMethods, positionStatics } from './position.js';
 import { glideMethods } from './glide.js';
 import { viewMethods, viewStatics } from './view.js';
+import { ladeUmstiegstage } from '../umstiegstage.js';
 
 export class LiveTracker {
   /**
@@ -129,6 +130,8 @@ export class LiveTracker {
 
     this.render();
     this.refresh();
+    // Für "Das schaffst du" im Begleiter.
+    ladeUmstiegstage(journey).then((neu) => { if (neu && this.journey === journey) this.render(); });
     this.startTimer();
     this.onChange?.();
     this.onJourneyChange?.(journey);
