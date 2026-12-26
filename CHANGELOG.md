@@ -2,6 +2,13 @@
 
 ## Nächste Version
 
+- **Hauptstrecken auf der Karte**: Das Schienennetz liegt als dünne graue Linien
+  unter der eigenen Strecke, wie auf den Bildschirmen im ICE.
+- **Gegenzug**: Derselbe Zug steht nur noch einmal in der Liste. Die S3 nach
+  Karlsruhe war dreimal da, weil die Auskunft ihre Zugteile einzeln führt.
+- **„Benachrichtigen“ auf dem iPhone**: Der Knopf ist auch in Safari zu sehen und
+  erklärt, dass es dafür die App auf dem Home-Bildschirm braucht. Vorher fehlte
+  er dort ohne ein Wort.
 - **Karten bleiben beim Scrollen gleich groß.** Im Handybrowser wuchs und
   schrumpfte die Live-Karte, wenn die Adressleiste ein- oder ausklappte. In der
   App gibt es die Leiste nicht, dort war es nie zu sehen.
