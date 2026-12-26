@@ -8,7 +8,8 @@ import { typeOf } from '../data/trains.js';
 import { openInfo } from '../info.js';
 import { trainLabel, walkText } from '../map.js';
 import { formatDuration, comfortOf } from '../scoring.js';
-import { missChance, umstiegKnapp } from '../prefetch.js';
+import { feederOf, missChance, umstiegKnapp } from '../prefetch.js';
+import { ladeUmstiegstage, wartetAufTage } from '../umstiegstage.js';
 import { OCCUPANCY_LABELS, el, occLevel } from './util.js';
 import { exitSideBadge, platformPill } from './platform.js';
 import { renderWeather } from './weather.js';
@@ -48,8 +49,28 @@ export function sameStopText(journey, walk) {
   return `Umstieg am selben Halt · ${formatDuration(zeit)} Zeit${gehen ? `, ${gehen}` : ''}`;
 }
 
+/**
+ * Die Einschätzung vor einem Umstieg: Warnung, ruhige Zeile oder nichts.
+ *
+ * @param {boolean} laedt die Umstiegstage kommen noch - dann keine Zahl,
+ *   die einen Moment später eine andere ist
+ */
+function umstiegKasten(journey, leg, mitSim, laedt = false) {
+  const risiko = missChance(journey, leg);
+  if (laedt && leg.transferMin != null) {
+    const box = el('div', 'leg__transfer leg__transfer--maybe');
+    box.append(el('span', 'leg__transfer-gap', `${leg.transferMinLive ?? leg.transferMin} min zum Umsteigen`),
+      el('span', 'leg__transfer-next', 'Die letzten 14 Tage werden geladen …'));
+    return box;
+  }
+  if (umstiegKnapp(journey, leg)) return renderTransferWarning(leg, risiko, mitSim);
+  return risiko?.days && risiko.chance < 1 && !typeOf(leg).frequent ? transferOk(risiko, leg) : null;
+}
+
 export function renderLegs(journey, entry, state, actions) {
   const wrap = el('div', 'legs');
+  /** Was sich ändert, sobald die Umstiegstage da sind. */
+  const nachziehen = [];
 
   for (const leg of journey.legs) {
     // Für den Vergleich "wie viel später komme ich an" in renderFallback.
@@ -95,13 +116,17 @@ export function renderLegs(journey, entry, state, actions) {
     const umstieg = el('div', 'leg leg--transfer');
     // Umsteigezeit vor diesem Zug, wenn sie knapp ist - nach der
     // Pünktlichkeit des Zubringers, wo bekannt, sonst nach Minuten.
-    const risiko = missChance(journey, leg);
+    // Verpasst laut Echtzeit oder dichter Takt: da ändern die Tage nichts.
+    const warte = !typeOf(leg).frequent && missChance(journey, leg)?.rate != null
+      && wartetAufTage(journey, feederOf(journey, leg));
     // "Was, wenn … später kommt?" trägt die nächsten Verbindungen. Wo es
     // den Regler nicht gibt (Anschluss laut Echtzeit schon weg), stehen sie
     // wie früher direkt unter der Warnung.
     const sim = leg.transferMin != null ? renderSimulator(journey, leg, actions) : null;
+    const kasten = umstiegKasten(journey, leg, Boolean(sim), warte);
+    if (kasten) umstieg.append(kasten);
+    if (kasten && warte) nachziehen.push(() => kasten.replaceWith(...[umstiegKasten(journey, leg, Boolean(sim))].filter(Boolean)));
     if (umstiegKnapp(journey, leg)) {
-      umstieg.append(renderTransferWarning(leg, risiko, Boolean(sim)));
 
       // Bei sehr knappen Umstiegen die Alternativen gleich mitliefern:
       // die Frage ist nicht nur, ob man es schafft, sondern auch, ob man
@@ -113,8 +138,6 @@ export function renderLegs(journey, entry, state, actions) {
       // ist keine sinnvolle Antwort auf eine verpasste U-Bahn.
       const fb = leg.cancelled || sim ? null : renderFallback(journey, leg, actions);
       if (fb) umstieg.append(fb);
-    } else if (risiko?.days && risiko.chance < 1 && !typeOf(leg).frequent) {
-      umstieg.append(transferOk(risiko, leg));
     }
 
     // Lageplan des Umsteigebahnhofs — an JEDEM Umstieg, nicht nur an den
@@ -310,6 +333,8 @@ export function renderLegs(journey, entry, state, actions) {
     wrap.append(box);
   }
 
+  // Erst hier, beim Aufklappen, nicht mit der Suche - siehe umstiegstage.js.
+  if (nachziehen.length) ladeUmstiegstage(journey).then(() => { for (const f of nachziehen) f(); });
   return wrap;
 }
 
