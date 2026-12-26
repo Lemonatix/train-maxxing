@@ -59,7 +59,11 @@ Dashboard von opentransportdata.swiss gibt es Schweizer Echtpreise.
 schickt sie unverändert an `ojpfare` — selbst gebaute Fahrten lehnt NOVA ab.
 In der Karte heißt das „Preis der SBB“ bzw. „Preis für den Schweizer Teil“
 (`?action=chfare`), erst beim Aufklappen gefragt. Zürich HB → Bern am
-7.12.26: Sparbillett 36,20 CHF, mit Halbtax 20,00 CHF.
+7.12.26: Sparbillett 36,20 CHF, mit Halbtax 20,00 CHF. Liegt die ganze Fahrt
+in der Schweiz und nennt auch die DB Tarife, steht beides in einer Liste
+(`mitSbb` in `render/fares.js`): dasselbe Billett einmal, mit „bei der SBB
+25,00 CHF" darunter. In zwei Bereichen sahen 27,40 € (DB) und ≈ 27,03 €
+(Franken zum EZB-Kurs) wie zwei Angebote aus.
 
 Kurz: **ohne Zugangsdaten gibt es keine Schweizer oder österreichischen
 Preise.** Die DB bleibt die einzige Quelle, und ÖBB/SBB steuern nur den
