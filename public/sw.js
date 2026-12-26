@@ -22,7 +22,7 @@
 
 // Bei jeder Änderung an dieser Datei hochzählen - dann räumt activate()
 // die alten Caches weg.
-const VERSION = 'train-maxxing-v177';
+const VERSION = 'train-maxxing-v178';
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -41,6 +41,7 @@ const SHELL_FILES = [
   'assets/fonts/inter-latin-ext.woff2',
   'assets/js/app.js',
   'assets/js/app/state.js',
+  'assets/js/umstiegstage.js',
   'assets/js/app/tabs.js',
   'assets/js/app/persistence.js',
   'assets/js/app/controls.js',
