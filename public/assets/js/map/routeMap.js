@@ -12,7 +12,6 @@ import { stationMethods, stationStatics } from './station.js';
 import { worksLayerMethods, worksLayerStatics } from './worksLayer.js';
 import { layersMethods, layersStatics } from './layers.js';
 import { locationMethods, locationStatics } from './location.js';
-import { netzMethods, netzStatics } from './netz.js';
 
 // ---------------------------------------------------------------------------
 // Karte
@@ -401,7 +400,7 @@ export class RouteMap {
 
 // Die Methoden aus den Nachbardateien gehören zu RouteMap - angehängt wie
 // Klassenmethoden (nicht aufzählbar).
-for (const [ziel, teile] of [[RouteMap.prototype, [gesturesMethods, liveLayerMethods, stationMethods, worksLayerMethods, layersMethods, locationMethods, netzMethods]], [RouteMap, [gesturesStatics, liveLayerStatics, stationStatics, worksLayerStatics, layersStatics, locationStatics, netzStatics]]]) {
+for (const [ziel, teile] of [[RouteMap.prototype, [gesturesMethods, liveLayerMethods, stationMethods, worksLayerMethods, layersMethods, locationMethods]], [RouteMap, [gesturesStatics, liveLayerStatics, stationStatics, worksLayerStatics, layersStatics, locationStatics]]]) {
   for (const teil of teile) {
     for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(teil))) {
       Object.defineProperty(ziel, name, { ...d, enumerable: false });
