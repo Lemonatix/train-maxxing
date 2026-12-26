@@ -10,6 +10,14 @@
 - **Karten bleiben beim Scrollen gleich groß.** Im Handybrowser wuchs und
   schrumpfte die Live-Karte, wenn die Adressleiste ein- oder ausklappte. In der
   App gibt es die Leiste nicht, dort war es nie zu sehen.
+- **Genauere Linien auf der Karte**: Nennt die Auskunft für eine Regionalstrecke
+  nur ein paar Punkte (Ulm–Friedrichshafen: 18 auf 102 km), läuft die Linie jetzt
+  über die echten Gleise aus OpenStreetMap statt querfeldein.
+- **Laufwege**: Baden (CH) nimmt die Rampe am südlichen Ende von Gleis 4/5 und
+  läuft nicht mehr außen herum. Eine Treppe mit Absätzen zählt als eine Treppe,
+  das ändert Wege in Köln, Berlin, Darmstadt und weiteren. Rampen heißen „Rampe“.
+- **Schweizer Preise**: Die Anfrage an die Preisauskunft ist berichtigt („OJP
+  Fare: HTTP 400“).
 
 ## 2.0.1 (Dezember 2026)
 
