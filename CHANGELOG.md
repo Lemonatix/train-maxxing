@@ -9,6 +9,9 @@
   „Störungen“, mit Suche nach Linie oder Haltestelle: München, Stuttgart,
   Karlsruhe, Freiburg, Mannheim/Heidelberg, Ulm, Augsburg, Nürnberg, Dresden,
   Düsseldorf, Duisburg, Essen, Bochum, Dortmund, Wuppertal, Wien und Linz.
+- **Schnellere Suche**: „Umstieg hätte an 13 von 14 Tagen gereicht“ wird erst
+  geladen, wenn man den Streckenverlauf öffnet. Vorher holte jede neue Suche
+  dafür bis zu 108 Dateien, das dauerte oft länger als alles andere zusammen.
 - **Umstieg**: Der Kasten ist neutral, Farbe hat nur noch der Balken.
 - **„Was, wenn der Zug später kommt?“** nennt bis zu drei nächste Verbindungen
   mit allen Zügen und Zielen, jede übernehmbar. Gesucht wird ab der verspäteten
