@@ -2,8 +2,6 @@
 
 ## Nächste Version
 
-- **Hauptstrecken auf der Karte**: Das Schienennetz liegt als dünne graue Linien
-  unter der eigenen Strecke, wie auf den Bildschirmen im ICE.
 - **Gegenzug**: Derselbe Zug steht nur noch einmal in der Liste. Die S3 nach
   Karlsruhe war dreimal da, weil die Auskunft ihre Zugteile einzeln führt.
 - **„Benachrichtigen“ auf dem iPhone**: Der Knopf ist auch in Safari zu sehen und
