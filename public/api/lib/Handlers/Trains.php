@@ -928,6 +928,35 @@ function handleLines(Http $http, array $config, Cache $cache): void
 }
 
 /**
+ * Eine grobe Streckenlinie genau machen (action=gleisweg) - siehe TrackLine.
+ * Die Karte fragt nur für Linien, denen Punkte fehlen (app/search.js).
+ */
+function handleTrackLine(Http $http, array $config, Cache $cache): void
+{
+    $linie = [];
+    foreach (array_slice(explode(';', (string) ($_GET['p'] ?? '')), 0, 80) as $teil) {
+        $x = explode(',', $teil);
+        if (count($x) !== 2 || !is_numeric($x[0]) || !is_numeric($x[1])
+            || $x[0] < 35 || $x[0] > 60 || $x[1] < -10 || $x[1] > 30) {
+            fail('Parameter "p": Breite,Länge, mehrere mit ";" getrennt.', 400);
+        }
+        $linie[] = [round((float) $x[0], 5), round((float) $x[1], 5)];
+    }
+    if (count($linie) < 2) {
+        fail('Mindestens zwei Punkte.', 400);
+    }
+    $laenge = 0.0;
+    for ($i = 1; $i < count($linie); $i++) {
+        $laenge += Walks::distance($linie[$i - 1][0], $linie[$i - 1][1], $linie[$i][0], $linie[$i][1]);
+    }
+    if ($laenge > 400_000) {
+        fail('Höchstens 400 km auf einmal.', 400);
+    }
+    $overpass = new Overpass($http, ['timeout' => 28] + ($config['providers']['overpass'] ?? []), $cache);
+    ok((new TrackLine($overpass, $cache))->refine($linie));
+}
+
+/**
  * Mit welchem Zug kommen die Züge an, die an diesem Bahnhof beginnen?
  *
  *   ?action=inbound&station=8000261&time=2026-10-19T09:35:00+02:00
