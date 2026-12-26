@@ -124,13 +124,31 @@ function rateLimitOk(Cache $cache, array $config): bool
     return true;
 }
 
+/** Versteht der Browser gzip, und packt PHP nicht schon selbst? */
+function wantsGzip(): bool
+{
+    return function_exists('gzencode') && !headers_sent() && !ini_get('zlib.output_compression')
+        && preg_match('/\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/i', (string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '')) === 1;
+}
+
 /** @param array<string,mixed> $data */
 function ok(array $data): void
 {
-    echo json_encode(
+    $json = (string) json_encode(
         ['ok' => true] + $data,
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
     );
+    // GEPACKT: Eine Suche sind 108 kB, gepackt 22. Der Webspace packt von sich
+    // aus nur HTML. Kleine Antworten bleiben, wie sie sind.
+    if (strlen($json) > 2048 && wantsGzip()) {
+        $zip = gzencode($json, 5);
+        if ($zip !== false) {
+            header('Content-Encoding: gzip');
+            header('Vary: Accept-Encoding');
+            $json = $zip;
+        }
+    }
+    echo $json;
     exit;
 }
 
