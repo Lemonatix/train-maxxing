@@ -86,7 +86,7 @@ final class TrackLine
 
     private static function key(array $a, array $b): string
     {
-        return sprintf('gleisweg:%.5f,%.5f-%.5f,%.5f', $a[0], $a[1], $b[0], $b[1]);
+        return sprintf('gleisweg2:%.5f,%.5f-%.5f,%.5f', $a[0], $a[1], $b[0], $b[1]);
     }
 
     /** @param array<int,array{0:array,1:array}> $luecken */
@@ -94,10 +94,12 @@ final class TrackLine
     {
         $q = '[out:json][timeout:25];(';
         foreach ($luecken as [$a, $b]) {
-            // Je länger die Lücke, desto weiter kann die Strecke ausholen.
+            // Je länger die Lücke, desto weiter kann die Strecke ausholen:
+            // Heilbronn - Bietigheim (22 km) folgt dem Neckar und liegt bei
+            // Lauffen 2,7 km neben der Geraden.
             $m = Walks::distance($a[0], $a[1], $b[0], $b[1]);
             $q .= sprintf('way["railway"="rail"]["service"!~"yard|spur|siding"](around:%d,%.5f,%.5f,%.5f,%.5f);',
-                (int) max(500, min(3000, $m * 0.12)), $a[0], $a[1], $b[0], $b[1]);
+                (int) max(500, min(5000, $m * 0.2)), $a[0], $a[1], $b[0], $b[1]);
         }
         return $q . ');out skel geom qt;';
     }
