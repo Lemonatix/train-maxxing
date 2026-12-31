@@ -1730,6 +1730,11 @@ final class OebbHafas
             }
         }
 
+        // Völlig falsch geführte Abschnitte VOR dem Ausdünnen heraus: Sonst
+        // bleiben die Halte an der falschen Vorbeifahrt stehen, und die echte
+        // Linie lief 600 m an Bad Friedrichshall vorbei.
+        $points = self::dropWrongSections($points, $anker);
+
         // NACH LÄNGE, NICHT FEST 60: Auf 50 km waren 60 Punkte fein, auf
         // 800 km (Zürich-Wien) lag nur noch alle 13 km einer - die Linie war
         // eckig, andere Verbindungen daneben glatt. Jetzt etwa ein Punkt je
@@ -1747,11 +1752,108 @@ final class OebbHafas
 
     /**
      * Kaputte Linienzüge von HAFAS bereinigen: erst Schleifen, dann Punkte
-     * weit neben der Strecke. Siehe dropLoops() und dropDetours().
+     * weit neben der Strecke, dann Zacken, zuletzt Abschnitte auf ganz
+     * falschem Weg. Siehe dropLoops(), dropDetours(), dropSpikes() und
+     * dropWrongSections().
      */
     public static function cleanLine(array $points, array $stops): array
     {
-        return self::dropSpikes(self::dropDetours(self::dropLoops($points, $stops), $stops), $stops);
+        return self::dropWrongSections(
+            self::dropSpikes(self::dropDetours(self::dropLoops($points, $stops), $stops), $stops),
+            $stops
+        );
+    }
+
+    /**
+     * Abschnitte zwischen zwei Halten, die einen unmöglichen Umweg fahren:
+     * mehr als dreimal so lang wie die Luftlinie und mindestens 15 km länger.
+     *
+     * HAFAS führte den RE 8 (Würzburg - Stuttgart) von Heilbronn zurück durchs
+     * Neckartal über Heidelberg nach Bietigheim-Bissingen. dropDetours() nahm
+     * nur das Stück weiter als 20 km weg - auf der Karte blieben zwei Stummel
+     * und ein Strich quer durchs Land. Hier fällt der ganze Abschnitt weg,
+     * übrig bleibt die Gerade von Halt zu Halt; den Weg auf den Gleisen holt
+     * die Karte dazu (feinlinie.js). Eine echte Bergstrecke mit Kehren kommt
+     * auf gut das Zweieinhalbfache.
+     *
+     * @param array<int,array{0:float,1:float}> $points
+     * @param array<int,array{0:float,1:float}> $stops
+     */
+    public static function dropWrongSections(array $points, array $stops): array
+    {
+        $n = count($points);
+        if ($n < 3 || count($stops) < 2) {
+            return $points;
+        }
+        $m = static function (array $a, array $b): float {
+            $kx = cos(deg2rad(($a[0] + $b[0]) / 2));
+            return hypot(($a[0] - $b[0]) * 111320, ($a[1] - $b[1]) * 111320 * $kx);
+        };
+        // Der Weg bis zu jedem Punkt. Ist die ganze Linie kaum länger als die
+        // Luftlinien von Halt zu Halt, kann kein Abschnitt so falsch sein.
+        $bis = [0.0];
+        for ($i = 1; $i < $n; $i++) {
+            $bis[$i] = $bis[$i - 1] + $m($points[$i - 1], $points[$i]);
+        }
+        $gerade = 0.0;
+        for ($k = 1; $k < count($stops); $k++) {
+            $gerade += $m($stops[$k - 1], $stops[$k]);
+        }
+        if ($bis[$n - 1] - $gerade <= 15000) {
+            return $points;
+        }
+        // WELCHER PUNKT GEHÖRT ZU WELCHEM HALT? In der Reihenfolge der Halte,
+        // mit der kleinsten Summe der Abstände - nicht einfach der nächste:
+        // Führt die Linie zweimal am selben Halt vorbei, ist das nicht
+        // unbedingt der richtige. Halte weiter als 1 km daneben zählen nicht.
+        $abstaende = [];
+        foreach ($stops as $h) {
+            $kx = 111320 * cos(deg2rad($h[0]));
+            $d = [];
+            foreach ($points as $p) {
+                $d[] = hypot(($p[0] - $h[0]) * 111320, ($p[1] - $h[1]) * $kx);
+            }
+            if (min($d) <= 1000) {
+                $abstaende[] = $d;
+            }
+        }
+        if (count($abstaende) < 2) {
+            return $points;
+        }
+        $kosten = array_fill(0, $n, 0.0);
+        $woher = [];
+        foreach ($abstaende as $k => $d) {
+            $neu = [];
+            $best = INF;
+            $bei = 0;
+            for ($i = 0; $i < $n; $i++) {
+                if ($kosten[$i] < $best) {
+                    $best = $kosten[$i];
+                    $bei = $i;
+                }
+                $neu[$i] = $best + $d[$i];
+                $woher[$k][$i] = $bei;
+            }
+            $kosten = $neu;
+        }
+        $i = (int) array_search(min($kosten), $kosten, true);
+        $lage = [];
+        for ($k = count($abstaende) - 1; $k >= 0; $k--) {
+            $lage[$k] = $i;
+            $i = $woher[$k][$i];
+        }
+        $weg = [];
+        for ($k = 1; $k < count($abstaende); $k++) {
+            [$a, $b] = [$lage[$k - 1], $lage[$k]];
+            $laenge = $bis[$b] - $bis[$a];
+            $luft = $m($points[$a], $points[$b]);
+            if ($laenge > 3 * $luft && $laenge - $luft > 15000) {
+                for ($i = $a + 1; $i < $b; $i++) {
+                    $weg[$i] = true;
+                }
+            }
+        }
+        return $weg === [] ? $points : array_values(array_diff_key($points, $weg));
     }
 
     /**
