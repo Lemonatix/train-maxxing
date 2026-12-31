@@ -1909,7 +1909,7 @@ console.log('\nBegleiter - Rechnen entlang der Strecke');
 
 console.log('\nGrobe Streckenlinien');
 {
-  const { istGrob, feineLinien } = await import('../public/assets/js/feinlinie.js');
+  const { istGrob, loecher, feineLinien } = await import('../public/assets/js/feinlinie.js');
   const { api } = await import('../public/assets/js/api.js');
   const gerade = (n, km) => Array.from({ length: n }, (_, i) => [48 + (i * km) / 111.2 / (n - 1), 9]);
   pruefe('18 Punkte auf 102 km sind grob, einer je Kilometer nicht, kurze Stücke auch nicht',
@@ -1926,6 +1926,22 @@ console.log('\nGrobe Streckenlinien');
   api.gleisweg = echt;
   pruefe('nur die groben, dieselbe Strecke einmal gefragt; ohne Antwort bleibt sie',
     [neu, fragen, a.geometry.length, b.geometry.length, fein.geometry.length, ohne, c.geometry.length], [[true, false], 1, 300, 300, 100, false, 18]);
+
+  // Ein Loch von Halt zu Halt in einer sonst genauen Linie (RE 8 Heilbronn - Bietigheim).
+  const halt = ([lat, lon]) => ({ lat, lon });
+  const vorn = gerade(60, 60);
+  const hinten = gerade(60, 60).map(([a, b]) => [a + 0.72, b]);
+  const lochZug = (mehr = {}) => ({ mode: 'train', geometry: [...vorn, ...hinten], from: halt(vorn[0]),
+    stops: [halt(vorn.at(-1)), halt(hinten[0])], to: halt(hinten.at(-1)), ...mehr });
+  pruefe('Loch nur von Halt zu Halt, nicht auf einer Schnellfahrstrecke',
+    [loecher(lochZug()), loecher(lochZug({ stops: [] })), loecher(null)], [[60], [], []]);
+  let gefragt = '';
+  api.gleisweg = async (p) => { gefragt = p; const [x, y] = p.split(';').map((t) => t.split(',').map(Number)); return { line: [x, [48.6, 9.05], y], found: 1, open: 0 }; };
+  const d = lochZug();
+  await feineLinien([d]);
+  api.gleisweg = echt;
+  pruefe('nur das Loch wird gefragt und gefüllt', [gefragt.split(';').length, d.geometry.length, d.geometry[60], d.geometry[61]],
+    [2, 121, [48.6, 9.05], hinten[0]]);
 }
 
 console.log('\nBegleiter - der nächste Schritt');
