@@ -25,6 +25,14 @@
 - Die Preise klappen beim Antippen der Zeile auf, ohne Haken davor.
 - **Infos zum Zug**: Die Reiterleiste springt auf dem Handy nicht mehr nach ganz
   links, wenn man „Wetter“ oder „Karte“ antippt.
+- **Laufwege in der Mitte des Bahnsteigs**: In Kopfbahnhöfen wie Frankfurt,
+  München, Leipzig und Wiesbaden lief der Weg oft an der Kante entlang, sogar am
+  Gleis gegenüber. Auch Osnabrück, Wörgl, Graz und St. Pölten sind berichtigt.
+- **Ausstieg links oder rechts** stimmt jetzt in Salzburg, St. Pölten, Innsbruck,
+  Graz und Wien Meidling. Dort war an 13 Gleisen die falsche Seite genannt.
+- **RE 8 Würzburg–Stuttgart**: Die Linie auf der Karte machte hinter Heilbronn
+  einen Abstecher Richtung Heidelberg mit einem Strich quer durchs Land. Solche
+  Fehler der Auskunft fallen weg, stattdessen gilt der Weg auf den Gleisen.
 
 ## 2.0.1 (Dezember 2026)
 
