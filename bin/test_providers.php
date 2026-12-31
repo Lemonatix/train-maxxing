@@ -1559,6 +1559,32 @@ foreach (glob(__DIR__ . '/../public/api/data/walks/[0-9]*.json') ?: [] as $datei
 }
 
 // ---------------------------------------------------------------------
+echo "\nLaufwege - in der Mitte des Bahnsteigs\n";
+
+// Wie weit die Laufspur vom Gleis liegt, quer gemessen, in Metern (rechts +).
+$spur = static function (string $eva, string $von, string $nach, int $grad): float {
+    $w = StationWalks::load(__DIR__ . '/../public/api/data/walks', $eva);
+    $g = $w->raw()['nodes'][$w->raw()['tracks'][$nach]];
+    $knick = $w->route($von, $nach)['elbows']['to'] ?? [];
+    $p = end($knick);
+    if ($p === false) {
+        return 0.0;
+    }
+    $x = ($p[1] - $g[1]) * 111320 * cos(deg2rad($g[0]));
+    $y = ($p[0] - $g[0]) * 111320;
+    return $x * cos(deg2rad($grad)) - $y * sin(deg2rad($grad));
+};
+// Frankfurt 11 -> 15 lief an der Kante von Gleis 14 entlang (11 von 12 m).
+pruefe('Frankfurt, Gleis 15: Mitte zwischen 14 und 15', abs(abs($spur('8000105', '11', '15', 60)) - 6) < 1, true);
+pruefe('Frankfurt, Gleis 14: dieselbe Mitte', abs(abs($spur('8000105', '11', '14', 60)) - 6) < 1, true);
+pruefe('Osnabrück, Gleis 2: Richtung nicht von der Strecke darüber', $spur('8000294', '13', '2', 27) > 5, true);
+// ÖBB: 2/3 und 4/5 sind Inseln, der Bahnsteig liegt dazwischen.
+$seiten = json_decode((string) file_get_contents(__DIR__ . '/../public/api/data/exit_sides.json'), true);
+pruefe('Graz und St. Pölten: Bahnsteig zwischen 2/3 und 4/5',
+    array_map(static fn(string $e) => implode('', array_map(static fn($g) => $seiten[$e][$g][1], ['2', '3', '4', '5'])), ['8100173', '8100008']),
+    ['RLRL', 'RLRL']);
+
+// ---------------------------------------------------------------------
 echo "\nStreckenverlauf - kaputte Abstecher von HAFAS\n";
 
 // RE 4249 Ulm - Friedrichshafen, wie HAFAS ihn am 16.11.2026 lieferte:
@@ -1584,6 +1610,17 @@ pruefe('Zacke von Bad Schussenried bis kurz vor Ulm fällt weg (wie im Suchergeb
         [47.65322, 9.4739]], $halte), true), false);
 pruefe('lange Strecke ohne Halt: Bögen bleiben',
     count(OebbHafas::dropDetours([[48.14, 11.56], [48.6, 10.6], [48.40, 9.98]], [[48.14, 11.56], [48.40, 9.98]])), 3);
+
+// RE 8 Würzburg - Stuttgart am 31.12.2026: ab Heilbronn zurück durchs
+// Neckartal Richtung Heidelberg, dann ein Strich von 48 km bis Vaihingen.
+$re8Halte = [[49.2316, 9.1998], [49.1890, 9.2198], [49.1433, 9.2077], [48.9479, 9.1376], [48.8919, 9.1854]];
+$re8 = [[49.23123, 9.19962], [49.1891, 9.21999], [49.14328, 9.20774], [49.17306, 9.2243], [49.23393, 9.19546], [49.29792, 9.15439],
+    [49.39469, 9.07531], [48.98172, 8.90263], [48.94441, 8.98228], [48.96413, 9.07372], [48.94813, 9.1381], [48.8919, 9.1854]];
+pruefe('RE 8: statt über Heidelberg gerade von Heilbronn nach Bietigheim', OebbHafas::dropWrongSections($re8, $re8Halte),
+    [$re8[0], $re8[1], $re8[2], $re8[10], $re8[11]]);
+pruefe('auch nach der ganzen Bereinigung', max(array_column(OebbHafas::cleanLine($re8, $re8Halte), 0)), 49.23123);
+$kehren = [[46.6340, 9.7470], [46.61, 9.80], [46.625, 9.77], [46.60, 9.81], [46.5890, 9.8390]];
+pruefe('Kehren einer Bergstrecke bleiben', OebbHafas::dropWrongSections($kehren, [$kehren[0], $kehren[4]]), $kehren);
 
 // ---------------------------------------------------------------------
 echo "\nOrtssuche - DB-Nummern für Halte im Ausland\n";
