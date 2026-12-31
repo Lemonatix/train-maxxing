@@ -814,7 +814,18 @@ final class StationWalks
         // In Frankfurt Hbf fehlen 18/19 in OSM - an Gleis 19 gab es sonst
         // keinen Knick, der Weg kam schräg über den Querbahnsteig an.
         if (!is_array($seite)) {
-            $parallel = $this->bahnhofsRichtung();
+            // Sonst die Richtung, in der die Einstiegspunkte liegen (Wörgl,
+            // Osnabrück) - mit Gegengleis, das die Seite vorgibt.
+            $parallel = $this->bahnhofsRichtung($track);
+            $gegen = $this->data['nodes'][$this->data['tracks'][$this->partner[$track] ?? ''] ?? ''] ?? null;
+            $laengs = $parallel === null && $gegen !== null ? self::laengsachse($nah) : null;
+            if ($laengs !== null) {
+                // Nur, wenn das Gegengleis dann einen Bahnsteig breit
+                // daneben liegt - sonst stimmt die Richtung nicht.
+                [$px, $py] = $xy($gegen);
+                $breite = abs($px * cos(deg2rad($laengs)) - $py * sin(deg2rad($laengs)));
+                $parallel = $breite >= 8 && $breite <= 25 ? $laengs : null;
+            }
             if ($parallel !== null) {
                 $seite = [$parallel, ''];
             }
@@ -924,11 +935,15 @@ final class StationWalks
         };
         [$tS, $qS] = $tq($ziel);
 
-        // AUF WELCHER SEITE liegt der Bahnsteig?
+        // AUF WELCHER SEITE liegt der Bahnsteig? Fehlt die Angabe: dort, wo
+        // das Gleis gegenüber liegt.
+        $pg = $this->data['nodes'][$this->data['tracks'][$this->partner[$track] ?? ''] ?? ''] ?? null;
+        [$tp, $qp] = $pg === null ? [0.0, 0.0] : $tq($pg);
+        $insel = abs($qp) >= 5 && abs($qp) <= 25 && abs($tp) <= 60;
         $zeichen = match ($seite[1] ?? '') {
             'R' => 1.0,
             'L' => -1.0,
-            default => abs($qS) >= 1 ? ($qS >= 0 ? 1.0 : -1.0) : (($mx * $quer[0] + $my * $quer[1]) >= 0 ? 1.0 : -1.0),
+            default => $insel ? ($qp >= 0 ? 1.0 : -1.0) : (abs($qS) >= 1 ? ($qS >= 0 ? 1.0 : -1.0) : (($mx * $quer[0] + $my * $quer[1]) >= 0 ? 1.0 : -1.0)),
         };
 
         // DIE MITTE und wie breit der Bahnsteig etwa ist: halbwegs zum Gleis
@@ -937,13 +952,11 @@ final class StationWalks
         // lag er 2,2 m neben Gleis 2, das Gegengleis 1 liegt 11,7 m weit weg.
         $mitte = null;
         $breit = null;
-        $pg = $this->data['nodes'][$this->data['tracks'][$this->partner[$track] ?? ''] ?? ''] ?? null;
-        if ($pg !== null) {
-            [$tp, $qp] = $tq($pg);
-            if (abs($qp) >= 5 && abs($qp) <= 25 && abs($tp) <= 60 && $qp * $zeichen > 0) {
-                $mitte = abs($qp) / 2;
-                $breit = abs($qp);
-            }
+        $gegenueber = false;
+        if ($insel && $qp * $zeichen > 0) {
+            $mitte = abs($qp) / 2;
+            $breit = abs($qp);
+            $gegenueber = true;
         }
         if ($mitte === null && isset($this->mitte[$track])) {
             [, $qc] = $tq($this->mitte[$track]);
@@ -981,6 +994,8 @@ final class StationWalks
         // des Wegs selbst - der liegt am Ziel (unter 1,5 m).
         $ebene = (int) round((float) $g[2]);
         $hindernisse = [];
+        // Führt am Ziel eine Treppe, Rolltreppe, ein Aufzug oder eine Rampe weg?
+        $abgang = $weiter !== null && $weiter[2] != $ziel[2];
         foreach ($this->data['edges'] as $e) {
             if (!in_array($e['kind'] ?? 'walk', ['steps', 'escalator', 'elevator'], true)) {
                 continue;
@@ -997,6 +1012,8 @@ final class StationWalks
             // ihn hinweg nicht. Ein Aufzug am Ziel ist kein Hindernis.
             $da = hypot($a[0] - $tS, $a[1] - $qS);
             $db = hypot($b[0] - $tS, $b[1] - $qS);
+            // Auch eine Treppe ein paar Schritte neben dem Ziel zählt als Abgang.
+            $abgang = $abgang || min($da, $db) < 5;
             if (min($da, $db) < 1.5) {
                 [$nah, $fern] = $da <= $db ? [$a, $b] : [$b, $a];
                 $l = hypot($fern[0] - $nah[0], $fern[1] - $nah[1]);
@@ -1026,9 +1043,14 @@ final class StationWalks
         // Treppe erst 1,7 m Richtung Gleis, dann entlang). Dann die Mitte und
         // um sie herum in halben Metern - alle auf dem Bahnsteig. Liegt der
         // Abgang weiter draußen (breiter Hausbahnsteig), darf die Spur bis
-        // dorthin.
+        // dorthin - nicht aber, wenn dort schon das Gleis gegenüber liegt.
+        // OHNE TREPPE AM ZIEL (Kopfbahnhof, der Querbahnsteig schließt offen
+        // an) gilt gleich die Mitte: In Frankfurt lief der Weg 11 -> 15 sonst
+        // an der Kante von Gleis 14 entlang, weil der Querbahnsteig dort
+        // seinen Punkt hat.
         $spuren = [];
-        if (abs($qS) >= $innen && abs($qS) <= max($aussen, 15.0) && $qS * $zeichen > 0) {
+        $grenze = $gegenueber ? $aussen : max($aussen, 15.0);
+        if (($abgang || !$gegenueber) && abs($qS) >= $innen && abs($qS) <= $grenze && $qS * $zeichen > 0) {
             $spuren[] = abs($qS);
         }
         $spuren[] = $mitte;
@@ -1109,12 +1131,17 @@ final class StationWalks
      * es mindestens drei sind und alle (als Achse, also ohne Vorzeichen)
      * höchstens 12 Grad auseinanderliegen. Sonst null.
      */
-    private function bahnhofsRichtung(): ?float
+    private function bahnhofsRichtung(string $track): ?float
     {
+        // NUR DIESELBE EBENE: In Osnabrück kreuzen sich zwei Strecken, oben
+        // liegen 11 bis 14 quer zu 2 bis 5.
+        $ebene = fn(string $gleis) => $this->data['nodes'][$this->data['tracks'][$gleis] ?? ''][2] ?? null;
+        $eigene = $ebene($track);
         $grad = [];
         foreach ($this->seiten as $gleis => $s) {
             // S-Bahn im Tunnel (Frankfurt 101-104) zählt nicht mit.
-            if (is_array($s) && is_numeric($s[0] ?? null) && (int) $gleis < 100) {
+            if (is_array($s) && is_numeric($s[0] ?? null) && (int) $gleis < 100
+                && ($ebene((string) $gleis) ?? $eigene) == $eigene) {
                 $grad[] = fmod((float) $s[0], 180.0);
             }
         }
@@ -1131,6 +1158,39 @@ final class StationWalks
             $summe += $d;
         }
         return fmod($bezug + $summe / count($grad) + 360.0, 360.0);
+    }
+
+    /**
+     * Die Richtung, in der sich eine Punktwolke streckt (Hauptachse), in Grad.
+     * null, wenn sie zu kurz (unter 40 m) oder kaum länger als breit ist.
+     */
+    private static function laengsachse(array $punkte): ?float
+    {
+        $n = count($punkte);
+        if ($n < 4) {
+            return null;
+        }
+        $kx = cos(deg2rad((float) $punkte[0][0]));
+        $xy = array_map(static fn(array $p): array => [
+            ((float) $p[1] - (float) $punkte[0][1]) * 111320 * $kx,
+            ((float) $p[0] - (float) $punkte[0][0]) * 111320,
+        ], $punkte);
+        $mx = array_sum(array_column($xy, 0)) / $n;
+        $my = array_sum(array_column($xy, 1)) / $n;
+        [$xx, $yy, $xyS] = [0.0, 0.0, 0.0];
+        foreach ($xy as [$x, $y]) {
+            $xx += ($x - $mx) ** 2;
+            $yy += ($y - $my) ** 2;
+            $xyS += ($x - $mx) * ($y - $my);
+        }
+        $w = atan2(2 * $xyS, $xx - $yy) / 2;
+        $laengs = array_map(static fn(array $p): float => $p[0] * cos($w) + $p[1] * sin($w), $xy);
+        $quer = array_map(static fn(array $p): float => $p[1] * cos($w) - $p[0] * sin($w), $xy);
+        $l = max($laengs) - min($laengs);
+        if ($l < 40 || $l < 3 * (max($quer) - min($quer))) {
+            return null;
+        }
+        return fmod(450.0 - rad2deg($w), 360.0);
     }
 
     /** Kleinster Abstand zweier Strecken in der Ebene (Meter). */
