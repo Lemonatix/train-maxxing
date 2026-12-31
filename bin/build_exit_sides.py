@@ -56,7 +56,7 @@ def fetch(lat, lon):
     data = urllib.parse.urlencode({'data': q}).encode()
     for url in ENDPOINTS:
         try:
-            req = urllib.request.Request(url, data=data, headers={'User-Agent': 'train-maxxing (exit side build)'})
+            req = urllib.request.Request(url, data=data, headers={'User-Agent': 'rail-map-build/1.0'})
             with urllib.request.urlopen(req, timeout=150) as r:
                 return json.loads(r.read())
         except Exception as e:  # nächste Instanz
@@ -73,7 +73,17 @@ def eisenbahn(t):
     return not any(t.get(x) == 'yes' for x in ('bus', 'tram', 'subway', 'light_rail'))
 
 
-def compute(d, lat0):
+def gleispunkte(eva):
+    """Gleis -> (Breite, Länge) aus unserem Wegenetz, sonst leer."""
+    try:
+        w = json.load(open(os.path.join(ROOT, 'walks', f'{eva}.json'), encoding='utf8'))
+    except OSError:
+        return {}
+    return {g: w['nodes'][n][:2] for g, n in w['tracks'].items() if n in w['nodes']}
+
+
+def compute(d, lat0, punkte=None):
+    """punkte: Gleis -> Lage, nur für die ÖBB (siehe unten)."""
     k = math.cos(math.radians(lat0))
 
     def xy(g):
@@ -86,6 +96,31 @@ def compute(d, lat0):
         if t.get('railway') == 'rail' and t.get('railway:track_ref'):
             for r in re.split('[;,]', t['railway:track_ref']):
                 rails.setdefault(r.strip(), []).append([xy(g) for g in w['geometry']])
+    # ÖBB-INTERNE NUMMERN: In OSM tragen die Schienen dort 201, 506 oder 551,
+    # und die letzten Ziffern sind NICHT das Gleis: 506 ist in Wien Meidling
+    # Gleis 3, 553 in Graz Gleis 2. Als "Nummer ohne Hunderter" gelesen lag
+    # der Bahnsteig in Salzburg, St. Pölten, Innsbruck, Graz und Meidling an
+    # 13 Gleisen auf der falschen Seite. Es gilt die Schiene, auf der
+    # unser Gleispunkt liegt.
+    if punkte is not None:
+        def abstand(p, linien):
+            best = 1e9
+            for ln in linien:
+                for a, b in zip(ln, ln[1:]):
+                    ux, uy = b[0] - a[0], b[1] - a[1]
+                    l2 = ux * ux + uy * uy or 1e-9
+                    s = max(0.0, min(1.0, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / l2))
+                    best = min(best, math.hypot(p[0] - a[0] - s * ux, p[1] - a[1] - s * uy))
+            return best
+
+        neu = {}
+        for gleis, (lat, lon) in punkte.items():
+            p = xy({'lat': lat, 'lon': lon})
+            weit, ref = min(((abstand(p, ln), r) for r, ln in rails.items()), default=(1e9, None))
+            if weit <= 2:
+                neu[gleis] = rails[ref]
+        rails = neu
+
     plats = []
     for w in ways.values():
         t = w.get('tags', {})
@@ -183,7 +218,7 @@ def main():
             print(f'{i:3d}/{len(evas)} {name}: nicht erreicht')
             time.sleep(PAUSE_S * 3)
             continue
-        seiten = compute(d, lat)
+        seiten = compute(d, lat, gleispunkte(eva) if eva.startswith('81') else None)
         alle[eva] = seiten
         json.dump(alle, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'), sort_keys=True)
         print(f'{i:3d}/{len(evas)} {name}: {len(seiten)} Gleise', flush=True)
