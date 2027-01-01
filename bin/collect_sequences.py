@@ -7,14 +7,15 @@ WOZU: Die DB nennt die Lage jedes Wagens in Metern am Bahnsteig, aber nicht,
 an welchem Ende der Meter 0 liegt. Aus mehreren Halten desselben Zuges lässt
 es sich ausrechnen: die Wagen stehen immer in derselben Reihenfolge.
 
-Gefragt wird die eigene Schnittstelle (?action=zeitraffer für die Züge,
-?action=sequence für die Reihung), eine Abfrage nach der anderen mit Pause.
+Die Züge des Tages kommen von bin/fernverkehr.php (braucht PHP hier auf dem
+Rechner), die Reihung von der eigenen Schnittstelle (?action=sequence), eine
+Abfrage nach der anderen mit Pause.
 Beim zweiten Ausfall in Folge ist Schluss, damit die DB den Server nicht
 sperrt. Ein Neustart macht weiter, wo es war. Nur kommende Halte von heute.
 85 sammelt statt der deutschen die Schweizer Halte; dort kommt der ganze Zug
 mit einer Abfrage, der Server merkt ihn sich.
 """
-import collections, datetime, json, os, sys, time, urllib.parse, urllib.request
+import collections, datetime, json, os, subprocess, sys, time, urllib.parse, urllib.request
 
 API, ZIELE, AUS = sys.argv[1:4]
 MAX = int(sys.argv[4]) if len(sys.argv) > 4 else 400
@@ -30,6 +31,14 @@ def frage(**p):
         return json.load(r)
 
 
+def fernverkehr(tag, stunde):
+    skript = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fernverkehr.php')
+    r = subprocess.run(['php', skript, tag, str(stunde)], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        sys.exit(f'Züge um {stunde} Uhr nicht geladen: {r.stderr.strip()}')
+    return json.loads(r.stdout)
+
+
 ziele = json.load(open(ZIELE, encoding='utf8'))
 nach = {(z[0], round(z[1], 4), round(z[2], 4)): e for e, z in ziele.items()}
 heute = datetime.date.today().isoformat()
@@ -38,7 +47,7 @@ heute = datetime.date.today().isoformat()
 # Zug zwischendurch in einem Kopfbahnhof gewendet hat.
 laeufe = collections.defaultdict(dict)
 for h in range(24):
-    d = frage(action='zeitraffer', date=heute, h=h)
+    d = fernverkehr(heute, h)
     for t in d['trains']:
         if t['category'] in GATTUNG and t['trainNumber'].isdigit():
             for i, an, ab in t['stops']:
