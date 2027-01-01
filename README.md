@@ -1903,7 +1903,6 @@ alles ohne zusätzlichen Schlüssel.
 | `sehenswert` | Wikidata, in Feldern von einem Grad, 60 Tage zwischengespeichert | was am Fenster vorbeizieht |
 | `begegnungen` | ÖBB HAFAS (JourneyGeoPos) | Gegenzüge |
 | `reichweite` | ÖBB HAFAS (LocGeoReach) | „Wie weit komme ich?“ |
-| `zeitraffer` | ÖBB HAFAS (JourneyGeoPos), eine Stunde je Aufruf | nur noch für die App 2.0, die Oberfläche fragt sie nicht mehr |
 | `autofahrt` | OSRM (`providers.car` in `config.php`) | Abholmodus |
 
 Was man wissen muss:
