@@ -1,6 +1,6 @@
 <?php
 /**
- * Begleiter, Abholmodus, "Wie weit komme ich?" und Zeitraffer.
+ * Begleiter, Abholmodus und "Wie weit komme ich?".
  *
  * Eingebunden von api/index.php; die Funktionen sind global wie vorher dort.
  * Die Rechnerei liegt in lib/Extras.php.
@@ -147,39 +147,6 @@ function handleBegegnungen(Http $http, array $config, Cache $cache): void
             Products::bitmask(['highspeed', 'longdistance', 'night', 'regional', 'suburban', 'other']));
         if (!$res['ok']) {
             fail('Züge nicht verfügbar: ' . $res['error'], 502);
-        }
-        $da = $res['data'];
-        $cache->set($key, $da);
-    }
-    ok($da);
-}
-
-/**
- * Der Fernverkehr eines Tages, eine Stunde je Aufruf, für den Zeitraffer.
- *
- *   ?action=zeitraffer&date=2026-12-23&h=14
- *
- * In Stunden, damit der Film anläuft, während der Rest noch lädt - und
- * damit keine Antwort größer wird als nötig.
- */
-function handleZeitraffer(Http $http, array $config, Cache $cache): void
-{
-    $date = (string) ($_GET['date'] ?? '');
-    $h    = (string) ($_GET['h'] ?? '');
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || strtotime($date) === false || !ctype_digit($h) || (int) $h > 23) {
-        fail('Parameter "date" (YYYY-MM-DD) und "h" (0 bis 23) sind ungültig.', 400);
-    }
-    if (abs(strtotime($date) - time()) > 8 * 86400) {
-        fail('Der Zeitraffer geht höchstens eine Woche vor oder zurück.', 400);
-    }
-    $key = 'film:' . $date . ':' . (int) $h;
-    $da = $cache->get($key, 12 * 3600);
-    if ($da === null) {
-        $at = (new DateTimeImmutable(sprintf('%s %02d:30:00', $date, (int) $h), new DateTimeZone('Europe/Vienna')))->getTimestamp();
-        $res = (new OebbHafas($http, $config['providers']['oebb']))->trainsWithStops(45.4, 5.4, 55.2, 17.3, $at, 1000,
-            Products::bitmask(['highspeed', 'longdistance', 'night']));
-        if (!$res['ok']) {
-            fail('Zeitraffer nicht verfügbar: ' . $res['error'], 502);
         }
         $da = $res['data'];
         $cache->set($key, $da);
