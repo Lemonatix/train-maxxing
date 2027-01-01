@@ -790,7 +790,7 @@ final class OebbHafas
     /**
      * Züge eines Ausschnitts mit all ihren Halten und Zeiten.
      *
-     * Für den Zeitraffer und die Zug-Begegnungen: aus den Halten lässt sich
+     * Für die Zug-Begegnungen und bin/fernverkehr.php: aus den Halten lässt sich
      * die Stelle eines Zuges für JEDEN Zeitpunkt rechnen, nicht nur für den
      * der Abfrage. Bahnhöfe stehen einmal in `stations`, die Halte verweisen
      * darauf - ausgeschrieben wäre die Antwort viermal so groß.
