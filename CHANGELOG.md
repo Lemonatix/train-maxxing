@@ -1,6 +1,12 @@
 # Änderungen
 
-## Nächste Version
+## 2.0.2 (Januar 2027)
+
+Vor allem Laufwege im Bahnhof und Linien auf der Karte. Apps ab 2.0 holen sich
+die neue Oberfläche beim Start selbst, eine APK gibt es trotzdem.
+
+Vom Server und damit schon in 2.0.1: die Laufwege, Treppen und Ausstiegsseiten
+und die Preisauskunft der SBB. Der Rest kommt mit dem Update.
 
 - **Gegenzug**: Derselbe Zug steht nur noch einmal in der Liste. Die S3 nach
   Karlsruhe war dreimal da, weil die Auskunft ihre Zugteile einzeln führt.
