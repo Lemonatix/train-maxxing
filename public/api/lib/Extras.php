@@ -1,6 +1,6 @@
 <?php
 /**
- * Bausteine für den Begleiter, "Wie weit komme ich?" und den Zeitraffer:
+ * Bausteine für den Begleiter und "Wie weit komme ich?":
  * was entlang einer Strecke zu sehen ist, wie hoch sie liegt, wo Tunnel sind.
  *
  * QUELLEN, alle ohne Schlüssel:
