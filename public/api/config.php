@@ -55,7 +55,7 @@ $config = [
     // Die Tabelle steht in api/index.php unter RATE_COST.
     'rate_limit' => [
         'enabled'  => true,
-        'max'      => 150,  // Punkte
+        'max'      => 400,  // Punkte
         'per_secs' => 60,   // pro Zeitfenster
     ],
 
