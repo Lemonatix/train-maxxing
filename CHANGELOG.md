@@ -1,5 +1,11 @@
 # Änderungen
 
+## Nächste Version
+
+- **Seltener „Zu viele Anfragen“**: Die Preise für andere Tage, Wetter,
+  Pünktlichkeit und Wagen-Tipp zählen weniger stark ins Anfragelimit.
+- Die Abfrage für den Zeitraffer ist jetzt auch auf dem Server weg.
+
 ## 2.0.2 (Januar 2027)
 
 Vor allem Laufwege im Bahnhof und Linien auf der Karte. Apps ab 2.0 holen sich
