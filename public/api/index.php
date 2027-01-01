@@ -30,7 +30,6 @@
  *   ?action=sehenswert&f=47,7;48,7          Sehenswertes in Feldern von einem Grad (Begleiter)
  *   ?action=begegnungen&bbox=..             Züge im Ausschnitt mit ihren Halten (Begleiter)
  *   ?action=reichweite&station=..&max=..    Alle Bahnhöfe, die man in einer Zeit erreicht
- *   ?action=zeitraffer&date=..&h=..         Der Fernverkehr einer Stunde für den Zeitraffer
  *   ?action=autofahrt&from=..&to=..         Fahrzeit mit dem Auto (Abholmodus)
  *   ?action=pushkey                         Öffentlicher VAPID-Schlüssel für Web Push
  *   POST ?action=pushsubscribe              Verfolgte Fahrt für Benachrichtigungen ablegen
@@ -280,21 +279,32 @@ const RATE_COST = [
     // Teuer mit Absicht: jeder Aufruf legt eine Datei an.
     'share'          => 10,
     'shared'         => 1,
-    'bestprices'     => 5,
+    // Ein Tag, eine Frage an die DB. Die Leiste "Günstiger an einem anderen
+    // Tag?" fragt bis zu sieben davon: 21 Punkte, mit 5 je Tag waren es 35.
+    'bestprices'     => 3,
     'journeys'       => 5,
     'walkroute'      => 1,
     'strecke'        => 3,
     'sehenswert'     => 2,
     'begegnungen'    => 3,
     'reichweite'     => 5,
-    // Ein ganzer Tag sind 24 Aufrufe, halbtägig gecacht.
-    'zeitraffer'     => 2,
     'autofahrt'      => 1,
     'pushkey'        => 0,
     'pushsubscribe'  => 5,
     'pushunsubscribe' => 1,
     // Geschützt über den Schlüssel; der Cronjob darf nie ausgesperrt werden.
     'pushtick'       => 0,
+    'pricewatch'     => 3,
+    'chfare'         => 3,
+    'localroute'     => 3,
+    'umstiegstage'   => 3,
+    'punctuality'    => 2,
+    // Wie sequence: die Wagenreihung am Ausstieg und am Umstieg.
+    'wagentipp'      => 2,
+    'weather'        => 1,
+    // Lesen nur Dateien auf dem eigenen Server.
+    'fleet'          => 0,
+    'gbfare'         => 0,
     // Gemerkte Reisen abgleichen: nur eine Datei lesen oder schreiben.
     'sync'           => 1,
 ];
@@ -437,9 +447,6 @@ try {
             break;
         case 'reichweite':
             handleReichweite($http, $config, $cache);
-            break;
-        case 'zeitraffer':
-            handleZeitraffer($http, $config, $cache);
             break;
         case 'autofahrt':
             handleAutofahrt($http, $config, $cache);
