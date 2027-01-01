@@ -1559,6 +1559,18 @@ foreach (glob(__DIR__ . '/../public/api/data/walks/[0-9]*.json') ?: [] as $datei
 }
 
 // ---------------------------------------------------------------------
+echo "\nAnfragelimit - jede Aktion hat einen eigenen Preis\n";
+
+// Ohne Eintrag gilt der Pauschalpreis, und das fällt niemandem auf: So
+// zählten britische Preise, die nur eine Datei lesen, so viel wie eine Route.
+$router = (string) file_get_contents(__DIR__ . '/../public/api/index.php');
+preg_match('/const RATE_COST = \[(.*?)\n\];/s', $router, $tabelle);
+preg_match_all("/^\s*'([a-z]+)'\s*=> \d+,/m", $tabelle[1] ?? '', $preise);
+preg_match_all("/^\s*case '([a-z]+)':/m", $router, $aktionen);
+pruefe('keine Aktion ohne Preis', array_values(array_diff($aktionen[1], $preise[1])), []);
+pruefe('kein Preis ohne Aktion', array_values(array_diff($preise[1], $aktionen[1])), []);
+
+// ---------------------------------------------------------------------
 echo "\nLaufwege - in der Mitte des Bahnsteigs\n";
 
 // Wie weit die Laufspur vom Gleis liegt, quer gemessen, in Metern (rechts +).
